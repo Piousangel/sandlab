@@ -15,9 +15,10 @@
       "reversible": true,
       "highRisk": false,
       "reason": "관문 1 r1·r2 모두 미달(r2 B2 6.0·A2 6.5), 이미지 모델이 배치·팔레트·크롬을 동시에 못 지켜 r3 비권장(#104·#138)",
-      "status": "open",
+      "status": "defaulted",
       "answer": null,
-      "slackTs": "1795811992.529019"
+      "slackTs": "1795811992.529019",
+      "answeredAt": "2026-11-29"
     }
   ]
 }
