@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { spriteBox, badgeBox, actionTiles, ringProgress, glyphFor, pulse, gateLook, loupeBox, loupeFocus, LOUPE_SIZE, LOUPE_ZOOM, SPRITE_MIN, tileRectCss } from './overlay'
+import { spriteBox, badgeBox, actionTiles, ringProgress, glyphFor, pulse, gateLook, loupeBox, loupeFocus, LOUPE_SIZE, LOUPE_ZOOM, SPRITE_MIN, tileRectCss, sparkAlpha, rimColor } from './overlay'
 
 describe('spriteBox (타깃·젬 스프라이트 ≥ 24 CSS px)', () => {
   it('작은 rect도 최소 24px, 중심 유지', () => {
@@ -112,3 +112,20 @@ describe('loupe (I5: 손가락 아래 Dig를 위로 띄워 확대)', () => {
   })
 })
 
+
+describe('sparkAlpha (채움 반짝임, 카드 #152)', () => {
+  it('대기(age≤0)·수명 끝은 0, 가운데 1', () => {
+    expect(sparkAlpha({ age: -50, life: 600 })).toBe(0)
+    expect(sparkAlpha({ age: 0, life: 600 })).toBe(0)
+    expect(sparkAlpha({ age: 300, life: 600 })).toBeCloseTo(1, 9)
+    expect(sparkAlpha({ age: 600, life: 600 })).toBe(0)
+  })
+})
+
+describe('rimColor (테두리 빛 색)', () => {
+  it('재료색을 흰색 쪽으로 밝힌다', () => {
+    expect(rimColor('#000000')).toBe('#737373')
+    expect(rimColor('#ffffff')).toBe('#ffffff')
+    expect(rimColor('bad')).toBe('#ffffff')
+  })
+})
