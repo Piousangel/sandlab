@@ -152,7 +152,7 @@ export const W2_GUIDES: LevelGuide[] = [
       {
         heading: 'The second way in: from below a door',
         paragraphs: [
-          'You can also start the chain at an end. Each wooden door has a narrow shaft below it. A spark placed in the column touching the left door, anywhere from level with it to five squares lower, burned that door, lit the oil behind it, and the flame ran across to the right plug and door too. Both pots filled in a little over eight seconds. The right shaft usually works the same way, up to four squares down. One column further from either door, nothing happens.',
+          'You can also start the chain at an end. Each wooden door has a narrow shaft below it. A spark placed in the column touching the left door, anywhere from level with it to five squares lower, burned that door, lit the oil behind it, and the flame ran across to the right plug and door too. Both pots filled in a little over eight seconds. The right shaft works too, but only up to three squares down, and it is slower: about 9.1 seconds, always past the par time. One column further from either door, nothing happens.',
           'That proves the oil really carries the fire across the board. With no oil, lighting one door only ever opens one side, and one pot cannot finish the level on its own.',
         ],
       },
