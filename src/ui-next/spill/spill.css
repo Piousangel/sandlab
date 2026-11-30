@@ -271,10 +271,11 @@
   display: flex;
   justify-content: center;
 }
+/* 보드 액자: 잉크선 1개(카드 #151) — 흐린 그림자·안쪽 하이라이트 없이 보드 테두리를 선 하나로 끊는다 */
 .sl-sp-glass {
   background: var(--sl-kiln);
   border-radius: var(--sl-r-sm);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 18px -12px rgba(42, 33, 24, 0.6);
+  box-shadow: 0 0 0 1px var(--sl-ink);
 }
 .sl-sp-board {
   position: relative;

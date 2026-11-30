@@ -9,7 +9,7 @@
  */
 import type { Grid } from '../sim/grid'
 import { H, W } from '../sim/grid'
-import { BURN, LIFETIME, M, MATS, MOVE, MV_GAS, MV_LIQUID } from '../sim/materials'
+import { BURN, LIFETIME, M, MATS, MOVE, MV_GAS, MV_LIQUID, MV_STATIC } from '../sim/materials'
 import { hash32 } from '../sim/rng'
 import { GlowLayer } from './glow'
 
@@ -31,22 +31,73 @@ const scale = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k]
 const VARIANTS = 8
 const BG = hexRgb(MATS[M.empty].color)
 
+/**
+ * 보드 표시색(카드 #151, 구현 지도 3장 표) — 현 크롬(빈 보드 #07090D) 기준. `MATS.color`는 시뮬·썸네일 값이라 그대로 두고
+ * 렌더에서만 덮는다. 흑백 명도 사다리: 빈 공간(≈8) < wall(≈106) < 물(≈136) < 흙(≈185) — 이웃 단 비 ≥ 1.25.
+ * 물은 채도 있는 파랑 — 얼음(#A8E4EC)과 ΔE2000 ≥ 20·휘도비 ≥ 1.3(PR #153 리뷰, material.test.ts).
+ * 노이즈 가장 어두운 단도 빈 보드 대비 ≥ 3:1(scripts/check-contrast.mjs PAIRS가 지킨다, material.test.ts가 일치 확인).
+ */
+export const BOARD_COLOR: Partial<Record<number, string>> = {
+  [M.wall]: '#5C6B84',
+  [M.dirt]: '#F2AE78',
+  [M.water]: '#3C93F5',
+}
+/** 재료의 보드 표시색 RGB — 덮은 값이 없으면 MATS.color */
+const boardRgb = (m: number): RGB => hexRgb(BOARD_COLOR[m] ?? MATS[m].color)
+
+const noiseK = (v: number) => 1 + (v - 3.5) * 0.018 // ±6%
+
 /** PALETTE[mat][variant] — 노이즈 단계 8개 */
 export const PALETTE: Uint32Array[] = MATS.map((m) => {
-  const base = hexRgb(m.color)
+  const base = boardRgb(m.id)
   const out = new Uint32Array(VARIANTS)
   for (let v = 0; v < VARIANTS; v++) {
     if (m.id === M.empty) { out[v] = pack(BG); continue }
-    const k = 1 + (v - 3.5) * 0.018 // ±6%
-    let c = scale(base, k)
+    let c = scale(base, noiseK(v))
     if (MOVE[m.id] === MV_GAS) c = mix(BG, c, 0.55 + v * 0.03)
     out[v] = pack(c)
   }
   return out
 })
 
+/**
+ * 솔리드 깊이(카드 #151) — 셀이 약 2 CSS px라 1셀 효과는 안 보인다(r3·r4 채점). 그래서 2셀 띠로:
+ * 윗면(위가 빈 공간·기체) 2행 빛, 아랫면(아래가 솔리드 아님) 2행 그림자. 물에 잠긴 윗면은 빛 없음(흙 마개가 물과 휘도로 붙지 않게).
+ * 그림자 단은 wall 노이즈 가장 어두운 단도 3:1을 넘게 얕게 둔다(×0.88).
+ */
+const LIGHT = [1.24, 1.12] as const
+const SHADE = [0.88, 0.92] as const
+const shaded = (k: number) => MATS.map((m) => {
+  const base = boardRgb(m.id)
+  const out = new Uint32Array(VARIANTS)
+  for (let v = 0; v < VARIANTS; v++) out[v] = pack(scale(base, noiseK(v) * k))
+  return out
+})
+const LIT1 = shaded(LIGHT[0])
+const LIT2 = shaded(LIGHT[1])
+const SHADE1 = shaded(SHADE[0])
+const SHADE2 = shaded(SHADE[1])
+/** 흙 점박이: 2×2셀 덩어리(약 4 CSS px), 흙 셀의 약 12%, 휘도 ×0.8 */
+const SPECK_K = 0.8
+const DIRT_SPECK = (() => {
+  const base = boardRgb(M.dirt)
+  const out = new Uint32Array(VARIANTS)
+  for (let v = 0; v < VARIANTS; v++) out[v] = pack(scale(base, noiseK(v) * SPECK_K))
+  return out
+})()
+const IS_STATIC = Uint8Array.from(MATS, (m) => (MOVE[m.id] === MV_STATIC ? 1 : 0))
+const IS_GAS = Uint8Array.from(MATS, (m) => (MOVE[m.id] === MV_GAS ? 1 : 0))
+
+const hex2 = (v: number) => clamp(v).toString(16).padStart(2, '0')
+const rgbHex = (c: RGB) => `#${hex2(c[0])}${hex2(c[1])}${hex2(c[2])}`.toUpperCase()
+/** 표시색 hex — 'darkest'는 노이즈 가장 어두운 단(대비 검사용) */
+export function boardHex(m: number, variant: 'base' | 'darkest' = 'base'): string {
+  const c = boardRgb(m)
+  return rgbHex(variant === 'darkest' ? scale(c, noiseK(0)).map(Math.round) as RGB : c)
+}
+
 /** 액체 윗면 하이라이트 */
-const SURFACE = MATS.map((m) => pack(mix(hexRgb(m.color), [255, 255, 255], 0.28)))
+const SURFACE = MATS.map((m) => pack(mix(boardRgb(m.id), [255, 255, 255], 0.28)))
 
 /** 불: 수명 비율 → 색 (새 불 = 밝은 노랑, 꺼져 가는 불 = 어두운 빨강) */
 const FIRE_RAMP = (() => {
@@ -84,11 +135,9 @@ export const BACKDROP_TINT = 0.15
 export function isBackdropTarget(t: { kind: string; mat: number }): boolean {
   return t.kind === 'fill' && t.mat !== M.empty
 }
-const hex2 = (v: number) => clamp(v).toString(16).padStart(2, '0')
-const rgbHex = (c: RGB) => `#${hex2(c[0])}${hex2(c[1])}${hex2(c[2])}`.toUpperCase()
-/** 목표 틴트 색(#hex) — 배경 위 재료색 15% */
+/** 목표 틴트 색(#hex) — 배경 위 재료 표시색 15% */
 export function backdropTintHex(mat: number): string {
-  return rgbHex(mix(BG, hexRgb(MATS[mat].color), BACKDROP_TINT))
+  return rgbHex(mix(BG, boardRgb(mat), BACKDROP_TINT))
 }
 
 export interface BackdropTarget { x: number; y: number; w: number; h: number; kind: string; mat: number }
@@ -102,7 +151,7 @@ export function bakeBackdrop(targets: readonly BackdropTarget[]): Uint32Array {
   if (!ts.length) return PLAIN_BACKDROP
   const out = PLAIN_BACKDROP.slice()
   for (const t of ts) {
-    const line = pack(hexRgb(MATS[t.mat].color))
+    const line = pack(boardRgb(t.mat))
     const tint = pack(hexRgb(backdropTintHex(t.mat)))
     const x0 = Math.max(0, t.x), y0 = Math.max(0, t.y)
     const x1 = Math.min(W, t.x + t.w), y1 = Math.min(H, t.y + t.h)
@@ -132,11 +181,19 @@ const NOISE = (() => {
   return n
 })()
 
+/** 흙 점박이 위치: 2×2셀 블록 해시, 약 12% */
+const SPECK = (() => {
+  const n = new Uint8Array(W * H)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) n[y * W + x] = (hash32(x >> 1, y >> 1, 0, 0x5e3d) & 0xff) < 31 ? 1 : 0
+  return n
+})()
+
 /** 격자 → 픽셀(Uint32 RGBA). tick은 깜빡임 위상용. */
 export function paintCells(g: Grid, out: Uint32Array, tick: number, backdrop: Uint32Array = PLAIN_BACKDROP): void {
   const { mat, life } = g
   const n = W * H
   const noise = NOISE
+  const speck = SPECK
   const fireMax = FIRE_RAMP.length - 1
   for (let i = 0; i < n; i++) {
     const m = mat[i]
@@ -146,6 +203,18 @@ export function paintCells(g: Grid, out: Uint32Array, tick: number, backdrop: Ui
     if (MOVE[m] === MV_LIQUID && i >= W) {
       const up = mat[i - W]
       if (up !== m && MOVE[up] !== MV_LIQUID && up !== M.sand) { out[i] = SURFACE[m]; continue }
+    }
+    if (IS_STATIC[m] !== 0) {
+      const v = noise[i]
+      // 윗면 빛 2행: 위 1·2칸이 빈 공간·기체(격자 밖은 같은 솔리드로 본다)
+      if (i >= W && IS_GAS[mat[i - W]] !== 0) { out[i] = LIT1[m][v]; continue }
+      if (i >= 2 * W && IS_STATIC[mat[i - W]] !== 0 && IS_GAS[mat[i - 2 * W]] !== 0) { out[i] = LIT2[m][v]; continue }
+      // 아랫면 그림자 2행: 아래 1·2칸이 솔리드가 아님
+      if (i + W < n && IS_STATIC[mat[i + W]] === 0) { out[i] = SHADE1[m][v]; continue }
+      if (i + 2 * W < n && IS_STATIC[mat[i + W]] !== 0 && IS_STATIC[mat[i + 2 * W]] === 0) { out[i] = SHADE2[m][v]; continue }
+      if (m === M.dirt && speck[i] !== 0) { out[i] = DIRT_SPECK[v]; continue }
+      out[i] = PALETTE[m][v]
+      continue
     }
     out[i] = PALETTE[m][noise[i]]
   }

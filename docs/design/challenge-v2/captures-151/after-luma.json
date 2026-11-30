@@ -1,0 +1,45 @@
+{
+  "outDir": "/private/tmp/claude-501/-Users-hyunseok-projects-sandlab-game/dece547c-04bc-4cd8-9008-90c593f6b414/scratchpad/s1-151/out",
+  "boardCssW390": {
+    "1-1": 320,
+    "1-2": 320,
+    "1-3": 320
+  },
+  "twoPots390": {
+    "empty": 8.863600000000151,
+    "wall": 104.16332995689623,
+    "plug": 176.46332812499966,
+    "water": 137.7205170572928,
+    "plugOverWall": 1.6941022161831985,
+    "waterOverPlug": 0.7804483714584427,
+    "wallOverEmpty": 11.751808515376874,
+    "steps": [
+      {
+        "pair": "wall/empty",
+        "ratio": 11.751808515376874,
+        "delta": 95.29972995689609,
+        "ok": true
+      },
+      {
+        "pair": "water/wall",
+        "ratio": 1.3221593157043159,
+        "delta": 33.55718710039656,
+        "ok": true
+      },
+      {
+        "pair": "dirt/water",
+        "ratio": 1.2813147372340286,
+        "delta": 38.74281106770687,
+        "ok": true
+      }
+    ],
+    "fourStepsOk": true,
+    "litRow1MinusInner": 24.378216071428596,
+    "litRow2MinusInner": 13.020155357142912,
+    "devicePx": [
+      640,
+      960
+    ]
+  },
+  "sameBoardWidth390": true
+}

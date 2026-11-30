@@ -25,11 +25,11 @@ describe('computeScale (§3 정수 DPR 배율)', () => {
 describe('paintCells (본 레이어)', () => {
   it('빈칸은 배경색, 재료는 팔레트색(노이즈 ±)', () => {
     const g = createGrid()
-    g.mat[0] = M.wall
+    for (let i = 0; i < W * 10; i++) g.mat[i] = M.wall // 위는 격자 끝, 아래 2행은 그림자 — 안쪽 행이 기본 팔레트
     const out = new Uint32Array(W * H)
     paintCells(g, out, 0)
     expect(out[W * H - 1]).toBe(PALETTE[M.empty][0])
-    expect(PALETTE[M.wall]).toContain(out[0])
+    expect(PALETTE[M.wall]).toContain(out[4 * W + 7])
   })
   it('같은 격자 → 같은 픽셀(셀 좌표 고정 노이즈)', () => {
     const g = createGrid()
