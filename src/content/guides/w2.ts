@@ -5,6 +5,7 @@ import type { LevelGuide } from '@/lib/spill/guide/types'
 const D = '2026-11-18'
 const D2 = '2026-11-26' // 2-2: 불꽃 276칸 전수·도화선 행별·불꽃 위치별 실측(evaluate)
 const D3 = '2026-11-27' // 2-3: 구덩이 수평 판자 293개 전수(행·길이별 시간)·기울기·짧은 판자 실측(evaluate)
+const D4 = '2026-11-29' // 2-4: 불꽃 1수 314칸 전수·위치별 16 salt·갱도 깊이별·기름 없는 변형 실측(evaluate)
 
 export const W2_GUIDES: LevelGuide[] = [
   {
@@ -125,5 +126,43 @@ export const W2_GUIDES: LevelGuide[] = [
       },
     ],
     hints: ['Water needs a floor where the ledge ends.', 'Lay the plank flat from wall to wall, just below the height of the ledge.'],
+  },
+  {
+    id: '2-4',
+    title: '2-4 Oil Film guide: light the oil where the flame cannot rise',
+    description: 'Sandlab Spill 2-4 Oil Film solved: put the spark in the small air pocket under the lid, not on the open oil cup. Why the flame then reaches both tanks.',
+    published: D4,
+    updated: D4,
+    lesson: 'A flame on open oil jumps upward and dies, but oil pressed flat against a roof gives the fire nowhere to go except sideways, so it races along the whole film.',
+    sections: [
+      {
+        heading: 'Where the spark goes',
+        paragraphs: [
+          'Drop your only spark into the little two square gap of air under the stone lid, in the middle of the board, right below the open cup of oil. Either square of that pocket works. The fire touches the hidden layer of oil that floats on the long water channel, runs left and right under the lid, and in our runs both wooden plugs had caught about a fifth of a second after the spark landed. Both pots were full after about seven seconds in our runs.',
+          'Oil Film is the fourth stage of world two. Two tanks of water sit high on the left and right, each sealed by a wooden plug. Underneath runs a channel of water with a thin brown layer of oil on top, pressed against the ceiling. Far ends of that channel are closed by small wooden doors that lead down to the pots.',
+        ],
+      },
+      {
+        heading: 'Why the open cup is a trap',
+        paragraphs: [
+          'The cup of oil sitting in plain view is the obvious target, and it never works. We dropped the spark on its surface at the left edge, the right edge and the middle, sixteen random seeds each, and none of those forty eight runs cleared. Fire is a gas in this game. A burning drop of oil turns into flame, the flame floats straight up, and it leaves behind nothing but a small hole in the oil before it fades out.',
+          'Under the lid the same flame is stuck. It cannot climb, so it stays beside the next drop of oil long enough to catch it, and that drop catches the next one. That chain is the whole lesson of this stage. We confirmed it by swapping the oil for plain water in a test copy: the pocket spark then simply fizzles.',
+        ],
+      },
+      {
+        heading: 'The second way in: from below a door',
+        paragraphs: [
+          'You can also start the chain at an end. Each wooden door has a narrow shaft below it. A spark placed in the column touching the left door, anywhere from level with it to five squares lower, burned that door, lit the oil behind it, and the flame ran across to the right plug and door too. Both pots filled in a little over eight seconds. The right shaft works too, but only up to three squares down, and it is slower: about 9.1 seconds, always past the par time. One column further from either door, nothing happens.',
+          'That proves the oil really carries the fire across the board. With no oil, lighting one door only ever opens one side, and one pot cannot finish the level on its own.',
+        ],
+      },
+      {
+        heading: 'What the numbers say',
+        paragraphs: [
+          'Of all 314 places a single spark can go, only 12 cleared, under four percent, so guessing rarely pays. Sparks in the sky above the tanks land on water, turn to steam and vanish. A spark inside a pot is far too low to matter. The air pocket is the quickest start, around 7.2 seconds, because the fire reaches both plugs at almost the same moment. If you went through a shaft and missed the par clock, try the pocket next.',
+        ],
+      },
+    ],
+    hints: ['Open oil only flickers. Look for oil under a roof.', 'Put the spark where the flame touches the oil but has no room above it to escape: the small gap under the lid.'],
   },
 ]
