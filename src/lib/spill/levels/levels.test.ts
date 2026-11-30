@@ -15,7 +15,7 @@ describe('W1 Flow levels', () => {
       '1-1 First Drop', '1-2 Detour', '1-3 Two Pots', '1-4 Hourglass', '1-5 Gatekeeper', '1-6 Displacement', '1-7 Two Taps', '1-8 Cascade', '1-9 Overflow', '1-10 Twin Cups',
     ])
     expect(LEVELS.slice(0, 10)).toEqual(W1)
-    expect(LEVELS.slice(10).map((l) => `${l.id} ${l.name}`)).toEqual(['2-1 Wooden Door', '2-2 Fuse', '2-3 Plank Bridge'])
+    expect(LEVELS.slice(10).map((l) => `${l.id} ${l.name}`)).toEqual(['2-1 Wooden Door', '2-2 Fuse', '2-3 Plank Bridge', '2-4 Oil Film'])
   })
 
   it('ids, salts and hashes are unique', () => {
@@ -128,6 +128,25 @@ describe('W1 Flow levels', () => {
       expect(hi.outcome).toBe('cleared')
       expect(lo.outcome).toBe('cleared')
       expect(lo.ticks).toBeGreaterThan(hi.ticks)
+    })
+  })
+  describe('2-4 Oil Film (fire runs along oil only under a roof)', () => {
+    const l = LEVELS.find((x) => x.id === '2-4')!
+    const spark = (tx: number, ty: number) => ({ tick: 0, verb: 'drop' as const, tx, ty, tx2: tx, ty2: ty, arg: 'spark' })
+    it('dev solution (air pocket under the lid) clears within par; doing nothing stalls', () => {
+      const r = simulate(l, devActions(l))
+      expect(r.outcome).toBe('cleared')
+      expect(r.ticks).toBeLessThanOrEqual(parTicks(l.par!.secs))
+      expect(simulate(l, []).reason).toBe('stalled')
+    })
+    it('a spark on the open oil cup or the sky never clears', () => {
+      for (const [x, y] of [[15, 9], [19, 9], [24, 9], [19, 7], [19, 3], [8, 4]]) expect(simulate(l, [spark(x, y)]).outcome, `${x},${y}`).toBe('failed')
+    })
+    it('the oil carries the fire: one door lit from its shaft fills both pots, but not without oil', () => {
+      expect(simulate(l, [spark(3, 14)]).outcome).toBe('cleared')
+      const dry = { ...l, legend: { ...l.legend, o: 'water' } }
+      expect(simulate(dry, [spark(3, 14)]).outcome).toBe('failed')
+      expect(simulate(dry, devActions(l)).outcome).toBe('failed')
     })
   })
 })
