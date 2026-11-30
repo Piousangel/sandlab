@@ -33,13 +33,14 @@ const BG = hexRgb(MATS[M.empty].color)
 
 /**
  * 보드 표시색(카드 #151, 구현 지도 3장 표) — 현 크롬(빈 보드 #07090D) 기준. `MATS.color`는 시뮬·썸네일 값이라 그대로 두고
- * 렌더에서만 덮는다. 흑백 명도 사다리: 빈 공간(≈8) < wall(≈106) < 흙(≈180) < 물(≈228) — 이웃 단 비 ≥ 1.25.
+ * 렌더에서만 덮는다. 흑백 명도 사다리: 빈 공간(≈8) < wall(≈106) < 물(≈136) < 흙(≈185) — 이웃 단 비 ≥ 1.25.
+ * 물은 채도 있는 파랑 — 얼음(#A8E4EC)과 ΔE2000 ≥ 20·휘도비 ≥ 1.3(PR #153 리뷰, material.test.ts).
  * 노이즈 가장 어두운 단도 빈 보드 대비 ≥ 3:1(scripts/check-contrast.mjs PAIRS가 지킨다, material.test.ts가 일치 확인).
  */
 export const BOARD_COLOR: Partial<Record<number, string>> = {
   [M.wall]: '#5C6B84',
-  [M.dirt]: '#EAAA78',
-  [M.water]: '#C4EAFF',
+  [M.dirt]: '#F2AE78',
+  [M.water]: '#3C93F5',
 }
 /** 재료의 보드 표시색 RGB — 덮은 값이 없으면 MATS.color */
 const boardRgb = (m: number): RGB => hexRgb(BOARD_COLOR[m] ?? MATS[m].color)

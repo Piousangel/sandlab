@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { BOARD_COLOR, bakeBackdrop, boardHex, paintCells, PALETTE } from './canvas'
-import { fourSteps, lumaGrid, luma709, PLUG_OVER_WALL_MIN, probeTwoPots } from './lumaprobe'
+import { deltaE2000, fourSteps, lumaGrid, luma709, PLUG_OVER_WALL_MIN, probeTwoPots, WATER_ICE_DE_MIN, WATER_ICE_LUMA_RATIO_MIN } from './lumaprobe'
 import { SpillController } from '../play/controller'
 import { createGrid, W, H } from '../sim/grid'
 import { M } from '../sim/materials'
@@ -32,9 +32,30 @@ describe('재료 명암 — 흑백 4단(1-3 Two Pots)', () => {
     const p = probeTwoPots(lumaGrid(firstFrame(twoPots).out))
     expect(p.plugOverWall).toBeGreaterThanOrEqual(PLUG_OVER_WALL_MIN)
   })
-  it('빈 공간 < wall < 흙 < 물, 이웃 단 비 ≥ 1.25·차 ≥ 30', () => {
+  it('빈 공간·wall·흙·물 4단: 휘도 순 이웃 단 비 ≥ 1.25·차 ≥ 30', () => {
     const r = fourSteps(probeTwoPots(lumaGrid(firstFrame(twoPots).out)))
     expect(r.steps.filter((s) => !s.ok)).toEqual([])
+  })
+})
+
+/**
+ * PR #153 리뷰 — 물이 얼음(#A8E4EC)처럼 보이면 실패. 색만으로 재료를 읽는 게임이라 색과 흑백 둘 다 갈려야 한다.
+ * ΔE2000 ≥ 20: 2.3이 겨우 구분, 10 이상이면 다른 색 — 2px 셀·±6% 노이즈에서도 '다른 재료'로 읽히게 여유 2배.
+ * 흑백 휘도비 ≥ 1.3: 색각 이상·흑백에서도 갈리게(4단 기준 1.25보다 한 단 위).
+ */
+describe('물 vs 얼음 표시색 분리', () => {
+  const water = boardHex(M.water), ice = boardHex(M.ice)
+  const l = (h: string) => luma709(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16))
+  it(`ΔE2000 ≥ ${WATER_ICE_DE_MIN}`, () => {
+    expect(deltaE2000(water, ice)).toBeGreaterThanOrEqual(WATER_ICE_DE_MIN)
+  })
+  it(`흑백 휘도비 ≥ ${WATER_ICE_LUMA_RATIO_MIN}`, () => {
+    const a = l(water), b = l(ice)
+    expect(Math.max(a, b) / Math.min(a, b)).toBeGreaterThanOrEqual(WATER_ICE_LUMA_RATIO_MIN)
+  })
+  it('deltaE2000 기준값: 흑·백 100, 빨강·파랑 52.88(Sharma 2005 구현 확인)', () => {
+    expect(deltaE2000('#000000', '#FFFFFF')).toBeCloseTo(100, 1)
+    expect(deltaE2000('#FF0000', '#0000FF')).toBeCloseTo(52.88, 1)
   })
 })
 
