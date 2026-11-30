@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { Fx, clearPlan, latchPlan, MUTED_BOOST } from './fx'
+import { Fx, clearPlan, latchPlan, MUTED_BOOST, RIM_MS } from './fx'
 
 const plain = { reduced: false, muted: false }
 const muted = { reduced: false, muted: true }
@@ -131,5 +131,86 @@ describe('Fx 상태', () => {
     fx.fail(plain)
     fx.reset()
     expect(fx.busy).toBe(false)
+  })
+})
+
+describe('목표 테두리 빛·채움 반짝임 (카드 #152, 브리프 §5 9초)', () => {
+  const rect = { x: 40, y: 200, w: 30, h: 20 }
+  const tgt = (latched: boolean) => [{ id: 'pot', rect, latched }]
+
+  it('오답 검사: latched 전 프레임에는 테두리 빛이 0이고 반짝임도 없다', () => {
+    const f = new Fx(7)
+    for (let i = 0; i < 120; i++) {
+      f.trackTargets(tgt(false), plain)
+      expect(f.rimGlow('pot')).toBe(0)
+      expect(f.particles.length).toBe(0)
+      f.step(16)
+    }
+  })
+
+  it('latched로 바뀐 그 프레임부터 빛이 켜지고, 반짝임은 목표 rect 안에서 난다', () => {
+    const f = new Fx(7)
+    f.trackTargets(tgt(false), plain)
+    f.step(16)
+    f.trackTargets(tgt(true), plain)
+    expect(f.rimGlow('pot')).toBeGreaterThan(0)
+    expect(f.particles.length).toBeGreaterThan(0)
+    for (const q of f.particles) {
+      expect(q.x).toBeGreaterThanOrEqual(rect.x)
+      expect(q.x).toBeLessThanOrEqual(rect.x + rect.w)
+      expect(q.y).toBeGreaterThanOrEqual(rect.y)
+      expect(q.y).toBeLessThanOrEqual(rect.y + rect.h)
+    }
+    f.step(120)
+    f.trackTargets(tgt(true), plain)
+    const peak = f.rimGlow('pot')
+    expect(peak).toBeGreaterThan(0.5)
+    f.step(RIM_MS)
+    f.trackTargets(tgt(true), plain)
+    expect(f.rimGlow('pot')).toBe(0)
+    expect(f.busy).toBe(false)
+  })
+
+  it('처음 본 프레임부터 latched면(이미 찬 상태로 시작) 빛을 켜지 않는다', () => {
+    const f = new Fx(7)
+    f.trackTargets(tgt(true), plain)
+    expect(f.rimGlow('pot')).toBe(0)
+  })
+
+  it('reduced-motion이면 빛·반짝임 생략', () => {
+    const f = new Fx(7)
+    f.trackTargets(tgt(false), reduced)
+    f.trackTargets(tgt(true), reduced)
+    expect(f.rimGlow('pot')).toBe(0)
+    expect(f.particles.length).toBe(0)
+  })
+
+  it('reset(다시 시도)하면 빛을 지우고 다음 latched에서 다시 켠다', () => {
+    const f = new Fx(7)
+    f.trackTargets(tgt(false), plain)
+    f.trackTargets(tgt(true), plain)
+    f.reset()
+    expect(f.rimGlow('pot')).toBe(0)
+    f.trackTargets(tgt(false), plain)
+    f.trackTargets(tgt(true), plain)
+    expect(f.rimGlow('pot')).toBeGreaterThan(0)
+  })
+})
+
+describe('클리어 번쩍임 (카드 #152 G4 지적)', () => {
+  it('클리어 번쩍임은 목표 중심에 묶인다(화면 전체 아님), 실패 번쩍임은 전체', () => {
+    const f = new Fx(3)
+    f.clear('full', 27, 50, plain)
+    expect(f.flashAt()).toEqual({ x: 27, y: 50 })
+    const g = new Fx(3)
+    g.fail(plain)
+    expect(g.flashAt()).toBeNull()
+  })
+  it('reduced-motion 클리어·래치: 번쩍임 0, 파편 0', () => {
+    const f = new Fx(3)
+    f.clear('full', 27, 50, reduced)
+    f.latch(27, 50, '#5be38a', reduced)
+    expect(f.flashAlpha()).toBe(0)
+    expect(f.particles.length).toBe(0)
   })
 })

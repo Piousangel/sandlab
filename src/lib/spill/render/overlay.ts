@@ -6,7 +6,7 @@ import { TILE, TW } from '../sim/grid'
 import { MATS } from '../sim/materials'
 import type { CellRect } from '../sim/sensors'
 import { isBackdropTarget } from './canvas'
-import type { Fx } from './fx'
+import type { Fx, Particle } from './fx'
 import type { GateWindowState } from '../play/gatewin'
 
 export const SPRITE_MIN = 24
@@ -69,6 +69,17 @@ export function ringProgress(t: { progress: number; need: number; latched: boole
   if (t.latched) return 1
   if (!(t.need > 0)) return 0
   return Math.min(1, Math.max(0, t.progress / t.need))
+}
+
+/** 목표 중심 번쩍임 반경(CSS px) — 짧은 변의 30% */
+export function flashRadius(cssW: number, cssH: number): number {
+  return Math.max(24, Math.min(cssW, cssH) * 0.3)
+}
+
+/** 채움 반짝임 투명도 — age<0(대기)·수명 끝 0, 가운데 1 */
+export function sparkAlpha(q: { age: number; life: number }): number {
+  if (q.age <= 0 || q.age >= q.life) return 0
+  return Math.sin((q.age / q.life) * Math.PI)
 }
 
 export function pulse(ms: number): number {
@@ -152,6 +163,8 @@ export interface OverlayView {
   loupe?: { x: number; y: number; src: CanvasImageSource } | null
   /** 본 층에 목표 셀 영역(backdrop)이 구워졌으면 true — 물 채우기 목표의 점선 사각형을 생략한다(카드 #139) */
   backdrop?: boolean
+  /** prefers-reduced-motion — 채움 완료 테두리 빛·반짝임을 생략한다(카드 #152) */
+  reduced?: boolean
 }
 
 const OK = 'rgba(238,241,246,0.55)'
@@ -161,6 +174,15 @@ const SKULL = '#ff4a3d'
 
 function matColor(m: number): string {
   return MATS[m]?.color ?? '#eef1f6'
+}
+
+/** 테두리 빛 색 — 차오름(재료)색을 흰색 쪽으로 45% 밝혀 같은 색 물 위에서도 읽히게 */
+export function rimColor(hex: string, k = 0.45): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex)
+  if (!m) return '#ffffff'
+  const n = parseInt(m[1], 16)
+  const ch = (v: number) => Math.round(v + (255 - v) * k).toString(16).padStart(2, '0')
+  return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`
 }
 
 /** 셀 영역이 목표를 그리고 있으면 덮개의 점선 사각형은 그리지 않는다. 채움 완료(latched) 실선은 그대로 */
@@ -195,7 +217,8 @@ export class OverlayRenderer {
     if (v.legal) this.drawLegal(v)
     for (const a of v.oldGhosts) this.drawTiles(actionTiles(a), v.cssPerCell, 'rgba(160,190,255,0.22)', true)
     for (const g of v.gems) this.drawGem(g, v)
-    for (const t of v.targets) this.drawTarget(t, v)
+    if (fx) fx.trackTargets(v.targets.filter((t) => t.kind !== 'bad'), { reduced: !!v.reduced, muted: false })
+    for (const t of v.targets) this.drawTarget(t, v, fx)
     for (const g of v.gates) this.drawGate(g, v)
     if (v.ghost) this.drawTiles(actionTiles(v.ghost.action), v.cssPerCell, v.ghost.ok ? OK : BAD, false)
     if (v.ghost && v.loupe) this.drawLoupe(v, v.ghost, v.loupe)
@@ -289,12 +312,40 @@ export class OverlayRenderer {
     c.restore()
   }
 
-  private drawTarget(t: OverlayTarget, v: OverlayView): void {
+  /** 채움 완료 순간 테두리 빛 — 차오름 색(목표 재료색)으로 번지고 안쪽은 흰 실선, rect 안은 옅게 밝힌다 */
+  private drawRim(t: OverlayTarget, v: OverlayView, g: number): void {
+    const c = this.ctx
+    const cpc = v.cssPerCell
+    const base = matColor(t.mat === 0 ? 14 : t.mat)
+    const color = rimColor(base, 0.2)
+    const x = t.rect.x * cpc
+    const y = t.rect.y * cpc
+    const w = t.rect.w * cpc
+    const h = t.rect.h * cpc
+    const grow = 3 * g
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    c.globalAlpha = 0.3 * g
+    c.fillStyle = base
+    c.fillRect(x, y, w, h)
+    c.globalCompositeOperation = 'source-over'
+    c.globalAlpha = Math.min(1, g)
+    c.shadowColor = color
+    c.shadowBlur = 10 + 22 * g
+    c.strokeStyle = color
+    c.lineWidth = 2.5 + 2.5 * g
+    c.strokeRect(x - grow, y - grow, w + grow * 2, h + grow * 2)
+    c.strokeRect(x - grow, y - grow, w + grow * 2, h + grow * 2)
+    c.restore()
+  }
+
+  private drawTarget(t: OverlayTarget, v: OverlayView, fx: Fx | null = null): void {
     const c = this.ctx
     const cpc = v.cssPerCell
     const bad = t.kind === 'bad'
     const color = bad ? SKULL : t.latched ? LATCH : matColor(t.mat === 0 ? 14 : t.mat)
     const p = t.latched ? 1 : pulse(v.timeMs)
+    const glow = fx && t.latched && !bad ? fx.rimGlow(t.id) : 0
     if (skipTargetStroke(t, v.backdrop)) {
       const b = badgeBox(t.rect, cpc, v.cssW, v.cssH)
       this.drawBadge(b, glyphFor(t.kind), color, ringProgress(t), false)
@@ -303,10 +354,12 @@ export class OverlayRenderer {
     c.save()
     c.lineWidth = t.latched ? 2 : 1.5
     c.strokeStyle = color
-    c.globalAlpha = t.latched ? 0.9 : 0.45 + 0.45 * p
+    // 테두리 빛이 켜진 동안 초록 완료선은 숨는다 — 테두리를 차오름 색 한 가지로
+    c.globalAlpha = t.latched ? 0.9 * (1 - Math.min(1, glow)) : 0.45 + 0.45 * p
     if (!t.latched) c.setLineDash([4, 3])
     c.strokeRect(t.rect.x * cpc + 0.75, t.rect.y * cpc + 0.75, t.rect.w * cpc - 1.5, t.rect.h * cpc - 1.5)
     c.restore()
+    if (glow > 0) this.drawRim(t, v, glow)
     const b = badgeBox(t.rect, cpc, v.cssW, v.cssH)
     this.drawBadge(b, glyphFor(t.kind), color, bad ? 0 : ringProgress(t), t.latched)
   }
@@ -421,21 +474,54 @@ export class OverlayRenderer {
     c.restore()
   }
 
+  /** 채움 반짝임 — 십자 별, 나타났다 사라진다(sin 봉투). age<0은 아직 대기 */
+  private drawSpark(q: Particle, cpc: number): void {
+    const a = sparkAlpha(q)
+    if (a <= 0) return
+    const c = this.ctx
+    const cx = q.x * cpc
+    const cy = q.y * cpc
+    const r = q.size * cpc * (0.6 + 0.4 * a)
+    c.globalAlpha = a
+    c.fillStyle = q.color
+    c.fillRect(cx - r, cy - 0.75, r * 2, 1.5)
+    c.fillRect(cx - 0.75, cy - r, 1.5, r * 2)
+    c.fillRect(cx - 1, cy - 1, 2, 2)
+  }
+
   private drawFx(fx: Fx, v: OverlayView): void {
     const c = this.ctx
     const cpc = v.cssPerCell
     c.save()
     for (const q of fx.particles) {
+      if (q.spark) {
+        this.drawSpark(q, cpc)
+        continue
+      }
       c.globalAlpha = Math.max(0, 1 - q.age / q.life)
       c.fillStyle = q.color
       const s = q.size * cpc
       c.fillRect(q.x * cpc - s / 2, q.y * cpc - s / 2, s, s)
     }
+    c.globalAlpha = 1
     const a = fx.flashAlpha()
     if (a > 0) {
+      const at = fx.flashAt()
       c.globalAlpha = Math.min(1, a)
-      c.fillStyle = fx.flashColor()
-      c.fillRect(0, 0, v.cssW, v.cssH)
+      if (at) {
+        // 목표 주변만 번쩍 — 화면 전체를 바래게 해 테두리 빛을 덮지 않게(카드 #152 G4 지적)
+        const cx = at.x * cpc
+        const cy = at.y * cpc
+        const r = flashRadius(v.cssW, v.cssH)
+        const g = c.createRadialGradient(cx, cy, 0, cx, cy, r)
+        g.addColorStop(0, fx.flashColor())
+        g.addColorStop(1, 'rgba(255,255,255,0)')
+        c.fillStyle = g
+        c.fillRect(cx - r, cy - r, r * 2, r * 2)
+      } else {
+        c.fillStyle = fx.flashColor()
+        c.fillRect(0, 0, v.cssW, v.cssH)
+      }
     }
     c.restore()
   }

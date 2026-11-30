@@ -29,6 +29,27 @@ export interface Particle {
   life: number
   size: number
   color: string
+  /** 채움 반짝임 — 중력 없이 천천히 떠오르고 십자 모양으로 반짝인다 */
+  spark?: boolean
+}
+
+/** 목표 테두리 빛 길이(ms) — 결과 카드(풀 600ms) 뒤까지 꼬리가 남는다 */
+export const RIM_MS = 900
+const RIM_RISE_MS = 90
+const SPARK_MAX = 18
+
+export interface RimTarget {
+  id: string
+  rect: { x: number; y: number; w: number; h: number }
+  latched: boolean
+}
+
+/** 테두리 빛 세기 0..1 — 90ms에 차오르고 RIM_MS까지 잦아든다 */
+export function rimEnvelope(e: number): number {
+  if (!(e >= 0) || e >= RIM_MS) return 0
+  if (e < RIM_RISE_MS) return 0.35 + 0.65 * (e / RIM_RISE_MS)
+  const k = 1 - (e - RIM_RISE_MS) / (RIM_MS - RIM_RISE_MS)
+  return k * k
 }
 
 export const MUTED_BOOST = 1.5
@@ -39,8 +60,9 @@ function tune<T extends LatchPlan>(p: T, o: FxOpts): T {
   const boost = o.muted ? MUTED_BOOST : 1
   return {
     ...p,
-    flashAlpha: p.flashAlpha * boost * (o.reduced ? 0.5 : 1),
-    particles: Math.round(p.particles * boost),
+    // reduced-motion: 번쩍임·파편 없음(카드 #152 G4 지적 — 깜빡임은 움직임 민감 사용자에게 가장 거슬린다)
+    flashAlpha: o.reduced ? 0 : p.flashAlpha * boost,
+    particles: o.reduced ? 0 : Math.round(p.particles * boost),
     shakePx: o.reduced ? 0 : p.shakePx,
   }
 }
@@ -52,8 +74,8 @@ export function latchPlan(o: FxOpts): LatchPlan {
 export function clearPlan(kind: 'full' | 'short', o: FxOpts): ClearPlan {
   const base: ClearPlan =
     kind === 'full'
-      ? { flashMs: 120, flashAlpha: 0.42, shakePx: 3, particles: 40, slowmoRate: 0.25, slowmoMs: 600, zoom: 0.06, zoomMs: 600, cardDelayMs: 600, starGapMs: 250, totalMs: 2200 }
-      : { flashMs: 120, flashAlpha: 0.3, shakePx: 0, particles: 20, slowmoRate: 1, slowmoMs: 0, zoom: 0, zoomMs: 0, cardDelayMs: 150, starGapMs: 0, totalMs: 600 }
+      ? { flashMs: 120, flashAlpha: 0.42, shakePx: 3, particles: 20, slowmoRate: 0.25, slowmoMs: 600, zoom: 0.06, zoomMs: 600, cardDelayMs: 600, starGapMs: 250, totalMs: 2200 }
+      : { flashMs: 120, flashAlpha: 0.3, shakePx: 0, particles: 12, slowmoRate: 1, slowmoMs: 0, zoom: 0, zoomMs: 0, cardDelayMs: 150, starGapMs: 0, totalMs: 600 }
   const p = tune(base, o)
   if (o.reduced) {
     p.slowmoRate = 1
@@ -70,6 +92,9 @@ interface Flash {
   ms: number
   alpha: number
   color: string
+  /** 번쩍임 중심(셀) — 화면 전체가 아니라 목표 주변만 밝힌다 */
+  x: number
+  y: number
 }
 
 export class Fx {
@@ -86,6 +111,9 @@ export class Fx {
   private zoomAmt = 0
   private zx = 0
   private zy = 0
+  /** 목표별 직전 latched — false→true 전환에서만 빛을 켠다 */
+  private seen = new Map<string, boolean>()
+  private rims = new Map<string, number>()
 
   constructor(seed = 1) {
     this.seed = seed >>> 0 || 1
@@ -105,11 +133,13 @@ export class Fx {
   }
 
   get busy(): boolean {
-    return this.particles.length > 0 || this.flashAlpha() > 0 || this.shakeActive() || this.timeScale() !== 1 || this.zoom().k !== 1
+    return this.particles.length > 0 || this.rims.size > 0 || this.flashAlpha() > 0 || this.shakeActive() || this.timeScale() !== 1 || this.zoom().k !== 1
   }
 
   reset(): void {
     this.particles = []
+    this.seen.clear()
+    this.rims.clear()
     this.flashes = []
     this.shakeAt = -1
     this.shakeAmp = 0
@@ -138,7 +168,7 @@ export class Fx {
   }
 
   private apply(p: LatchPlan, x: number, y: number, colors: readonly string[], flashColor: string, speed: number): void {
-    this.flashes.push({ t0: this.t, ms: p.flashMs, alpha: p.flashAlpha, color: flashColor })
+    if (p.flashAlpha > 0) this.flashes.push({ t0: this.t, ms: p.flashMs, alpha: p.flashAlpha, color: flashColor, x, y })
     if (p.shakePx > 0) {
       this.shakeAt = this.t
       this.shakeAmp = Math.max(p.shakePx, this.shakeActive() ? this.shakeAmp : 0)
@@ -160,7 +190,7 @@ export class Fx {
 
   clear(kind: 'full' | 'short', x: number, y: number, o: FxOpts): ClearPlan {
     const p = clearPlan(kind, o)
-    this.apply(p, x, y, ['#ffe27a', '#ffffff', '#f5a623', '#7ff0ff'], '#ffffff', 0.07)
+    this.apply(p, x, y, ['#ffffff', '#bff6ff', '#7ff0ff', '#9cc8ff'], '#ffffff', 0.06)
     if (p.slowmoMs > 0) {
       this.slowUntil = this.t + p.slowmoMs
       this.slowRate = p.slowmoRate
@@ -175,8 +205,42 @@ export class Fx {
     return p
   }
 
+  /**
+   * 매 프레임 목표 상태를 받아 채움 완료 순간(latched false→true)에만 테두리 빛과 채움 반짝임을 켠다.
+   * 처음 본 프레임이 이미 latched면 켜지 않는다. reduced-motion이면 빛·반짝임 모두 생략.
+   */
+  trackTargets(targets: readonly RimTarget[], o: FxOpts): void {
+    for (const t of targets) {
+      const was = this.seen.get(t.id)
+      this.seen.set(t.id, t.latched)
+      if (!t.latched || was !== false || o.reduced) continue
+      this.rims.set(t.id, this.t)
+      this.sparkle(t.rect)
+    }
+  }
+
+  rimGlow(id: string): number {
+    const t0 = this.rims.get(id)
+    return t0 === undefined ? 0 : rimEnvelope(this.t - t0)
+  }
+
+  private sparkle(r: RimTarget['rect']): void {
+    const n = Math.min(SPARK_MAX, Math.max(6, Math.round((r.w * r.h) / 40)))
+    for (let i = 0; i < n; i++) {
+      // 앞의 3개는 완료 프레임에 바로 크게 보이고(수명 35% 지점에서 시작), 나머지는 150ms 안에 순차로
+      const lead = i < 3
+      const life = 520 + this.rand() * 260
+      this.particles.push({
+        x: r.x + 1 + this.rand() * Math.max(0, r.w - 2),
+        y: r.y + 1 + this.rand() * Math.max(0, r.h - 2),
+        vx: 0, vy: -(0.002 + this.rand() * 0.004), age: lead ? life * 0.35 : -this.rand() * 150,
+        life, size: lead ? 2.6 : 1.4 + this.rand() * 1.2, color: i % 3 === 0 ? '#bff6ff' : '#ffffff', spark: true,
+      })
+    }
+  }
+
   fail(o: FxOpts): void {
-    this.flashes.push({ t0: this.t, ms: 90, alpha: 0.18 * (o.muted ? MUTED_BOOST : 1) * (o.reduced ? 0.5 : 1), color: '#ff3b30' })
+    this.flashes.push({ t0: this.t, ms: 90, alpha: 0.18 * (o.muted ? MUTED_BOOST : 1) * (o.reduced ? 0.5 : 1), color: '#ff3b30', x: NaN, y: NaN })
   }
 
   step(dtMs: number): void {
@@ -186,9 +250,10 @@ export class Fx {
     for (const q of this.particles) {
       const age = q.age + dt
       if (age >= q.life) continue
-      out.push({ ...q, age, x: q.x + q.vx * dt, y: q.y + q.vy * dt, vy: q.vy + GRAVITY * dt })
+      out.push({ ...q, age, x: q.x + q.vx * dt, y: q.y + q.vy * dt, vy: q.spark ? q.vy : q.vy + GRAVITY * dt })
     }
     this.particles = out
+    for (const [id, t0] of this.rims) if (this.t - t0 >= RIM_MS) this.rims.delete(id)
     this.flashes = this.flashes.filter((f) => this.t - f.t0 < f.ms)
     if (this.t >= this.slowUntil) { this.slowUntil = -1; this.slowRate = 1 }
     if (this.zoomAt >= 0 && this.t - this.zoomAt >= this.zoomMs * 2) { this.zoomAt = -1; this.zoomAmt = 0 }
@@ -201,6 +266,12 @@ export class Fx {
       if (p >= 0 && p < 1) a = Math.max(a, f.alpha * (1 - p))
     }
     return a
+  }
+
+  /** 마지막 번쩍임 중심(셀). 실패 번쩍임처럼 중심이 없으면 null = 화면 전체 */
+  flashAt(): { x: number; y: number } | null {
+    const f = this.flashes[this.flashes.length - 1]
+    return f && Number.isFinite(f.x) && Number.isFinite(f.y) ? { x: f.x, y: f.y } : null
   }
 
   flashColor(): string {
