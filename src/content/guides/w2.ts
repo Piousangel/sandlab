@@ -6,6 +6,7 @@ const D = '2026-11-18'
 const D2 = '2026-11-26' // 2-2: 불꽃 276칸 전수·도화선 행별·불꽃 위치별 실측(evaluate)
 const D3 = '2026-11-27' // 2-3: 구덩이 수평 판자 293개 전수(행·길이별 시간)·기울기·짧은 판자 실측(evaluate)
 const D4 = '2026-11-29' // 2-4: 불꽃 1수 314칸 전수·위치별 16 salt·갱도 깊이별·기름 없는 변형 실측(evaluate)
+const D5 = '2026-11-30' // 2-5: 얼음 1수 348칸 전수·구멍 깊이별 시간·16 salt·구역별 실패·불꽃 변형 실측(evaluate)
 
 export const W2_GUIDES: LevelGuide[] = [
   {
@@ -164,5 +165,44 @@ export const W2_GUIDES: LevelGuide[] = [
       },
     ],
     hints: ['Open oil only flickers. Look for oil under a roof.', 'Put the spark where the flame touches the oil but has no room above it to escape: the small gap under the lid.'],
+  },
+  {
+    id: '2-5',
+    title: '2-5 Cold Plug guide: jam the ice into the left drain, not the right pit',
+    description: 'Sandlab Spill 2-5 Cold Plug solved: wedge the ice block into the left floor hole so the basin rises to the side outlet. Why the right pit is a decoy.',
+    published: D5,
+    updated: D5,
+    lesson: 'Water always escapes through the lowest opening that leads somewhere, so seal that one and the pool has to climb until it finds the higher exit.',
+    sections: [
+      {
+        heading: 'Answer first',
+        paragraphs: [
+          'Put your single ice block inside the left hole in the basin floor, the one with the skull pot underneath. Sink it so its top half still sits in the bottom row of the basin and its lower half fills the mouth of the hole. With that drain sealed, the falling water collects, rises about two squares, and pours through the opening in the right wall, down a long chute, into the goal pot. That placement cleared in 4.43 seconds, the quickest result we measured.',
+          'Cold Plug is the fifth stage of world two and the first to hand you ice. A slab of water hangs at the top of a wide stone basin. The floor of that basin has two narrow holes, each exactly two squares across. On the right wall, a little above the floor, a short window leads to the goal. No spark, no fuse, no plank: just one cold block.',
+        ],
+      },
+      {
+        heading: 'Two holes, only one of them matters',
+        paragraphs: [
+          'The right hole looks like the same trap as the left one, but it is a closed pit six squares deep. It swallows a little water, is brimming roughly 1.5 seconds into a winning run, and from then on it is harmless. Plugging it feels clever and does nothing. All six spots in that pit failed.',
+          'The left hole is the real leak. It drops straight into the skull pot, and because it is the lowest open path, the water takes it before the pool can ever reach the window. If you leave it open, the skull pot is hit about 1.6 seconds after you press Run and the attempt ends right there. Blocking the window or the chute on the right is even worse; you seal the exit you need and the drain still runs.',
+        ],
+      },
+      {
+        heading: 'Why it has to go inside the hole',
+        paragraphs: [
+          'Ice in this game is solid and it does not drop when you place it. It hangs exactly where you tapped, and nothing here is hot enough to melt it; in every run we traced the block stayed whole to the end. That means a block floating in the basin air is just an obstacle the water flows around. We checked all 248 open basin spots and none of them worked.',
+          'Setting the block on top of the hole is a near miss that still fails. The ice covers the opening from above, yet liquid slips under its edges at the corners and trickles down, so the skull pot is reached after about 1.7 seconds. The block has to be wedged into the gap itself, where the stone walls press against both sides.',
+        ],
+      },
+      {
+        heading: 'Depth and the par clock',
+        paragraphs: [
+          'Every one of the seven positions down that drain column clears, but the clock runs slower the deeper you go, because the shaft above your plug fills with water that never helps. Half sunk was 4.43 seconds. Fully inside with its top flush to the floor took 4.57, and each step down added about a tenth or more: 4.67, 4.83, 4.93, then 5.07. The lowest spot, poking into the ceiling of the skull pot, needed 5.53 seconds and missed the 5.1 second par.',
+          'Across sixteen random seeds the half sunk plug cleared every time, between 4.27 and 4.70 seconds. In total only seven of the 348 places where the block fits succeed, about two percent, so this is not a level to solve by tapping at random. As a sanity check we swapped the ice for a spark in a test copy; dropped into that same drain, the flame did nothing and the skull pot flooded.',
+        ],
+      },
+    ],
+    hints: ['Find where the water leaves first.', 'Wedge the ice into the left hole in the floor, the one above the skull pot, so the pool can climb to the side window.'],
   },
 ]

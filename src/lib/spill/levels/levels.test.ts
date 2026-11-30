@@ -15,7 +15,7 @@ describe('W1 Flow levels', () => {
       '1-1 First Drop', '1-2 Detour', '1-3 Two Pots', '1-4 Hourglass', '1-5 Gatekeeper', '1-6 Displacement', '1-7 Two Taps', '1-8 Cascade', '1-9 Overflow', '1-10 Twin Cups',
     ])
     expect(LEVELS.slice(0, 10)).toEqual(W1)
-    expect(LEVELS.slice(10).map((l) => `${l.id} ${l.name}`)).toEqual(['2-1 Wooden Door', '2-2 Fuse', '2-3 Plank Bridge', '2-4 Oil Film'])
+    expect(LEVELS.slice(10).map((l) => `${l.id} ${l.name}`)).toEqual(['2-1 Wooden Door', '2-2 Fuse', '2-3 Plank Bridge', '2-4 Oil Film', '2-5 Cold Plug'])
   })
 
   it('ids, salts and hashes are unique', () => {
@@ -147,6 +147,24 @@ describe('W1 Flow levels', () => {
       const dry = { ...l, legend: { ...l.legend, o: 'water' } }
       expect(simulate(dry, [spark(3, 14)]).outcome).toBe('failed')
       expect(simulate(dry, devActions(l)).outcome).toBe('failed')
+    })
+  })
+  describe('2-5 Cold Plug (plug the low drain so the water rises to the high outlet)', () => {
+    const l = LEVELS.find((x) => x.id === '2-5')!
+    const drop = (tx: number, ty: number, arg = 'ice') => ({ tick: 0, verb: 'drop' as const, tx, ty, tx2: tx, ty2: ty, arg })
+    it('dev solution (ice inside the drain) clears within par; doing nothing pours into the skull pot', () => {
+      const r = simulate(l, devActions(l))
+      expect(r.outcome).toBe('cleared')
+      expect(r.ticks).toBeLessThanOrEqual(parTicks(l.par!.secs))
+      expect(simulate(l, []).reason).toBe('bad')
+    })
+    it('every spot down the drain clears; ice on top of the hole, in the dead-end pit or the outlet fails', () => {
+      for (let y = 22; y <= 28; y++) expect(simulate(l, [drop(11, y)]).outcome, `11,${y}`).toBe('cleared')
+      for (const [x, y] of [[11, 21], [10, 21], [12, 21], [26, 22], [26, 23], [26, 27], [30, 19], [32, 22], [19, 12]]) expect(simulate(l, [drop(x, y)]).reason, `${x},${y}`).toBe('bad')
+    })
+    it('the plug is the cause: a spark in the same drain spot still floods the skull pot', () => {
+      const sparkOnly = { ...l, verbs: { drop: { kind: 'spark' as const, charges: 1 } } }
+      for (const [x, y] of [[11, 22], [11, 23], [12, 24]]) expect(simulate(sparkOnly, [drop(x, y, 'spark')]).reason, `${x},${y}`).toBe('bad')
     })
   })
 })
