@@ -4,7 +4,7 @@
  * setBackdrop 없는 렌더(에디터·벤치)의 빈 셀이 상수 1색이 아니면 실패.
  */
 import { describe, it, expect } from 'vitest'
-import { bakeBackdrop, backdropTintHex, isBackdropTarget, paintCells, PALETTE, PLAIN_BACKDROP } from './canvas'
+import { bakeBackdrop, backdropTintHex, boardHex, isBackdropTarget, paintCells, PALETTE, PLAIN_BACKDROP } from './canvas'
 import { skipTargetStroke } from './overlay'
 import { SpillController } from '../play/controller'
 import { W, H } from '../sim/grid'
@@ -73,7 +73,7 @@ describe('backdrop — 목표 = 셀 영역', () => {
   })
 
   it('대비 검사(check-contrast PAIRS)가 지금 윤곽·틴트·배경 색을 그대로 잰다', () => {
-    const line = MATS[M.water].color.toUpperCase()
+    const line = boardHex(M.water) // 보드 표시색(카드 #151)
     const tint = backdropTintHex(M.water)
     const bg = MATS[M.empty].color.toUpperCase()
     const has = (fg: string, b: string) => PAIRS.some(([f, g, min]) => String(f).toUpperCase() === fg && String(g).toUpperCase() === b && Number(min) >= 3)
