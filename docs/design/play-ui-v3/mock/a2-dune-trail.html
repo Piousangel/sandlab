@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play UI v3 — A2 Dune Trail</title>
+<!--
+  카드 #159 방향 A 라운드 2「모래 길」. 라운드 1 혹평(critiques/r1-reviewer1·2.md) 반영:
+  두꺼운 사암 액자(2단 베벨+접지 그림자)·음각 명판 / NEXT = 들린 칸+꽂힌 천 깃발+아래 빛(링·알약 없음) /
+  390 2열 경로·썸네일 120px·잠긴 월드 접기 / 빈 별 = 음각 홈 / 놋쇠 걸쇠판(이모지 자물쇠 아님) /
+  곧 공개 = 모래에 묻힌 액자 / 1440 행은 모두 왼→오 / 결과 = 리본·빛살 없이 보드 위 + 시트 52%(1440은 옆 패널) /
+  하단 SEO 텍스트 포함(실제 스크롤 길이). 제품 코드 아님.
+-->
+<link rel="stylesheet" href="base.css">
+<style>
+/* ---------- 재질: 두꺼운 사암 액자 ---------- */
+.frame {
+  display: block; position: relative; border-radius: 16px; padding: 10px;
+  background:
+    radial-gradient(130% 55% at 25% 0%, rgba(255,255,255,.6), transparent 60%),
+    radial-gradient(2px 2px at 20% 30%, rgba(124,82,23,.35) 50%, transparent 51%) 0 0 / 9px 11px,
+    radial-gradient(1.5px 1.5px at 60% 70%, rgba(255,255,255,.5) 50%, transparent 51%) 0 0 / 7px 8px,
+    linear-gradient(180deg, #F8E6BC, #E6C384 48%, #C29452);
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.85), inset 0 -3px 0 rgba(108,70,30,.5),      /* 바깥 베벨 */
+    inset 2px 0 0 rgba(255,255,255,.35), inset -2px 0 0 rgba(108,70,30,.25),
+    0 1px 0 #8C6232, 0 3px 0 #7A5426;                                              /* 두께 */
+}
+.frame::before { /* 안쪽 2단 베벨(경사면) */
+  content: ''; position: absolute; inset: 6px; border-radius: 11px; pointer-events: none;
+  box-shadow: inset 0 -2px 0 rgba(255,255,255,.55), inset 0 2px 0 rgba(108,70,30,.45);
+}
+.frame .well { display: block; position: relative; border-radius: 7px; overflow: hidden; background: var(--sl-kiln); box-shadow: inset 0 0 0 1.5px #5E3F1C, inset 0 4px 8px rgba(0,0,0,.7); }
+.frame .well img { width: 100%; height: auto; }
+.ground { position: absolute; left: 8%; right: 8%; bottom: -10px; height: 18px; border-radius: 50%; background: radial-gradient(closest-side, rgba(70,42,14,.42), transparent); z-index: -1; }
+
+/* ---------- 레벨 선택 ---------- */
+.page { max-width: 1160px; margin: 0 auto; padding: 0 16px 48px; }
+.hero h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.05; letter-spacing: -.03em; }
+.hero p { margin: 6px 0 0; color: var(--sl-ink-2); }
+.resume {
+  margin-top: 16px; display: grid; grid-template-columns: 78px 1fr; gap: 14px; align-items: center; color: inherit; text-decoration: none;
+  padding: 12px; border-radius: 20px; background: linear-gradient(180deg, #FBF5EA, var(--sl-bone-2));
+  box-shadow: inset 0 1px 0 #fff, 0 1px 0 var(--sl-bone-line), 0 14px 24px -18px rgba(60,36,12,.6);
+}
+.resume .frame { padding: 6px; border-radius: 11px; } .resume .frame::before { inset: 3px; border-radius: 9px; }
+.resume .lbl { color: #8E3A08; }
+.resume h2 { margin: 2px 0 10px; font-size: 22px; letter-spacing: -.02em; }
+.cta {
+  display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px 0 16px; border-radius: 12px; color: #fff; font-weight: 700; font-size: 17px; text-decoration: none;
+  background: linear-gradient(180deg, #E0702A, var(--sl-ember) 55%, #B0470C); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 var(--sl-ember-edge), 0 10px 16px -10px rgba(142,58,8,.8);
+}
+
+/* 월드 간판 */
+.world { margin-top: 26px; }
+.wbanner { position: relative; overflow: hidden; border-radius: 22px; padding: 18px 18px 22px; color: #2A1A0A; background: linear-gradient(180deg, #FAEBC9, #F0D49E); box-shadow: inset 0 2px 0 rgba(255,255,255,.75), inset 0 -3px 0 rgba(108,70,30,.35), 0 3px 0 #B98C4E, 0 18px 28px -20px rgba(60,36,12,.7); }
+.wbanner svg.strata { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 64px; }
+.wbanner .num { position: absolute; right: 16px; top: -8px; font-size: 118px; font-weight: 700; line-height: 1; letter-spacing: -.06em; color: #E2BC78; text-shadow: 0 -2px 0 rgba(255,255,255,.8), 0 3px 0 #B98C4E, 0 6px 10px rgba(108,70,30,.25); }
+.wbanner .lbl { position: relative; color: #7C5217; }
+.wbanner h2 { position: relative; margin: 4px 0 2px; font-size: 30px; letter-spacing: -.03em; }
+.wbanner p { position: relative; margin: 0; font-size: 15px; color: #5E4020; max-width: 21em; }
+.wprog { position: relative; margin-top: 14px; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; max-width: 340px; }
+.tube { position: relative; height: 16px; border-radius: 999px; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.2)); box-shadow: inset 0 0 0 1.5px rgba(124,82,23,.45), inset 0 2px 3px rgba(42,26,10,.25); overflow: hidden; }
+.tube i { position: absolute; left: 2px; top: 2px; bottom: 2px; border-radius: 999px;
+  background: radial-gradient(1px 1px at 30% 40%, #fff7 50%, transparent 51%) 0 0 / 4px 4px, radial-gradient(1px 1px at 70% 60%, #8C623266 50%, transparent 51%) 0 0 / 5px 3px, linear-gradient(180deg, #F7D27E, #DDA142 60%, #B57A26); }
+.tube::after { content: ''; position: absolute; left: 6px; right: 6px; top: 3px; height: 3px; border-radius: 9px; background: rgba(255,255,255,.65); }
+.wprog b { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+.pips { grid-column: 2; display: flex; gap: 3px; }
+.pips i { flex: 1; height: 5px; border-radius: 3px; background: rgba(124,82,23,.18); }
+.pips i[data-s="1"] { background: linear-gradient(90deg, #DDA142 33%, rgba(124,82,23,.18) 33%); }
+.pips i[data-s="2"] { background: linear-gradient(90deg, #DDA142 66%, rgba(124,82,23,.18) 66%); }
+.pips i[data-s="3"] { background: #C98A2A; }
+.wbanner.sealed { background: linear-gradient(180deg, #EEE5D3, #DCCDB2); color: #3E352B; }
+.wbanner.sealed .num { color: #D2C3A6; text-shadow: 0 -2px 0 rgba(255,255,255,.7), 0 3px 0 #A89676; }
+
+/* 길 */
+.trail { position: relative; margin-top: 6px; }
+.trail svg.path { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.node { position: absolute; width: 150px; transform: translate(-50%, -50%); text-decoration: none; color: inherit; text-align: center; }
+.node .crown { position: relative; z-index: 2; display: flex; justify-content: center; align-items: flex-end; gap: 2px; height: 30px; margin-bottom: -15px; filter: drop-shadow(0 2px 1px rgba(92,56,16,.35)); } /* 별은 액자 윗턱에 박힌 문장(crest) */
+.node .crown .v3-star:nth-child(2) { transform: translateY(-5px); }
+.node .frame { width: 140px; margin: 0 auto; }
+.node .plate {
+  position: relative; z-index: 2; display: inline-flex; align-items: baseline; gap: 6px; margin-top: -12px; padding: 5px 12px 6px; border-radius: 6px; max-width: 150px; white-space: nowrap;
+  background: linear-gradient(180deg, #E9D3A4, #D9B97C); color: #3A2410; font-weight: 700; font-size: 14px; text-shadow: 0 1px 0 rgba(255,255,255,.55);
+  box-shadow: inset 0 1px 2px rgba(108,70,30,.55), inset 0 -1px 0 rgba(255,255,255,.6), 0 0 0 1.5px #A97C3E, 0 2px 0 #7A5426;
+}
+.node .plate .id { font-family: var(--mono); font-weight: 500; font-size: 12px; color: #6B4A22; }
+/* 3별 = 금빛 사암 */
+.node.done .frame { background: radial-gradient(130% 55% at 25% 0%, rgba(255,255,255,.65), transparent 60%), linear-gradient(180deg, #FFEBAE, #EDB955 48%, #B57A22); }
+/* 다음 방: 들림 + 아래 빛 + 꽂힌 깃발 */
+.node.next { z-index: 3; }
+.node.next .frame { transform: translateY(-8px); box-shadow: inset 0 2px 0 rgba(255,255,255,.85), inset 0 -3px 0 rgba(108,70,30,.5), 0 1px 0 #8C6232, 0 3px 0 #7A5426, 0 22px 26px -12px rgba(60,36,12,.6); }
+.node.next .glow { position: absolute; left: -12%; right: -12%; bottom: 18px; height: 60px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,170,80,.75), rgba(255,170,80,0)); z-index: -1; animation: glow 2.6s ease-in-out infinite; }
+.node.next .pennant { position: absolute; right: -10px; top: 10px; z-index: 4; }
+.node.next .plate { background: linear-gradient(180deg, #F7C99C, #E89A5C); color: #3A1A06; box-shadow: inset 0 1px 2px rgba(142,58,8,.5), inset 0 -1px 0 rgba(255,255,255,.6), 0 0 0 1.5px #B0470C, 0 2px 0 #8E3A08; }
+.node.next .plate .id { color: #7A2E05; }
+@keyframes glow { 50% { opacity: .65; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .node.next .glow { animation: none; } }
+
+/* 봉인된 월드(접힘): 작은 액자 줄 */
+.sealedrow { position: relative; margin: 14px 0 0; padding: 16px 12px 22px; border-radius: 18px; background: linear-gradient(180deg, #EFE5D1, #E4D6BB); box-shadow: inset 0 2px 4px rgba(108,70,30,.2), inset 0 -1px 0 #fff; }
+.sealedrow ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px 8px; }
+.sealedrow li.soon { display: none; } /* 390: 묻힌 액자는 접고 안내 문장으로 */
+@media (min-width: 1024px) { .sealedrow li.soon { display: block; } .sealedrow .soonline { display: none; } }
+.mini { position: relative; text-align: center; color: inherit; text-decoration: none; display: block; }
+.mini .frame { padding: 6px; border-radius: 10px; } .mini .frame::before { inset: 3px; border-radius: 8px; }
+.mini .frame .well { border-radius: 5px; }
+.mini .t { display: block; margin-top: 6px; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.mini .t .id { display: block; font-family: var(--mono); font-weight: 500; font-size: 11px; color: var(--sl-ink-2); }
+.mini.locked .frame { background: linear-gradient(180deg, #E8DFCF, #C9BBA2); }
+.mini.locked .well img { filter: grayscale(1) brightness(.5) contrast(.7) blur(1px); }
+.mini.locked .v3-latch { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); }
+.mini .stars { display: flex; justify-content: center; gap: 1px; margin-top: 4px; }
+/* 곧 공개: 모래에 반쯤 묻힌 액자 */
+.mini.buried .frame { background: linear-gradient(180deg, #F0DDB2, #D7B57A); }
+.mini.buried .well { background: #2A231C; }
+.mini.buried .well::before { content: ''; display: block; aspect-ratio: 2/3; }
+.mini.buried .dune { position: absolute; left: -6px; width: calc(100% + 12px); top: 38%; height: 34%; }
+.mini.buried .frame { overflow: hidden; }
+.sealedrow .note { margin-top: 14px; font-size: 14px; line-height: 1.5; color: var(--sl-ink-2); }
+.sealedrow .note .v3-latch { vertical-align: middle; margin-right: 6px; }
+
+/* 하단 SEO 블록(라이브와 같은 글, 재질만) */
+.howto { margin-top: 32px; padding: 18px; border-radius: 18px; background: linear-gradient(180deg, #F3E7CF, #EADBBE); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #D2C09F; }
+.howto h2 { margin: 4px 0 6px; font-size: 20px; }
+.howto p { margin: 0 0 10px; color: var(--sl-ink-2); font-size: 15px; line-height: 1.55; }
+.howto a { color: #8E3A08; font-weight: 700; }
+details.all { margin-top: 14px; border-radius: 14px; background: #F1E6D0; box-shadow: inset 0 0 0 1px #DCCDB0; }
+details.all summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 16px; font-weight: 700; cursor: pointer; list-style: none; }
+details.all summary::after { content: ''; width: 9px; height: 9px; border-right: 2px solid var(--sl-ink); border-bottom: 2px solid var(--sl-ink); transform: rotate(45deg) translateY(-3px); }
+.dailyline { margin-top: 16px; color: var(--sl-ink-2); }
+.dailyline a { color: #8E3A08; font-weight: 700; }
+
+@media (min-width: 1024px) {
+  .page { padding: 0 32px 80px; }
+  .hero { display: grid; grid-template-columns: 1fr 460px; gap: 32px; align-items: end; padding-top: 20px; }
+  .hero h1 { font-size: 56px; } .hero p { font-size: 18px; }
+  .resume { margin-top: 0; }
+  .wbanner { padding: 26px 32px 26px; }
+  .wbanner h2 { font-size: 42px; }
+  .wbanner .num { font-size: 168px; top: -18px; right: 48px; }
+  .wprog { max-width: 460px; }
+  .node { width: 170px; } .node .frame { width: 150px; }
+  .sealedrow { padding: 20px 24px 22px; display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: center; }
+  .sealedrow ol { grid-template-columns: repeat(7, 1fr); }
+  .sealedrow .note { margin: 0; }
+  .seo { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+}
+
+/* ---------- 플레이 HUD ---------- */
+.play { position: relative; min-height: 100vh; display: flex; flex-direction: column; overflow: hidden; --bw: min(calc(100vw - 32px), calc((100vh - 300px) * 2 / 3 + 20px)); }
+.play .scene { position: absolute; left: 0; right: 0; bottom: 0; height: 34vh; z-index: 0; pointer-events: none; }
+.play > * { position: relative; z-index: 1; }
+.ph { display: grid; grid-template-columns: 44px 1fr 44px 44px; align-items: center; gap: 6px; padding: 10px 12px 4px; }
+.stone { width: 44px; height: 44px; border-radius: 14px; border: 0; display: grid; place-items: center; color: var(--sl-ink); background: linear-gradient(180deg, #FBF5EA, #E6D9C1); box-shadow: inset 0 1px 0 #fff, 0 2px 0 #C8B79A, 0 6px 10px -8px rgba(60,36,12,.6); }
+.ph .title { text-align: center; } .ph .title .lbl { font-size: 11px; }
+.ph .title h1 { margin: 0; font-size: 20px; letter-spacing: -.02em; line-height: 1.1; }
+.col { width: var(--bw); margin: 0 auto; }
+.goals { display: flex; gap: 8px; padding: 6px 0 6px; }
+.gauge { flex: 1; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 16px; background: linear-gradient(180deg, #FBF5EA, var(--sl-bone-2)); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #CDBE9F, 0 8px 14px -12px rgba(60,36,12,.6); }
+.gauge .txt { flex: 1; min-width: 0; } .gauge .txt b { display: block; font-size: 15px; line-height: 1.1; }
+.gauge .bar { margin-top: 5px; height: 8px; border-radius: 99px; background: rgba(42,26,10,.14); box-shadow: inset 0 1px 2px rgba(42,26,10,.3); overflow: hidden; }
+.gauge .bar i { display: block; height: 100%; background: linear-gradient(180deg, #9ED8FF, #2E6FD9); }
+.gauge .num { font-family: var(--mono); font-size: 14px; color: var(--sl-ink-2); }
+.gauge.small { flex: 0 0 auto; padding-right: 14px; }
+.conds { display: flex; justify-content: center; gap: 6px; padding: 2px 0 8px; }
+.cond { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px 0 6px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #4A3520; background: rgba(255,255,255,.45); box-shadow: inset 0 0 0 1px #DCCDB0; }
+.cond.got { background: linear-gradient(180deg, #FFF1C9, #F4D58A); box-shadow: inset 0 0 0 1px #C98A2A; color: #3A2208; }
+.boardwrap { flex: 1; display: grid; place-items: center; padding: 2px 0 12px; }
+.boardwrap .frame { width: var(--bw); padding: 12px; border-radius: 24px; }
+.boardwrap .frame::before { inset: 7px; border-radius: 18px; }
+.boardwrap .frame .well { border-radius: 12px; }
+.potfill { position: absolute; left: 60%; top: 80%; width: 15%; height: 6.67%; background: radial-gradient(1px 1px at 30% 40%, #9ED8FF 50%, transparent 51%) 0 0 / 5px 4px, #2E6FD9; box-shadow: inset 0 2px 0 #8FC8FF; }
+.tankdrop { position: absolute; left: 22.5%; top: 6.6%; width: 42.5%; height: 14%; background: #07090D; } /* 위 물탱크가 비워진 자리(목업 표시) */
+.tray { display: flex; align-items: center; gap: 10px; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: linear-gradient(180deg, #ECDDBE, #D9C095); box-shadow: inset 0 2px 0 rgba(255,255,255,.75), inset 0 -2px 0 rgba(108,70,30,.3), 0 -1px 0 #B98C4E, 0 -12px 24px -18px rgba(60,36,12,.6); }
+.tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 64px; height: 60px; border-radius: 16px; border: 0; background: linear-gradient(180deg, #FFF8EA, #EBDDC4); color: var(--sl-ink); font: 700 13px var(--display); box-shadow: inset 0 0 0 2px #8C6232, inset 0 3px 4px rgba(60,36,12,.18), 0 2px 0 #7A5426; }
+.tray .stone { width: 48px; height: 48px; border-radius: 50%; }
+.tray .stone.off { opacity: .45; }
+.run { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 26px 0 22px; border-radius: 18px; border: 0; color: #fff; font: 700 20px var(--display); background: linear-gradient(180deg, #E8772F, var(--sl-ember) 55%, #A9430B); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 0 var(--sl-ember-edge), 0 14px 18px -10px rgba(142,58,8,.8); }
+.aside { display: none; }
+@media (min-width: 1024px) {
+  .play { margin-right: 380px; height: 100vh; --bw: calc((100vh - 286px) * 2 / 3 + 24px); }
+  .ph { padding: 16px 32px 4px; grid-template-columns: 48px 1fr 48px 48px; }
+  .ph .title h1 { font-size: 26px; }
+  .tray { border-radius: 22px; margin: 0 auto 16px; width: var(--bw); }
+  .aside { display: block; position: fixed; top: 0; right: 0; bottom: 0; width: 380px; padding: 28px; background: linear-gradient(180deg, #EFE3CC, #E6D6B8); box-shadow: inset 1px 0 0 #D2C09F; overflow: auto; z-index: 2; }
+  .aside h3 { margin: 22px 0 8px; font-size: 18px; }
+  .aside p { color: var(--sl-ink-2); font-size: 15px; line-height: 1.55; }
+  .aside ul { padding: 0; list-style: none; margin: 0; }
+  .aside li { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px dashed #CDBE9F; color: var(--sl-ink-2); font-size: 15px; }
+}
+
+/* ---------- 결과: 보드는 위로 물러나 '차오른 항아리'를 보이고, 시트는 화면 아래 52% ---------- */
+.play.won .boardwrap { align-items: start; }
+.play.won .boardwrap .frame { width: min(var(--bw), 196px); padding: 8px; border-radius: 16px; }
+.play.won .boardwrap .frame::before { inset: 5px; border-radius: 12px; }
+.play.won .tray, .play.won .conds { display: none; }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 52vh; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; text-align: center;
+  background: linear-gradient(180deg, #FBF3E3, #EEDFC3); box-shadow: inset 0 2px 0 #fff, 0 -1px 0 #D2C09F, 0 -20px 40px -20px rgba(60,36,12,.6);
+}
+.sheet .grab { width: 44px; height: 5px; border-radius: 9px; background: #CDBE9F; margin: 8px auto 0; }
+.sheet .head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; text-align: left; margin-top: 8px; }
+.sheet .head .lbl { color: #2E6B45; display: inline-flex; gap: 5px; align-items: center; }
+.sheet .head h2 { margin: 2px 0 0; font-size: 26px; letter-spacing: -.02em; line-height: 1.05; }
+/* 별 판: 사암 판에 찍힌 세 홈, 금 별이 박힘(가운데가 큼) */
+.slab { display: flex; align-items: flex-end; gap: 4px; padding: 8px 10px 9px; border-radius: 16px; background: linear-gradient(180deg, #F1D79F, #D7AE66); box-shadow: inset 0 2px 0 rgba(255,255,255,.7), inset 0 -2px 0 rgba(108,70,30,.4), 0 2px 0 #9C6A31; }
+.slab span { display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #C99A54, #E5C384); box-shadow: inset 0 3px 5px rgba(92,56,16,.55), inset 0 -1px 0 rgba(255,255,255,.6); }
+.slab span:nth-child(1), .slab span:nth-child(3) { width: 46px; height: 46px; }
+.slab span:nth-child(2) { width: 58px; height: 58px; margin-bottom: 4px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 12px; }
+.stat { padding: 8px 6px 7px; border-radius: 14px; background: linear-gradient(180deg, #FFFBF2, #F1E6D0); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px #DCCDB0; }
+.stat .k { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--sl-ink-2); }
+.stat .v { font-size: 20px; font-weight: 700; display: flex; justify-content: center; align-items: center; gap: 5px; }
+.stat .p { font-family: var(--mono); font-size: 11px; color: #2E6B45; display: inline-flex; align-items: center; gap: 3px; }
+.sheet .cta { width: 100%; justify-content: center; height: 54px; font-size: 18px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+.btn2 { height: 46px; border-radius: 12px; border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--sl-ink); font: 700 14px var(--display); background: linear-gradient(180deg, #FFFBF2, #EDE1CA); box-shadow: inset 0 1px 0 #fff, 0 2px 0 #C8B79A; }
+@media (min-width: 1024px) {
+  .play.won .boardwrap { align-items: center; }
+  .play.won .boardwrap .frame { width: var(--bw); padding: 12px; border-radius: 24px; }
+  .play.won .conds { display: flex; }
+  .sheet { left: auto; right: 0; top: 0; bottom: 0; width: 380px; max-height: none; border-radius: 0; padding: 28px; box-shadow: inset 1px 0 0 #D2C09F, -20px 0 40px -24px rgba(60,36,12,.5); }
+  .sheet .grab { display: none; }
+  .sheet .head { grid-template-columns: 1fr; }
+  .sheet .head h2 { font-size: 34px; }
+  .slab { justify-content: center; } .slab span:nth-child(1), .slab span:nth-child(3) { width: 64px; height: 64px; } .slab span:nth-child(2) { width: 80px; height: 80px; }
+  .stats { grid-template-columns: 1fr; } .stat { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; text-align: left; padding: 10px 14px; }
+  .stat .k { order: 0; } .stat .v { order: 1; } .stat .p { order: 2; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="shared.js"></script>
+<script>
+const { worlds, next, thumb, star, latch, gem, pot, icon, shovel, pour, screen } = V3
+const app = document.getElementById('app')
+const desk = innerWidth >= 1024
+const stars3 = (n, s) => [0, 1, 2].map((i) => star(i < n, s, { engraved: true })).join('')
+const strata = `<svg class="strata" viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M0 26 C60 14 110 34 170 22 S300 8 400 24 V64 H0z" fill="#EBCB8E"/><path d="M0 38 C70 28 130 46 200 36 S320 26 400 38 V64 H0z" fill="#DCB06B"/>
+  <path d="M0 49 C80 42 150 58 230 48 S340 42 400 52 V64 H0z" fill="#C38F4B"/><path d="M0 58 C90 54 170 64 250 58 S350 55 400 60 V64 H0z" fill="#9C6A31"/></svg>`
+// 꽂힌 천 깃발: 나무 막대 + 접힌 천(명암 2면) + 바닥 모래 둔덕
+const pennant = `<svg class="pennant" width="44" height="64" viewBox="0 0 44 64" aria-hidden="true">
+  <ellipse cx="9" cy="60" rx="9" ry="3" fill="#B98C4E" opacity=".7"/><rect x="7.5" y="4" width="3" height="56" rx="1.5" fill="#7A4E22"/><rect x="8" y="4" width="1" height="56" fill="#C79A62"/>
+  <path d="M10.5 6 C22 4 30 10 41 8 L35 17 L41 26 C30 28 22 22 10.5 24z" fill="#D2601A"/><path d="M10.5 15 C22 13 30 19 38 17 L41 26 C30 28 22 22 10.5 24z" fill="#9C3E08" opacity=".55"/>
+  <path d="M12 8 C20 7 26 10 33 10" stroke="#FFB27A" stroke-width="1.2" fill="none" opacity=".8"/><circle cx="9" cy="4" r="2.6" fill="#E9C27A" stroke="#7A4E22"/></svg>`
+const dune = `<svg class="dune" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22 C20 6 40 14 55 10 S85 2 100 14 V60 H0z" fill="#E3C083"/><path d="M0 30 C25 18 45 26 62 20 S88 16 100 24 V60 H0z" fill="#D2A964"/><g fill="#8C6232" opacity=".35"><circle cx="20" cy="36" r="1"/><circle cx="48" cy="44" r="1.2"/><circle cx="76" cy="34" r="1"/></g></svg>`
+
+function select() {
+  const nx = worlds[0].levels.find((l) => l.id === next)
+  let h = `<header class="site"><span class="logo">SANDLAB<b>.</b></span><nav><span>Pour</span><span>Solve</span><span>Browse</span><span>Learn</span></nav><span class="daily">Daily · 19:02</span></header>
+  <main class="page"><section class="hero"><div><div class="lbl">Solve</div><h1>Sandlab Spill</h1><p>Dig, then pour. Each room is one idea about how things fall.</p></div>
+    <a class="resume" href="#"><span class="frame"><span class="well"><img class="px" src="${thumb(nx.id)}" width="160" height="240" alt=""></span></span>
+      <span><span class="lbl">Next room · ${nx.id}</span><h2>${nx.name}</h2><span class="cta">Continue ${icon('next', 20)}</span></span></a></section>`
+  for (const w of worlds) {
+    const sealed = !!w.lock
+    h += `<section class="world"><div class="wbanner ${sealed ? 'sealed' : ''}"><span class="num" aria-hidden="true">${w.n}</span>${strata}
+      <div class="lbl">World ${w.n}${sealed ? ' · sealed' : ''}</div><h2>${w.name}</h2><p>${w.blurb}</p>
+      ${sealed ? `<div class="wprog">${latch(22)}<span class="tube"><i style="width:calc(${(17 / 20) * 100}% - 4px)"></i></span><b>17 / 20</b></div>`
+        : `<div class="wprog">${star(true, 22)}<span class="tube"><i style="width:calc(${(w.got / w.total) * 100}% - 4px)"></i></span><b>${w.got} / ${w.total}</b><span class="pips">${w.levels.map((l) => `<i data-s="${l.stars}"></i>`).join('')}</span></div>`}
+    </div>`
+    if (sealed) {
+      // 잠긴 월드는 접는다: 작은 액자 한 줄(열린 첫 방 + 걸쇠 4 + 묻힌 2)
+      h += `<div class="sealedrow"><ol>${w.levels.map((l) => `<li><a class="mini ${l.open ? '' : 'locked'}" href="#" aria-label="${l.id} ${l.name}${l.open ? '' : ', locked'}"><span class="frame"><span class="well"><img class="px" src="${thumb(l.id)}" width="160" height="240" alt="" loading="lazy">${l.open ? '' : latch(desk ? 30 : 26)}</span></span>
+        ${l.open ? `<span class="stars">${stars3(l.stars, 18)}</span>` : ''}<span class="t"><span class="id">${l.id}</span>${l.name}</span></a></li>`).join('')}
+        ${Array.from({ length: w.soon }, () => `<li class="soon"><div class="mini buried"><span class="frame"><span class="well"></span></span>${dune}<span class="t"><span class="id">Soon</span>Being dug</span></div></li>`).join('')}</ol>
+        <p class="note">${latch(22)} Opens at 20 stars in World 1. You have 17 — three more from 1-4, 1-6 or 1-7.<span class="soonline"> Two more rooms are being dug.</span></p></div>`
+    } else h += `<div class="trail" data-w="${w.n}"></div>`
+    h += '</section>'
+  }
+  h += `<div class="seo"><section class="howto"><div class="lbl">How Spill works</div><h2>Short physics puzzles on falling sand</h2>
+    <p>Each level is a tall scene with a tank of water or a heap of sand, a few pots to fill, and some dirt in the way. You plan first: dig a straight channel, place what the level gives you, and Undo as often as you like. Then press Run and watch the materials find their own way down.</p>
+    <p>Every level awards three stars: one for clearing it, one for the gem, one for matching par. Stars are saved in this browser only, and the next world opens once you have two stars per level in the one before.</p>
+    <p><a href="#">Read the 1-1 guide</a> · <a href="#">How the falling sand moves</a></p></section>
+    <div><details class="all"><summary>All 15 levels — goals and guides</summary></details><p class="dailyline">One new puzzle every day, the same for everyone. <a href="#">Play today's daily</a></p></div></div>`
+  app.innerHTML = h + '</main>'
+  // 길: 모든 행 왼→오(읽기 순서 = 번호 순서). 행 끝에서 다음 행 처음으로 휘어 내려가는 길.
+  for (const t of app.querySelectorAll('.trail')) {
+    const w = worlds[+t.dataset.w - 1]
+    const W = t.clientWidth, cols = desk ? 5 : 2, rowH = desk ? 300 : 246, top = desk ? 160 : 150
+    const xs = (c) => W * (desk ? 0.1 + 0.8 * c / (cols - 1) : [0.25, 0.75][c])
+    const nodes = w.levels.map((l, i) => { const r = Math.floor(i / cols), c = i % cols; return [xs(c), top + r * rowH + (desk && c % 2 ? 22 : 0)] })
+    const pts = [], at = []
+    nodes.forEach((p, i) => {
+      if (i && i % cols === 0) { const prev = nodes[i - 1], my = (prev[1] + p[1]) / 2; if (desk) { pts.push([W * 0.98, my - 30], [W * 0.5, my + 10], [W * 0.02, my - 30]) } else pts.push([W * 0.5, my]) }
+      at.push(pts.length); pts.push(p)
+    })
+    t.style.height = `${nodes[nodes.length - 1][1] + (desk ? 150 : 124)}px`
+    const seg = (a, b) => { let d = ''; for (let i = Math.max(a, 1); i <= b; i++) { const p0 = pts[i - 2] || pts[i - 1], p1 = pts[i - 1], p = pts[i], p3 = pts[i + 1] || p; d += `C${p1[0] + (p[0] - p0[0]) / 6} ${p1[1] + (p[1] - p0[1]) / 6} ${p[0] - (p3[0] - p1[0]) / 6} ${p[1] - (p3[1] - p1[1]) / 6} ${p[0]} ${p[1]} ` } return d }
+    const ni = w.levels.findIndex((l) => l.id === next)
+    const full = `M${pts[0].join(' ')} ${seg(1, pts.length - 1)}`
+    const done = `M${pts[0].join(' ')} ${seg(1, at[ni])}`
+    const rest = `M${pts[at[ni]].join(' ')} ${seg(at[ni] + 1, pts.length - 1)}`
+    let s = `<svg class="path" aria-hidden="true">
+      <path d="${full}" fill="none" stroke="rgba(140,98,50,.16)" stroke-width="26" stroke-linecap="round"/>
+      <path d="${full}" fill="none" stroke="#EDDAB2" stroke-width="16" stroke-linecap="round"/>
+      <path d="${done}" fill="none" stroke="#D99A36" stroke-width="5" stroke-linecap="round"/>
+      <path d="${done}" fill="none" stroke="#FFE3A0" stroke-width="1.5" stroke-linecap="round" transform="translate(0 -1.2)"/>
+      <path d="${rest}" fill="none" stroke="#B98C4E" stroke-width="3.2" stroke-dasharray=".5 10" stroke-linecap="round"/></svg>`
+    w.levels.forEach((l, i) => {
+      const [x, y] = nodes[i]
+      const st = l.id === next ? 'next' : l.stars === 3 ? 'done' : ''
+      s += `<a class="node ${st}" href="#" style="left:${x}px;top:${y}px" aria-label="${l.id} ${l.name}, ${l.stars} of 3 stars${st === 'next' ? ', next room' : ''}">
+        <div class="crown">${stars3(l.stars, desk ? 26 : 24)}</div>
+        <span class="frame">${st === 'next' ? '<span class="glow"></span>' + pennant : ''}<span class="well"><img class="px" src="${thumb(l.id)}" width="160" height="240" alt="" loading="lazy"></span><span class="ground"></span></span>
+        <span class="plate"><span class="id">${l.id}</span>${l.name}</span></a>`
+    })
+    t.innerHTML = s
+  }
+}
+
+function hud(won) {
+  const scene = `<svg class="scene" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 150 C160 110 300 170 480 130 S820 90 1000 140 V300 H0z" fill="#EFDDB8" opacity=".75"/>
+    <path d="M0 200 C200 170 380 220 560 185 S860 160 1000 195 V300 H0z" fill="#E6CC98" opacity=".7"/>
+    <path d="M0 250 C220 232 420 262 620 240 S880 228 1000 246 V300 H0z" fill="#D9B676" opacity=".6"/></svg>`
+  app.innerHTML = `<main class="play ${won ? 'won' : ''}">${scene}
+    <div class="ph"><button class="stone" aria-label="Back">${icon('back')}</button><div class="title"><div class="lbl">World 1 · Room 1</div><h1>First Drop</h1></div><button class="stone" aria-label="Sound">${icon('sound', 20)}</button><button class="stone" aria-label="Menu">${icon('menu', 20)}</button></div>
+    <div class="col goals"><div class="gauge">${pot(won ? 1 : 0, 40)}<span class="txt"><b>Fill the pot</b><span class="bar"><i style="width:${won ? 100 : 0}%"></i></span></span><span class="num">${won ? 300 : 0}/300</span></div>
+      <div class="gauge small">${gem(26, won)}<span class="num">${won ? 1 : 0}/1</span></div></div>
+    <div class="col conds">${[['Clear'], ['Gem'], ['Par 1 · 4.7s']].map(([t]) => `<span class="cond ${won ? 'got' : ''}">${star(won, 18, { engraved: true })}${t}</span>`).join('')}</div>
+    <div class="boardwrap"><span class="frame"><span class="well"><img class="px" src="${thumb('1-1')}" width="160" height="240" alt="Level board">${won ? '<span class="potfill"></span>' : ''}</span></span></div>
+    <div class="col tray"><button class="tool">${shovel(30)}Dig</button><button class="stone off" aria-label="Undo">${icon('undo', 20)}</button><button class="stone" aria-label="Retry">${icon('retry', 20)}</button><button class="stone" aria-label="Speed" style="font-family:var(--mono)">1×</button><button class="run">${pour(24)} Run</button></div>
+  </main>
+  ${won ? '' : `<aside class="aside"><div class="lbl">Field notes</div><h3>How to win</h3><ul><li>${pot(0, 28)} Fill the pot with 300 cells of water</li><li>${gem(22)} Pick up the gem on the way</li><li>${icon('clock', 22)} Par: 1 move in 4.7s</li></ul><h3>How to play</h3><p>Drag a straight line through dirt to dig, up to 4 tiles. Press Run and watch it fall. Undo is free before you run.</p></aside>`}`
+  if (!won) return
+  app.insertAdjacentHTML('beforeend', `<section class="sheet" role="dialog" aria-label="Room cleared">
+    <div class="grab"></div>
+    <div class="head"><div><span class="lbl">${icon('check', 14)} Room cleared · 1-1</span><h2>First Drop</h2></div>
+      <div class="slab" aria-label="3 of 3 stars"><span>${star(true, 34)}</span><span>${star(true, 44)}</span><span>${star(true, 34)}</span></div></div>
+    <div class="stats"><div class="stat"><div class="k">Moves</div><div class="v">1</div><div class="p">${icon('check', 12)} par 1</div></div>
+      <div class="stat"><div class="k">Time</div><div class="v">4.1s</div><div class="p">${icon('check', 12)} par 4.7s</div></div>
+      <div class="stat"><div class="k">Gem</div><div class="v">${gem(18)} 1/1</div><div class="p">${icon('check', 12)} found</div></div></div>
+    <a class="cta" href="#">Next room · 1-2 Detour ${icon('next', 20)}</a>
+    <div class="row2"><button class="btn2">${icon('share', 18)} Share</button><button class="btn2">${icon('copy', 18)} Copy</button><button class="btn2">${icon('retry', 18)} Replay</button></div>
+  </section>`)
+}
+screen === 'select' ? select() : hud(screen === 'result')
+</script>
+</body>
+</html>

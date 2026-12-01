@@ -1,0 +1,30 @@
+/* /play UI v3 목업 공용 바탕 — 카드 #159. 제품 토큰(src/ui-next/tokens.css) 값을 복사해 쓰고, 새 재질 토큰만 --v3-* 로 더한다. */
+@font-face { font-family: 'SL Bricolage'; src: url('../../../../src/ui-next/fonts/bricolage-grotesque-400-core.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'SL Bricolage'; src: url('../../../../src/ui-next/fonts/bricolage-grotesque-700-core.woff2') format('woff2'); font-weight: 700; }
+@font-face { font-family: 'SL Mono'; src: url('../../../../src/ui-next/fonts/jetbrains-mono-500-core.woff2') format('woff2'); font-weight: 500; }
+:root {
+  --sl-bone: #F4ECDD; --sl-bone-2: #EADFCB; --sl-bone-line: #D9CBB2;
+  --sl-kiln: #14110E; --sl-kiln-2: #1E1A16;
+  --sl-ink: #2A2118; --sl-ink-2: #5E5040; --sl-on-kiln: #EFE6D6; --sl-on-kiln-2: #B3A58F;
+  --sl-ember: #C4520F; --sl-ember-edge: #8E3A08; --sl-ok: #2E8B57;
+  /* 새 재질 토큰(제안) */
+  --v3-sand-hi: #F7E3B5; --v3-sand: #E3C083; --v3-sand-lo: #B98C4E; --v3-sand-deep: #8C6232;
+  --v3-brass-hi: #F3D58C; --v3-brass: #C9963F; --v3-brass-lo: #7C5217;
+  --v3-walnut: #3A2618; --v3-walnut-hi: #5C3B24;
+  --v3-gold: #F2B441;
+  --display: 'SL Bricolage', ui-sans-serif, system-ui, sans-serif;
+  --mono: 'SL Mono', ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--sl-bone); color: var(--sl-ink); font-family: var(--display); -webkit-font-smoothing: antialiased; }
+.lbl { font-family: var(--mono); font-weight: 500; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--sl-ink-2); }
+img.px { image-rendering: pixelated; display: block; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* 사이트 머리(라이브와 같은 구성, 목업에서는 정적) */
+.site { display: flex; align-items: center; gap: 16px; height: 64px; padding: 0 16px; }
+.site .logo { font-weight: 700; font-size: 22px; letter-spacing: -.02em; }
+.site .logo b { color: var(--sl-ember); }
+.site .daily { margin-left: auto; font-family: var(--mono); font-size: 13px; padding: 8px 14px; border-radius: 999px; background: var(--sl-bone-2); }
+.site nav { display: none; gap: 28px; font-weight: 700; font-size: 15px; margin-left: auto; }
+@media (min-width: 1024px) { .site { padding: 0 32px; } .site nav { display: flex; } .site .daily { margin-left: 24px; } }
