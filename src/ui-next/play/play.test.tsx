@@ -315,3 +315,33 @@ describe('v3 월드 간판 — 별 0 / 17 / 20 / 30', () => {
     expect(run({ ...store, 'spill.v1.lvl.1-10': JSON.stringify({ v: 1, stars: 7, best: { moves: 1, ticks: 300, dug: 2 }, clears: 3 }) })).toBe(true)
   })
 })
+
+// ---------- #170·#175 다듬기: 잠긴 월드 문법·모순 문구·걸쇠 띠 ----------
+describe('잠긴 월드(17/30) — 맛보기 방과 잠긴 방 사이 걸쇠 띠, 모순 문구 없음', () => {
+  const PROG = { '1-1': 3, '1-2': 3, '1-3': 3, '1-4': 2, '1-5': 3, '1-6': 1, '1-7': 2 }
+  const ws = galleryWorlds(levels, starsMap(PROG))
+  const html = renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} />)
+  const w2 = html.slice(html.indexOf('id="sl-pg-sign-2"'))
+  it('간판 라벨은 "sealed past 2-1"이고 "is open to try" 같은 덧말이 없다', () => {
+    expect(w2).toContain('· sealed past 2-1')
+    expect(w2).not.toContain('is open to try')
+  })
+  it('줄 순서 = 열린 2-1 → 걸쇠 띠(하나) → 잠긴 방들', () => {
+    const iOpen = w2.indexOf('data-id="2-1"')
+    const iHasp = w2.indexOf('sl-pg-hasp"')
+    const iLocked = w2.indexOf('data-id="2-2"')
+    expect(iOpen).toBeGreaterThan(-1)
+    expect(iHasp).toBeGreaterThan(iOpen)
+    expect(iLocked).toBeGreaterThan(iHasp)
+    expect(w2.match(/class="sl-pg-hasp"/g)?.length).toBe(1)
+  })
+  it('작은 칸도 World 1과 같은 문법: 열린 칸은 별 문장이 액자 앞(위)에 온다', () => {
+    const c = w2.slice(w2.indexOf('data-id="2-1"'), w2.indexOf('sl-pg-hasp"'))
+    expect(c.indexOf('sl-pg-crown')).toBeGreaterThan(-1)
+    expect(c.indexOf('sl-pg-crown')).toBeLessThan(c.indexOf('sl-pg-frame'))
+  })
+  it('월드가 열리면 걸쇠 띠도 없다', () => {
+    const open = renderToStaticMarkup(<WorldsView worlds={galleryWorlds(levels, () => 2)} msg={null} onLocked={() => {}} />)
+    expect(open).not.toContain('sl-pg-hasp')
+  })
+})

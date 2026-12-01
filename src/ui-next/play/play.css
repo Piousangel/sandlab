@@ -509,6 +509,11 @@
     top: -6px;
     right: 20px;
   }
+  .sl-pg-sign.is-sealed::after {
+    /* 넓은 화면: 진행 관(오른쪽 칸)과 겹치지 않게 번호 폭만 */
+    top: 30px;
+    width: 112px;
+  }
 }
 
 /* ---------- 다 깬 월드 접기: 간판 + 요약 한 줄(펼치기 버튼) ---------- */
@@ -1105,10 +1110,10 @@
 .sl-pg-dig {
   position: absolute;
   left: 50%;
-  top: 30%;
-  transform: translate(-50%, -50%);
-  color: #e8d2a6;
-  opacity: 0.85;
+  top: 58%;
+  transform: translate(-50%, -50%) rotate(-18deg);
+  color: #7a5426;
+  opacity: 0.9;
 }
 .sl-pg-cell.is-mini .sl-pg-card,
 .sl-pg-buried.is-mini {
@@ -1161,14 +1166,7 @@
     0 0 0 1px #b3a68f;
   color: var(--sl-ink-2);
 }
-.sl-pg-cell.is-mini .sl-pg-n,
-.sl-pg-buried.is-mini .sl-pg-n {
-  display: block;
-}
-/* 작은 칸 명판: 번호 한 줄 + 이름 두 줄까지 */
-.sl-pg-cell.is-mini .sl-pg-plate {
-  -webkit-line-clamp: 3;
-}
+/* 작은 칸 명판: 번호와 이름을 한 흐름으로 두 줄까지(번호만 한 줄을 먹지 않게) */
 .sl-pg-cell.is-mini .sl-pg-flag {
   width: 30px;
   height: 43px;
