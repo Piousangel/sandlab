@@ -1,0 +1,950 @@
+{
+ "1-1-390-start": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1795784416,
+  "starFont": "13px"
+ },
+ "1-1-390-planned": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -734745991,
+  "starFont": "13px"
+ },
+ "1-1-390-running": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": 1014080303,
+  "starFont": "13px"
+ },
+ "1-1-390-preclear": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot \u00b7 water, 211/300",
+    "frac": 0.7033333333333334
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:got",
+   "par:open"
+  ],
+  "px": -1420116678,
+  "starFont": "13px"
+ },
+ "1-3-390-start": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/300",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": 317913437,
+  "starFont": "13px"
+ },
+ "1-3-390-planned": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/300",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -202865152,
+  "starFont": "13px"
+ },
+ "1-3-390-running": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/300",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -953820056,
+  "starFont": "13px"
+ },
+ "1-3-390-preclear": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 197/300",
+    "frac": 0.6566666666666666
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 198/300",
+    "frac": 0.66
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1456168842,
+  "starFont": "13px"
+ },
+ "2-4-390-start": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/250",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/250",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1444680093,
+  "starFont": "13px"
+ },
+ "2-4-390-planned": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/250",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/250",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1444680093,
+  "starFont": "13px"
+ },
+ "2-4-390-running": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/250",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/250",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1444680093,
+  "starFont": "13px"
+ },
+ "2-4-390-preclear": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/250",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/250",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1444680093,
+  "starFont": "13px"
+ },
+ "daily-390": {
+  "canvasW": 373.3,
+  "undo": {
+   "x": 80,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 136,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 192,
+   "y": 780,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot \u00b7 water, 0/150",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": 1715762242,
+  "starFont": "13px"
+ },
+ "1-1-1440-start": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1795784416,
+  "starFont": "13px"
+ },
+ "1-1-1440-planned": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -734745991,
+  "starFont": "13px"
+ },
+ "1-1-1440-running": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1547040129,
+  "starFont": "13px"
+ },
+ "1-1-1440-preclear": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot \u00b7 water, 198/300",
+    "frac": 0.66
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:got",
+   "par:open"
+  ],
+  "px": -222117019,
+  "starFont": "13px"
+ },
+ "1-3-1440-start": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/300",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": 317913437,
+  "starFont": "13px"
+ },
+ "1-3-1440-planned": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/300",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -202865152,
+  "starFont": "13px"
+ },
+ "1-3-1440-running": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/300",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/300",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": 1329813153,
+  "starFont": "13px"
+ },
+ "1-3-1440-preclear": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 220/300",
+    "frac": 0.7333333333333333
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 224/300",
+    "frac": 0.7466666666666667
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1692160859,
+  "starFont": "13px"
+ },
+ "2-4-1440-start": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/250",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/250",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1444680093,
+  "starFont": "13px"
+ },
+ "2-4-1440-planned": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/250",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/250",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1444680093,
+  "starFont": "13px"
+ },
+ "2-4-1440-running": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/250",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/250",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1444680093,
+  "starFont": "13px"
+ },
+ "2-4-1440-preclear": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot 1 \u00b7 water, 0/250",
+    "frac": 0
+   },
+   {
+    "label": "Pot 2 \u00b7 water, 0/250",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": -1444680093,
+  "starFont": "13px"
+ },
+ "daily-1440": {
+  "canvasW": 480,
+  "undo": {
+   "x": 374,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "retry": {
+   "x": 430,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "speed": {
+   "x": 486,
+   "y": 844,
+   "w": 48,
+   "h": 48
+  },
+  "gauges": [
+   {
+    "label": "Pot \u00b7 water, 0/150",
+    "frac": 0
+   }
+  ],
+  "stars": [
+   "clear:open",
+   "gem:open",
+   "par:open"
+  ],
+  "px": 1715762242,
+  "starFont": "13px"
+ }
+}
