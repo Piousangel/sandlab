@@ -3,9 +3,9 @@ import type { ActionInput } from '../play/input'
 import { stampSize, type GateBox } from '../play/input'
 import { tilePath } from '../sim/actions'
 import { TILE, TW } from '../sim/grid'
-import { MATS } from '../sim/materials'
+import { M } from '../sim/materials'
 import type { CellRect } from '../sim/sensors'
-import { isBackdropTarget } from './canvas'
+import { boardHex, isBackdropTarget } from './canvas'
 import type { Fx, Particle } from './fx'
 import type { GateWindowState } from '../play/gatewin'
 
@@ -169,20 +169,49 @@ export interface OverlayView {
 
 const OK = 'rgba(238,241,246,0.55)'
 const BAD = 'rgba(255,72,64,0.62)'
-const LATCH = '#5be38a'
 const SKULL = '#ff4a3d'
 
+/** 목표 재료의 보드 표시색(BOARD_COLOR, #153) — 재료가 없는 목표는 물. 차오름·완료가 보드 위 재료와 같은 색으로 읽힌다 */
 function matColor(m: number): string {
-  return MATS[m]?.color ?? '#eef1f6'
+  return boardHex(m === 0 ? M.water : m)
 }
 
-/** 테두리 빛 색 — 차오름(재료)색을 흰색 쪽으로 45% 밝혀 같은 색 물 위에서도 읽히게 */
-export function rimColor(hex: string, k = 0.45): string {
+/** 완료 표시 색 — 한 목표의 완료에 쓰는 모든 색(카드 #155). 차오름 색 한 가지: 초록 완료선·흰 섞인 빛·회백색 후광 없음 */
+export interface CompleteLook {
+  /** 덮개 배지 진행 링(완료 = 한 바퀴) */
+  badgeRing: string
+  /** 배지 안 그릇 글리프 */
+  badgeGlyph: string
+  /** 채움 완료 테두리(빛이 잦아든 뒤 남는 선) */
+  latchedStroke: string
+  /** reduced-motion 완료 테두리(빛 없이 바로 이 선) */
+  reducedStroke: string
+  /** 클리어 순간 목표 중심 후광(fx.clear 번쩍임 색) */
+  halo: string
+  /** 테두리 빛(후광 번짐·선) */
+  rim: string
+}
+
+export function completeLook(mat: number): CompleteLook {
+  const c = matColor(mat)
+  return { badgeRing: c, badgeGlyph: c, latchedStroke: c, reducedStroke: c, halo: c, rim: c }
+}
+
+/** '#RRGGBB' → 같은 색의 rgba(투명도 a) — 후광 바깥을 흰·회색 쪽이 아니라 같은 색 그대로 투명하게(카드 #155 혹평 '회청색 안개') */
+export function hexAlpha(hex: string, a: number): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex)
-  if (!m) return '#ffffff'
+  if (!m) return `rgba(255,255,255,${a})`
   const n = parseInt(m[1], 16)
-  const ch = (v: number) => Math.round(v + (255 - v) * k).toString(16).padStart(2, '0')
-  return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+}
+
+/** 완료 테두리 = 위가 열린 그릇(U) — 물이 rect 꼭대기까지 차지 않아도 윗변이 수면 위에 가로선으로 뜨지 않게(카드 #155) */
+function vesselPath(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+  c.beginPath()
+  c.moveTo(x, y)
+  c.lineTo(x, y + h)
+  c.lineTo(x + w, y + h)
+  c.lineTo(x + w, y)
 }
 
 /** 셀 영역이 목표를 그리고 있으면 덮개의 점선 사각형은 그리지 않는다. 채움 완료(latched) 실선은 그대로 */
@@ -312,12 +341,11 @@ export class OverlayRenderer {
     c.restore()
   }
 
-  /** 채움 완료 순간 테두리 빛 — 차오름 색(목표 재료색)으로 번지고 안쪽은 흰 실선, rect 안은 옅게 밝힌다 */
+  /** 채움 완료 순간 테두리 빛 — 완료색(보드 물색) 한 가지로 번지고, rect 안은 같은 색으로 옅게 밝힌다 */
   private drawRim(t: OverlayTarget, v: OverlayView, g: number): void {
     const c = this.ctx
     const cpc = v.cssPerCell
-    const base = matColor(t.mat === 0 ? 14 : t.mat)
-    const color = rimColor(base, 0.2)
+    const color = completeLook(t.mat).rim
     const x = t.rect.x * cpc
     const y = t.rect.y * cpc
     const w = t.rect.w * cpc
@@ -326,7 +354,7 @@ export class OverlayRenderer {
     c.save()
     c.globalCompositeOperation = 'lighter'
     c.globalAlpha = 0.3 * g
-    c.fillStyle = base
+    c.fillStyle = color
     c.fillRect(x, y, w, h)
     c.globalCompositeOperation = 'source-over'
     c.globalAlpha = Math.min(1, g)
@@ -334,8 +362,10 @@ export class OverlayRenderer {
     c.shadowBlur = 10 + 22 * g
     c.strokeStyle = color
     c.lineWidth = 2.5 + 2.5 * g
-    c.strokeRect(x - grow, y - grow, w + grow * 2, h + grow * 2)
-    c.strokeRect(x - grow, y - grow, w + grow * 2, h + grow * 2)
+    c.lineJoin = 'round'
+    vesselPath(c, x - grow, y, w + grow * 2, h + grow)
+    c.stroke()
+    c.stroke()
     c.restore()
   }
 
@@ -343,28 +373,41 @@ export class OverlayRenderer {
     const c = this.ctx
     const cpc = v.cssPerCell
     const bad = t.kind === 'bad'
-    const color = bad ? SKULL : t.latched ? LATCH : matColor(t.mat === 0 ? 14 : t.mat)
+    const look = completeLook(t.mat)
+    const done = v.reduced ? look.reducedStroke : look.latchedStroke
+    const color = bad ? SKULL : t.latched ? done : matColor(t.mat)
     const p = t.latched ? 1 : pulse(v.timeMs)
     const glow = fx && t.latched && !bad ? fx.rimGlow(t.id) : 0
     if (skipTargetStroke(t, v.backdrop)) {
       const b = badgeBox(t.rect, cpc, v.cssW, v.cssH)
-      this.drawBadge(b, glyphFor(t.kind), color, ringProgress(t), false)
+      this.drawBadge(b, glyphFor(t.kind), color, ringProgress(t), false, look)
       return
     }
     c.save()
-    c.lineWidth = t.latched ? 2 : 1.5
+    c.lineWidth = t.latched ? 3 : 1.5
     c.strokeStyle = color
-    // 테두리 빛이 켜진 동안 초록 완료선은 숨는다 — 테두리를 차오름 색 한 가지로
+    // 테두리 빛이 잦아드는 만큼 완료선이 같은 색으로 이어받는다 — 빛과 선이 한 색이라 바뀌는 순간이 보이지 않는다
     c.globalAlpha = t.latched ? 0.9 * (1 - Math.min(1, glow)) : 0.45 + 0.45 * p
-    if (!t.latched) c.setLineDash([4, 3])
-    c.strokeRect(t.rect.x * cpc + 0.75, t.rect.y * cpc + 0.75, t.rect.w * cpc - 1.5, t.rect.h * cpc - 1.5)
+    const rx = t.rect.x * cpc + 0.75
+    const ry = t.rect.y * cpc + 0.75
+    const rw = t.rect.w * cpc - 1.5
+    const rh = t.rect.h * cpc - 1.5
+    if (t.latched && !bad) {
+      // 물과 같은 색이라 rect 안쪽에 그리면 물에 묻힌다 — 바깥으로 1.5px 내어 비커 벽(회색) 위에 얹는다(reduced에서도 완료가 읽히게)
+      c.lineJoin = 'round'
+      vesselPath(c, rx - 1.5, ry, rw + 3, rh + 1.5)
+      c.stroke()
+    } else {
+      if (!t.latched) c.setLineDash([4, 3])
+      c.strokeRect(rx, ry, rw, rh)
+    }
     c.restore()
     if (glow > 0) this.drawRim(t, v, glow)
     const b = badgeBox(t.rect, cpc, v.cssW, v.cssH)
-    this.drawBadge(b, glyphFor(t.kind), color, bad ? 0 : ringProgress(t), t.latched)
+    this.drawBadge(b, glyphFor(t.kind), color, bad ? 0 : ringProgress(t), t.latched && !bad, look)
   }
 
-  private drawBadge(b: Box, glyph: Glyph, color: string, frac: number, done: boolean): void {
+  private drawBadge(b: Box, glyph: Glyph, color: string, frac: number, done: boolean, look: CompleteLook): void {
     const c = this.ctx
     const cx = b.x + b.w / 2
     const cy = b.y + b.h / 2
@@ -380,12 +423,12 @@ export class OverlayRenderer {
     if (frac > 0) {
       c.beginPath()
       c.arc(cx, cy, r - 1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac)
-      c.strokeStyle = done ? LATCH : color
+      c.strokeStyle = done ? look.badgeRing : color
       c.lineWidth = 3
       c.stroke()
     }
-    c.fillStyle = done ? LATCH : color
-    c.strokeStyle = done ? LATCH : color
+    c.fillStyle = done ? look.badgeGlyph : color
+    c.strokeStyle = done ? look.badgeGlyph : color
     c.lineWidth = 1.6
     const k = r * 0.5
     switch (glyph) {
@@ -515,7 +558,7 @@ export class OverlayRenderer {
         const r = flashRadius(v.cssW, v.cssH)
         const g = c.createRadialGradient(cx, cy, 0, cx, cy, r)
         g.addColorStop(0, fx.flashColor())
-        g.addColorStop(1, 'rgba(255,255,255,0)')
+        g.addColorStop(1, hexAlpha(fx.flashColor(), 0))
         c.fillStyle = g
         c.fillRect(cx - r, cy - r, r * 2, r * 2)
       } else {

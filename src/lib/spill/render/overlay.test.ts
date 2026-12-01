@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { spriteBox, badgeBox, actionTiles, ringProgress, glyphFor, pulse, gateLook, loupeBox, loupeFocus, LOUPE_SIZE, LOUPE_ZOOM, SPRITE_MIN, tileRectCss, sparkAlpha, rimColor } from './overlay'
+import { spriteBox, badgeBox, actionTiles, ringProgress, glyphFor, pulse, gateLook, loupeBox, loupeFocus, LOUPE_SIZE, LOUPE_ZOOM, SPRITE_MIN, tileRectCss, sparkAlpha, completeLook, hexAlpha } from './overlay'
+import { BOARD_COLOR } from './canvas'
+import { M, MATS } from '../sim/materials'
 
 describe('spriteBox (타깃·젬 스프라이트 ≥ 24 CSS px)', () => {
   it('작은 rect도 최소 24px, 중심 유지', () => {
@@ -122,10 +124,26 @@ describe('sparkAlpha (채움 반짝임, 카드 #152)', () => {
   })
 })
 
-describe('rimColor (테두리 빛 색)', () => {
-  it('재료색을 흰색 쪽으로 밝힌다', () => {
-    expect(rimColor('#000000')).toBe('#737373')
-    expect(rimColor('#ffffff')).toBe('#ffffff')
-    expect(rimColor('bad')).toBe('#ffffff')
+describe('완료 표시 한 색 (카드 #155 오답 검사)', () => {
+  it('배지 링·글리프·채움 완료 테두리·reduced 완료 테두리·후광·테두리 빛이 모두 보드 물 표시색(BOARD_COLOR)', () => {
+    const water = BOARD_COLOR[M.water]!.toUpperCase()
+    const look = completeLook(M.water)
+    expect(Object.keys(look).sort()).toEqual(['badgeGlyph', 'badgeRing', 'halo', 'latchedStroke', 'reducedStroke', 'rim'])
+    for (const [k, v] of Object.entries(look)) expect([k, v.toUpperCase()]).toEqual([k, water])
+  })
+  it('옛 초록(#5be38a)·옛 물색(#2E6FD9)은 완료 표시 어디에도 없다', () => {
+    const all = Object.values(completeLook(M.water)).map((v) => v.toUpperCase())
+    expect(all).not.toContain('#5BE38A')
+    expect(all).not.toContain(MATS[M.water].color.toUpperCase())
+  })
+  it('채움 재료가 없는 목표(mat 0)도 물 표시색', () => {
+    expect(completeLook(0).rim.toUpperCase()).toBe(BOARD_COLOR[M.water]!.toUpperCase())
+  })
+})
+
+describe('hexAlpha (후광 바깥 = 같은 색 투명)', () => {
+  it('색은 그대로, 투명도만', () => {
+    expect(hexAlpha('#3C93F5', 0)).toBe('rgba(60,147,245,0)')
+    expect(hexAlpha('bad', 0.5)).toBe('rgba(255,255,255,0.5)')
   })
 })

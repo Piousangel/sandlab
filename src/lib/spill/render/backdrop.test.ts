@@ -4,7 +4,8 @@
  * setBackdrop 없는 렌더(에디터·벤치)의 빈 셀이 상수 1색이 아니면 실패.
  */
 import { describe, it, expect } from 'vitest'
-import { bakeBackdrop, backdropTintHex, boardHex, isBackdropTarget, paintCells, PALETTE, PLAIN_BACKDROP } from './canvas'
+import { bakeBackdrop, backdropTintHex, boardHex, isBackdropTarget, liveBackdropTargets, paintCells, PALETTE, PLAIN_BACKDROP } from './canvas'
+import { autoplaySync } from '../play/autoplay'
 import { skipTargetStroke } from './overlay'
 import { SpillController } from '../play/controller'
 import { W, H } from '../sim/grid'
@@ -79,5 +80,36 @@ describe('backdrop — 목표 = 셀 영역', () => {
     const has = (fg: string, b: string) => PAIRS.some(([f, g, min]) => String(f).toUpperCase() === fg && String(g).toUpperCase() === b && Number(min) >= 3)
     expect(has(line, tint)).toBe(true)
     expect(has(line, bg)).toBe(true)
+  })
+})
+
+describe('채움 완료 뒤 수면 위 어두운 가로선 0 (카드 #155)', () => {
+  for (const [name, level] of [['1-1 First Drop', firstDrop], ['1-3 Two Pots', twoPots]] as const) {
+    it(`${name}: 클리어 프레임에서 완료 목표 rect 안 빈 셀은 틴트·윤곽 없이 배경색(물 위 남은 칸이 어두운 띠로 읽히지 않게)`, () => {
+      const ctl = new SpillController(level, { now: () => 0 })
+      autoplaySync(ctl)
+      expect(ctl.phase).toBe('cleared')
+      const s = ctl.getState()
+      const live = liveBackdropTargets(ctl.level.targets, s.targets)
+      const out = new Uint32Array(W * H)
+      paintCells(ctl.sim.grid, out, 0, bakeBackdrop(live))
+      const mat = ctl.sim.grid.mat
+      let gap = 0
+      ctl.level.targets.forEach((t, k) => {
+        if (!isBackdropTarget(t) || !s.targets[k].latched) return
+        for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) {
+          const i = y * W + x
+          if (mat[i] !== M.empty) continue
+          gap++
+          expect(out[i]).toBe(EMPTY)
+        }
+      })
+      expect(gap).toBeGreaterThan(0) // 실제로 물 위에 빈 칸이 남는다 = 예전엔 여기가 틴트 띠였다
+    })
+  }
+  it('아직 안 찬 목표는 그대로 굽는다', () => {
+    const ctl = new SpillController(firstDrop)
+    const s = ctl.getState()
+    expect(liveBackdropTargets(ctl.level.targets, s.targets)).toHaveLength(ctl.level.targets.length)
   })
 })

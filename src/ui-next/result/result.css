@@ -38,7 +38,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  animation: sl-rs-up var(--sl-t-move) var(--sl-ease-pour) 220ms both;
+  animation: sl-rs-up var(--sl-t-move) var(--sl-ease-pour) 260ms both;
 }
 
 /* ---------- 벽: 못 하나 + 1px 걸이줄 + 액자 ---------- */
@@ -50,8 +50,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  transform-origin: 50% 5px;
-  animation: sl-rs-swing var(--sl-t-reward-max) var(--sl-ease-pour) both;
+}
+/* 벽(bone)은 바로 덮는다 — 반투명으로 번지면 아래 플레이 판·HUD가 액자와 겹쳐 '판이 두 개'로 읽혔다(카드 #155 혹평).
+   액자는 SpillResult가 플레이 보드 자리에서 줄여 온다(FLIP). 못·걸이줄은 액자가 자리 잡을 즈음 나타난다 — 기울기 흔들림 없음 */
+.sl-rs-nail,
+.sl-rs-wire {
+  animation: sl-rs-fade var(--sl-t-move) ease-out 300ms both;
 }
 .sl-rs-nail {
   width: 10px;
@@ -125,6 +129,12 @@
 .sl-rs-starsl {
   font-size: 19px;
   font-weight: 700;
+  /* 세 번째 별이 튄 뒤에 나타난다(SpillResult labelOn, 카드 #155) */
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.sl-rs-starsl[data-on] {
+  opacity: 1;
 }
 .sl-rs-parts {
   margin: 8px 0 0;
@@ -290,20 +300,12 @@
 }
 
 /* ---------- 모션(보상 ≤ 900ms). reduced-motion이면 즉시 최종 상태 ---------- */
-@keyframes sl-rs-swing {
-  0% {
+@keyframes sl-rs-fade {
+  from {
     opacity: 0;
-    transform: translateY(-14px) rotate(-3deg);
   }
-  35% {
+  to {
     opacity: 1;
-    transform: translateY(0) rotate(2deg);
-  }
-  65% {
-    transform: rotate(-1deg);
-  }
-  100% {
-    transform: none;
   }
 }
 @keyframes sl-rs-up {

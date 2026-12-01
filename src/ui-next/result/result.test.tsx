@@ -10,6 +10,7 @@ import { spillChrome } from '../spill/chrome'
 import {
   MIN_STANDING_SAMPLE, MOBILE_STACK, PNG_BUDGET, SHARE_FORMATS, caption, officialNote, practiceLabel, resultBoardScale, shareFileName, shareLayout, shareRoute, standingLine,
   type ShareFormat,
+  revealPlan,
 } from './model'
 import { SpillResult, recordStat } from './SpillResult'
 import type { SpillResultProps } from '../shell/spillTypes'
@@ -231,3 +232,19 @@ describe('금지 규칙 린트', () => {
 })
 
 vi.mock('@/lib/sand/gallery', () => ({ trackEvent: () => {} }))
+
+describe('결과 시트 등장 순서 (카드 #155)', () => {
+  it('별 글자(3 of 3 stars)는 세 번째 별이 튄 뒤에, 첫 별은 캡션 카드가 올라온 뒤에', () => {
+    const r = revealPlan(250)
+    expect(r.starAt).toHaveLength(3)
+    expect(r.starAt[0]).toBeGreaterThanOrEqual(r.sideAt + r.sideMs)
+    expect(r.starAt[1] - r.starAt[0]).toBe(250)
+    expect(r.labelAt).toBeGreaterThanOrEqual(r.starAt[2] + r.popMs)
+  })
+  it('순차 공개 중이면 첫 그림에 별 글자가 숨어 있고(data-on 없음), 즉시 공개면 보인다', () => {
+    const seq = renderToStaticMarkup(<SpillResult {...base} starGapMs={250} />)
+    expect(seq).toMatch(/class="sl-rs-starsl"(?![^>]*data-on)/)
+    const now = renderToStaticMarkup(<SpillResult {...base} />)
+    expect(now).toMatch(/class="sl-rs-starsl"[^>]*data-on="1"/)
+  })
+})

@@ -10,8 +10,8 @@ import { starCount, starMask, stars as starsOf, type Stars } from '@/lib/spill/p
 import { loadRecord, recordResult } from '@/lib/spill/play/progress'
 import type { RunResult } from '@/lib/spill/play/attempt'
 import { Sim } from '@/lib/spill/sim/sim'
-import { SpillRenderer } from '@/lib/spill/render/canvas'
-import { OverlayRenderer, type OverlayView } from '@/lib/spill/render/overlay'
+import { SpillRenderer, liveBackdropTargets } from '@/lib/spill/render/canvas'
+import { OverlayRenderer, completeLook, type OverlayView } from '@/lib/spill/render/overlay'
 import { Fx, type FxOpts } from '@/lib/spill/render/fx'
 import { SpillAudio, loadSoundPref, saveSoundPref } from '@/lib/spill/render/audio'
 import { haptic } from '@/lib/spill/render/haptics'
@@ -218,7 +218,7 @@ export default function SpillPlayer({ level, nextId, onCleared, children, badge,
           lastLatchRef.current = p
           const step = ctl.level.targets.filter((x) => x.kind !== 'bad').length - e.left - 1
           if (e.left > 0) {
-            fx.current.latch(p.x, p.y, '#5be38a', fxOpts())
+            fx.current.latch(p.x, p.y, completeLook(t?.mat ?? 0).halo, fxOpts())
             audio.latch(step)
             haptic('latch')
           }
@@ -247,7 +247,9 @@ export default function SpillPlayer({ level, nextId, onCleared, children, badge,
           if (modeRef.current === 'autoplay') document.body.dataset.autoplay = autoplayMark(r, level)
           const kind = clearKind(outcome)
           const at = lastLatchRef.current ?? lastTarget
-          const plan = fx.current.clear(kind, at.x, at.y, fxOpts())
+          const fills = ctl.level.targets.filter((x) => x.kind !== 'bad')
+          const lastFill = fills[fills.length - 1]
+          const plan = fx.current.clear(kind, at.x, at.y, fxOpts(), completeLook(lastFill?.mat ?? 0).halo)
           audio.clear()
           haptic('clear')
           if (!reducedRef.current) {
@@ -312,6 +314,8 @@ export default function SpillPlayer({ level, nextId, onCleared, children, badge,
     let raf = 0
     let last = performance.now()
     let sized = ''
+    // 채움이 끝난 목표는 셀 영역(틴트·윤곽)을 걷는다 — latched 조합이 바뀔 때만 다시 굽는다(카드 #155 수면 위 가로선)
+    let baked = ''
 
     const legalFor = (s: PlayState): Uint8Array | null => {
       const v = selectedRef.current
@@ -345,8 +349,13 @@ export default function SpillPlayer({ level, nextId, onCleared, children, badge,
         sized = sizeKey
       }
       const sim = after ? after.sim : ctl.sim
-      renderer.draw(sim.grid, sim.tick)
       const s = ctl.getState()
+      const latchKey = s.targets.map((t) => (t.latched ? '1' : '0')).join('')
+      if (latchKey !== baked) {
+        renderer.setBackdrop(liveBackdropTargets(ctl.level.targets, s.targets))
+        baked = latchKey
+      }
+      renderer.draw(sim.grid, sim.tick)
       const used = usageOf(s)
       const trig = ctl.level.def.verbs?.trigger ?? []
       overlay.draw(

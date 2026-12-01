@@ -85,6 +85,14 @@ describe('SpillAudio', () => {
     a.star(2)
     expect(ctx.tones.length).toBeGreaterThanOrEqual(3)
   })
+  it("클리어는 '통' 한 음 — 모든 소리가 같은 순간에 시작한다(옛 3음 팡파르 아님, 카드 #155)", () => {
+    const ctx = new FakeCtx()
+    const a = new SpillAudio(() => ctx)
+    a.unlock()
+    a.clear()
+    expect(ctx.tones.length).toBeGreaterThan(0)
+    expect(new Set(ctx.tones.map((t) => t.start)).size).toBe(1)
+  })
   it('꺼 두면 소리를 만들지 않고 muted', () => {
     const ctx = new FakeCtx()
     const a = new SpillAudio(() => ctx)

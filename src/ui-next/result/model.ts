@@ -74,6 +74,26 @@ export function resultBoardScale(vw: number, vh: number, dpr: number, desk: bool
   return computeScale(Math.min(vw - 80, 320), Math.max(150, vh - MOBILE_STACK), dpr)
 }
 
+/**
+ * 결과 시트 등장 순서(카드 #155) — 보드가 플레이 자리에서 액자로 줄어들고(boardMs) → 캡션 카드가 올라오고(sideAt부터 sideMs)
+ * → 별 3개가 gap 간격으로 튄 뒤(popMs) → '3 of 3 stars' 글자. 예전엔 글자가 첫 그림부터 떠 있어 별보다 먼저 읽혔다.
+ */
+export const REVEAL = { boardMs: 480, sideAt: 260, sideMs: 240, popMs: 240 } as const
+export interface RevealPlan {
+  boardMs: number
+  sideAt: number
+  sideMs: number
+  popMs: number
+  starAt: [number, number, number]
+  labelAt: number
+}
+export function revealPlan(gap: number): RevealPlan {
+  const first = REVEAL.sideAt + REVEAL.sideMs
+  const g = gap > 0 ? gap : 0
+  const starAt: [number, number, number] = [first, first + g, first + 2 * g]
+  return { ...REVEAL, starAt, labelAt: starAt[2] + REVEAL.popMs }
+}
+
 export type ShareFormat = 'square' | 'wide'
 export const SHARE_FORMATS: Record<ShareFormat, { w: number; h: number; label: string }> = {
   square: { w: 1080, h: 1080, label: 'Square' },
