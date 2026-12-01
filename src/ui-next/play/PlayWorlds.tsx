@@ -173,16 +173,9 @@ export function WorldsView({
             <WorldSign w={w} folded={folded} mapId={mapId} onToggle={() => onToggle?.(w.world)} />
             {w.sealed ? (
               <div className="sl-pg-seal">
-                {/* 열린 맛보기 방 → 놋쇠 걸쇠 띠 → 잠긴 방 → 파는 중. 390은 가로로 넘기는 선반(높이 예산) */}
+                {/* 열린 맛보기 방 → 잠긴 방 → 파는 중. 390은 가로로 넘기는 선반(높이 예산) */}
                 <ol className="sl-pg-seal-row">
                   {cells.filter((_, i) => w.cells[i].state !== 'locked')}
-                  {w.cells.some((c) => c.state === 'locked') && (
-                    <li className="sl-pg-hasp" aria-hidden>
-                      <span className="sl-pg-hasp-bar" />
-                      <BrassLatch size={24} />
-                      <span className="sl-pg-hasp-bar" />
-                    </li>
-                  )}
                   {cells.filter((_, i) => w.cells[i].state === 'locked')}
                   {soon}
                 </ol>
@@ -192,7 +185,11 @@ export function WorldsView({
                 <div className="sl-pg-map" id={mapId}>
                   <Trail world={w}>{cells}</Trail>
                   {/* 열린 월드의 '곧 공개'는 길 밖 작은 줄 — 고아 행·빈 큰 칸을 만들지 않는다 */}
-                  {w.soon > 0 && <ol className="sl-pg-seal-row is-soon">{soon}</ol>}
+                  {w.soon > 0 && (
+                    <div className="sl-pg-seal is-soon">
+                      <ol className="sl-pg-seal-row">{soon}</ol>
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -315,19 +312,21 @@ function Trail({ world, children }: { world: GalleryWorld; children: React.React
             {road.segs.map((s, i) => (
               <path key={`b${i}`} d={s.d} className="sl-pg-road-bed" />
             ))}
-            {road.segs.map((s, i) => (
-              <path key={`k${i}`} d={s.d} className={`sl-pg-road-${s.kind}`} />
-            ))}
+            {road.segs
+              .filter((s) => s.kind === 'worn')
+              .map((s, i) => (
+                <path key={`k${i}`} d={s.d} className="sl-pg-road-worn" />
+              ))}
             {road.segs.map((s, i) => (
               <path key={`g${i}`} d={s.d} className="sl-pg-road-grain" />
             ))}
-            {/* 아직 안 간 길 = 음각 홈: 어두운 홈 아래 밝은 턱 한 줄 */}
-            {road.segs
-              .filter((s) => s.kind === 'plain')
-              .map((s, i) => (
-                <path key={`l${i}`} d={s.d} className="sl-pg-road-lip" />
-              ))}
           </g>
+          {/* 아직 안 간 길·잠긴 길의 점선은 흩뜨림 필터 밖에서 — 둥근 점이 일그러져 얼룩처럼 보이지 않게 */}
+          {road.segs
+            .filter((s) => s.kind !== 'worn')
+            .map((s, i) => (
+              <path key={`d${i}`} d={s.d} className={`sl-pg-road-${s.kind}`} />
+            ))}
         </svg>
       )}
       <ol className="sl-pg-grid">{children}</ol>
