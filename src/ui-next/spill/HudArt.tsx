@@ -64,3 +64,12 @@ export function StarMark({ state, size = 20 }: { state: StarState; size?: number
     </svg>
   )
 }
+
+/** par 대비 표식(결과 시트 기록 칸, 카드 #164) — 이내 = 체크, 넘음·놓침 = 짧은 가로 획 둘(X). 글리프 없이 SVG. */
+export function TallyMark({ ok, size = 12 }: { ok: boolean; size?: number }) {
+  return (
+    <svg className="sl-sp-tally" width={size} height={size} viewBox="0 0 12 12" aria-hidden data-ok={ok ? '1' : undefined}>
+      {ok ? <path d="M2.2 6.4l2.5 2.4 5-5.6" /> : <path d="M3 3l6 6M9 3l-6 6" />}
+    </svg>
+  )
+}

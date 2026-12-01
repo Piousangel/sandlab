@@ -524,6 +524,15 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.sl-sp-tally {
+  display: block;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 /* 좁은 화면 목표 띠: 항아리 2개 + 보석 칸 + 별 3개가 한 줄(390 실측) — 재료 이름은 접근 이름에만 */
 @media (max-width: 899px) {
   .sl-sp-strip {
