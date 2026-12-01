@@ -13,12 +13,12 @@
  * 썸네일은 scripts/gen-level-thumbs.mts가 구운 정적 PNG(라이브 캔버스 없음), 액자는 CSS.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { loadRecord } from '@/lib/spill/play/progress'
+import { KEY_PREFIX, loadRecord } from '@/lib/spill/play/progress'
 import { starCount } from '@/lib/spill/play/score'
 import { Icon } from '../icons/Icon'
 import type { PlayGalleryLevel } from '../shell/playTypes'
-import { galleryWorlds, nextRoom, type GalleryCell, type GalleryWorld } from './galleryModel'
-import { BrassLatch, ClearStamp, Pennant, SandStar } from './SelectArt'
+import { galleryWorlds, nextRoom, sealText, type GalleryCell, type GalleryWorld } from './galleryModel'
+import { BrassLatch, ClearStamp, Pennant, SandStar, Strata } from './SelectArt'
 import { trailSegments, type TrailBox, type TrailSeg } from './trail'
 
 /** 첫 화면(390에서 첫 두 줄 4칸)만 즉시 로드, 나머지는 lazy. */
@@ -31,6 +31,8 @@ export function thumbSrc(id: string): string {
 export function PlayWorlds({ levels }: { levels: PlayGalleryLevel[] }) {
   const [stars, setStars] = useState<Record<string, number>>({})
   const [msg, setMsg] = useState<{ world: number; text: string } | null>(null)
+  // 다 깬 월드 펼침 — 이 화면 안에서만(저장 키 추가 없음, 새로 오면 다시 접힘)
+  const [expanded, setExpanded] = useState<Record<number, boolean>>({})
 
   useEffect(() => {
     const read = () => {
@@ -59,7 +61,13 @@ export function PlayWorlds({ levels }: { levels: PlayGalleryLevel[] }) {
   return (
     <>
       <NextCard worlds={worlds} />
-      <WorldsView worlds={worlds} msg={msg} onLocked={(world, text) => setMsg({ world, text })} />
+      <WorldsView
+        worlds={worlds}
+        msg={msg}
+        onLocked={(world, text) => setMsg({ world, text })}
+        expanded={expanded}
+        onToggle={(world) => setExpanded((e) => ({ ...e, [world]: !e[world] }))}
+      />
     </>
   )
 }
@@ -99,15 +107,28 @@ function NextCard({ worlds }: { worlds: GalleryWorld[] }) {
   )
 }
 
-/** 월드들(정적 렌더·테스트용으로 상태를 받아 그리기만). */
+/**
+ * 다 깬 월드 첫 칠 접기(#162): 정적 HTML은 '기록 없음'이라 펼친 채로 그려진다. 마운트 뒤에 접으면 아래 월드가
+ * 화면 안에서 튀어 오른다(CLS) → 섹션 바로 안의 작은 인라인 스크립트가 HTML 파싱 중에 기록을 읽어 is-folded를 먼저 붙인다.
+ * 저장 키(spill.v1.lvl.*)는 읽기만, 값 규칙은 progress.loadRecord·score.starCount와 같다(stars 비트 3개 = 3별).
+ */
+export function foldScript(ids: readonly string[]): string {
+  return `(function(){try{var k=${JSON.stringify(ids)};for(var i=0;i<k.length;i++){var r=JSON.parse(localStorage.getItem(${JSON.stringify(KEY_PREFIX)}+k[i])||'null');if(!r||r.v!==1||(r.stars&7)!==7)return}document.currentScript.parentElement.classList.add('is-folded','is-done')}catch(e){}})()`
+}
+
+/** 월드들(정적 렌더·테스트용으로 상태를 받아 그리기만). expanded = 다 깬 월드 중 사용자가 펼친 것(저장하지 않음). */
 export function WorldsView({
   worlds,
   msg,
   onLocked,
+  expanded = {},
+  onToggle,
 }: {
   worlds: GalleryWorld[]
   msg: { world: number; text: string } | null
   onLocked(world: number, text: string): void
+  expanded?: Record<number, boolean>
+  onToggle?(world: number): void
 }) {
   let order = 0
   return (
@@ -137,36 +158,28 @@ export function WorldsView({
             <span className="sl-pg-vh">More World {w.world} rooms are coming soon</span>
           </li>
         ))
+        const folded = w.done && !expanded[w.world]
+        const cls = ['sl-pg-world', folded && 'is-folded', w.done && 'is-done', w.sealed && 'is-sealed'].filter(Boolean).join(' ')
+        const mapId = `sl-pg-map-${w.world}`
         return (
-          <section key={w.world} className={`sl-pg-world${w.sealed ? ' is-sealed' : ''}`} aria-labelledby={`sl-pg-w${w.world}`}>
-            <div className="sl-pg-wh">
-              <h2 id={`sl-pg-w${w.world}`} className="sl-pg-lbl">
-                World {w.world} · {w.name}
-              </h2>
-              <span className="sl-pg-rule" aria-hidden />
-              <span className="sl-pg-lbl sl-pg-count">
-                {w.got} / {w.total} stars
-              </span>
-            </div>
+          // 첫 칠 스크립트가 붙인 is-folded가 hydration 때 그대로 남도록(속성 불일치 경고 억제) — 마운트 뒤 같은 값을 React가 다시 정한다
+          <section key={w.world} className={cls} aria-labelledby={`sl-pg-w${w.world}`} suppressHydrationWarning>
+            {!w.sealed && <script dangerouslySetInnerHTML={{ __html: foldScript(w.cells.map((c) => c.id)) }} />}
+            <WorldSign w={w} folded={folded} mapId={mapId} onToggle={() => onToggle?.(w.world)} />
             {w.sealed ? (
               <div className="sl-pg-seal">
                 <ol className="sl-pg-seal-row">
                   {cells}
                   {soon}
                 </ol>
-                <p className="sl-pg-seal-note">
-                  <BrassLatch size={20} />
-                  <span>
-                    {w.cells[0]?.id} is open to try. The rest open at {w.sealed.need} stars in World {w.world - 1}; you have{' '}
-                    {w.sealed.have}.
-                  </span>
-                </p>
               </div>
             ) : (
               <>
-                <Trail world={w}>{cells}</Trail>
-                {/* 열린 월드의 '곧 공개'는 길 밖 작은 줄 — 고아 행·빈 큰 칸을 만들지 않는다 */}
-                {w.soon > 0 && <ol className="sl-pg-seal-row is-soon">{soon}</ol>}
+                <div className="sl-pg-map" id={mapId}>
+                  <Trail world={w}>{cells}</Trail>
+                  {/* 열린 월드의 '곧 공개'는 길 밖 작은 줄 — 고아 행·빈 큰 칸을 만들지 않는다 */}
+                  {w.soon > 0 && <ol className="sl-pg-seal-row is-soon">{soon}</ol>}
+                </div>
               </>
             )}
             {/* 잠긴 칸 안내는 그 월드 바로 아래(높이 예약) */}
@@ -177,6 +190,61 @@ export function WorldsView({
         )
       })}
     </>
+  )
+}
+
+/**
+ * 월드 간판(#162, 시안 A2): 사암 판 + 지층 띠(SVG 4층, 월드 재료 모티프) + 부조 번호 + 이름·한 줄 소개 + 진행 관 하나.
+ * 열린 월드 = 별 '모래 관'(유리관에 모래, 별 합계). 잠긴 월드 = 걸쇠 + 해금 '열쇠 관'(놋쇠 눈금 홈, 앞 월드 별/필요 별) + 어느 방에서 별을 더 딸지.
+ * 숫자만 마운트 뒤 바뀐다 — 줄 수·높이는 상태와 무관(관 폭은 transform이라 레이아웃 불변, CLS 0).
+ */
+function WorldSign({ w, folded, mapId, onToggle }: { w: GalleryWorld; folded: boolean; mapId: string; onToggle(): void }) {
+  const s = w.sealed
+  const have = s ? s.have : w.got
+  const of = s ? s.need : w.total
+  const pct = of > 0 ? Math.min(1, have / of) : 0
+  return (
+    <header className={`sl-pg-sign${s ? ' is-sealed' : ''}`} id={`sl-pg-sign-${w.world}`}>
+      <Strata world={w.world} />
+      <span className="sl-pg-sign-num" aria-hidden>
+        {w.world}
+      </span>
+      <h2 id={`sl-pg-w${w.world}`} className="sl-pg-sign-h">
+        <span className="sl-pg-lbl">
+          World {w.world}
+          {s ? ' · sealed' : ''}
+        </span>
+        <span className="sl-pg-vh"> · </span>
+        <span className="sl-pg-sign-name">{w.name}</span>
+      </h2>
+      {w.blurb && <p className="sl-pg-sign-blurb">{w.blurb}</p>}
+      <div className="sl-pg-sign-prog">
+        {s ? <BrassLatch size={20} /> : <SandStar full size={20} />}
+        <span className={`sl-pg-tube${s ? ' is-key' : ''}`} aria-hidden>
+          <i style={{ transform: `scaleX(${pct.toFixed(3)})` }} />
+        </span>
+        <b className="sl-pg-sign-count">
+          {have} / {of}
+          <span className="sl-pg-vh">{s ? ` stars in World ${w.world - 1}` : ' stars'}</span>
+        </b>
+      </div>
+      {s && (
+        <p className="sl-pg-sign-note">
+          {sealText(w)} {w.cells[0]?.id} is open to try.
+          {w.soon > 0 && <span className="sl-pg-soonline"> More rooms are being dug.</span>}
+        </p>
+      )}
+      {/* 다 깬 월드: 간판 안 요약 한 줄 + 펼치기(접힘은 CSS — 방 링크는 DOM에 그대로). 다 깨지 않은 월드는 CSS로 숨김 */}
+      {!s && (
+        <div className="sl-pg-fold">
+          <span className="sl-pg-fold-txt">Every room: three stars.</span>
+          <button type="button" className="sl-pg-fold-btn" aria-expanded={!folded} aria-controls={mapId} onClick={onToggle}>
+            {folded ? 'Show rooms' : 'Hide rooms'}
+            <Icon name="next" size={18} />
+          </button>
+        </div>
+      )}
+    </header>
   )
 }
 
@@ -192,7 +260,10 @@ function Trail({ world, children }: { world: GalleryWorld; children: React.React
     const draw = () => {
       const o = el.getBoundingClientRect()
       const boxes: TrailBox[] = []
+      // 행 = 레이아웃 위치(offsetTop, 엇갈림 translate 무시)
+      const tops: number[] = []
       for (const li of el.querySelectorAll<HTMLElement>('li[data-id]')) {
+        if (!tops.includes(li.offsetTop)) tops.push(li.offsetTop)
         const f = li.querySelector('.sl-pg-frame')
         if (!f) continue
         const fr = f.getBoundingClientRect()
@@ -204,6 +275,7 @@ function Trail({ world, children }: { world: GalleryWorld; children: React.React
           top: lr.top - o.top,
           bottom: lr.bottom - o.top,
           state: (li.dataset.state as TrailBox['state']) ?? 'open',
+          row: tops.indexOf(li.offsetTop),
         })
       }
       setRoad({ w: Math.round(o.width), h: Math.round(o.height), segs: trailSegments(boxes) })

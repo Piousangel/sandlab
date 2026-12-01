@@ -28,23 +28,49 @@ export interface GalleryCell {
   state: CellState
 }
 
+/** 월드 간판 한 줄 소개(#162, 시안 A2) — 없는 월드는 빈 문자열(간판에서 줄을 그리지 않는다). */
+export const WORLD_BLURB: Record<number, string> = {
+  1: 'Water finds the lowest way down.',
+  2: 'Heat changes what holds and what gives.',
+}
+
 export interface GalleryWorld {
   world: number
   name: string
+  blurb: string
   got: number
   total: number
   cells: GalleryCell[]
   soon: number
   /** 잠긴 칸을 눌렀을 때 안내 */
   lock: string
-  /** 월드가 잠겼으면(첫 칸만 맛보기로 열림) 해금 조건 — 화면은 접힌 한 줄로 그린다 */
-  sealed: { need: number; have: number } | null
+  /**
+   * 월드가 잠겼으면(첫 칸만 맛보기로 열림) 해금 조건 — 화면은 걸쇠 간판 + 접힌 한 줄로 그린다.
+   * from = 앞 월드에서 아직 3별이 아닌 방(별을 더 딸 수 있는 곳, 앞에서부터). 잠김 여부 자체는 catalog.worldUnlocked가 정한다.
+   */
+  sealed: { need: number; have: number; from: string[] } | null
+  /** 방이 다 3별(더 할 일 없음) — 화면은 간판 + 요약 한 줄로 접는다(펼치기 가능, 접힘 상태는 저장하지 않는다) */
+  done: boolean
 }
 
 /** 잠긴 칸 안내 — 조건은 catalog.worldUnlocked와 같다(앞 월드 레벨당 2별). */
 export function lockText(world: number, levels: readonly { world: number }[]): string {
   const need = levels.filter((l) => l.world === world - 1).length * 2
   return `Earn ${need} stars in World ${world - 1} to open this room.`
+}
+
+/**
+ * 잠긴 월드 간판 문장(lockText 확장, #162) — 몇 별에서 열리는지 + 지금 몇 별인지 + 어느 방에서 더 딸 수 있는지.
+ * 조건 수치는 galleryWorlds가 worldUnlocked와 같은 규칙(앞 월드 레벨당 2별)으로 채운 sealed에서만 읽는다.
+ */
+export function sealText(w: Pick<GalleryWorld, 'world' | 'sealed'>): string {
+  if (!w.sealed) return ''
+  const { need, have, from } = w.sealed
+  const head = `Opens at ${need} stars in World ${w.world - 1}. You have ${have}`
+  if (have >= need) return `${head}. Open World ${w.world - 1} first.`
+  if (have === 0 || from.length === 0) return `${head}.`
+  const rooms = from.length === 1 ? from[0] : `${from.slice(0, -1).join(', ')} or ${from[from.length - 1]}`
+  return `${head}: ${need - have} more from ${rooms}.`
 }
 
 export function clampStars(n: number | undefined): number {
@@ -61,6 +87,7 @@ export function galleryWorlds(levels: readonly PlayGalleryLevel[], starsOf: (id:
     return {
       world: g.world,
       name: g.name,
+      blurb: WORLD_BLURB[g.world] ?? '',
       got: g.levels.reduce((n, l) => n + of(l.id), 0),
       total: g.levels.length * 3,
       cells: g.levels.map((l, i): GalleryCell => {
@@ -70,7 +97,15 @@ export function galleryWorlds(levels: readonly PlayGalleryLevel[], starsOf: (id:
       }),
       soon: last && g.world > 1 ? Math.min(SOON_MAX, Math.max(0, WORLD_SIZE - g.levels.length)) : 0,
       lock: lockText(g.world, levels),
-      sealed: open ? null : { need: prev.length * 2, have: prev.reduce((n, l) => n + of(l.id), 0) },
+      sealed: open
+        ? null
+        : {
+            need: prev.length * 2,
+            have: prev.reduce((n, l) => n + of(l.id), 0),
+            // 별을 더 딸 수 있는 방: 깬 방 중 3별 아닌 것 먼저(이미 아는 방), 없으면 안 깬 방 — 문장에는 앞 3개만
+            from: [...prev.filter((l) => of(l.id) > 0 && of(l.id) < 3), ...prev.filter((l) => of(l.id) === 0)].slice(0, 3).map((l) => l.id),
+          },
+      done: g.levels.length > 0 && g.levels.every((l) => of(l.id) === 3),
     }
   })
   const nx = nextRoom(worlds)

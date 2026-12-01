@@ -16,6 +16,11 @@ export interface TrailBox {
   top: number
   bottom: number
   state: CellState
+  /**
+   * 격자 행 번호(레이아웃 기준, 엇갈림 translate 제외). 있으면 이것으로 행을 묶는다 — 열마다 높이를 엇갈리게 한 지도(#162)는
+   * 같은 행이라도 중심 y가 SAME_ROW 넘게 다르다. 없으면 중심 y 차로 묶는다.
+   */
+  row?: number
 }
 
 /** worn = 밟힌 길(실선, 깬 방·지금 방으로 가는 길) · plain = 아직 안 간 길(가는 실선) · dotted = 잠긴 방으로 가는 길 */
@@ -41,7 +46,8 @@ export function trailSegments(boxes: readonly TrailBox[]): TrailSeg[] {
   const row: number[] = []
   let r = 0
   boxes.forEach((b, i) => {
-    if (i > 0 && Math.abs(b.cy - boxes[i - 1].cy) >= SAME_ROW) r++
+    if (b.row !== undefined) r = b.row
+    else if (i > 0 && Math.abs(b.cy - boxes[i - 1].cy) >= SAME_ROW) r++
     row.push(r)
   })
   const rowTop = (k: number) => Math.min(...boxes.filter((_, i) => row[i] === k).map((b) => b.top))
