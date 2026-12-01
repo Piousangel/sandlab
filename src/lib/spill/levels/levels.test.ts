@@ -15,7 +15,7 @@ describe('W1 Flow levels', () => {
       '1-1 First Drop', '1-2 Detour', '1-3 Two Pots', '1-4 Hourglass', '1-5 Gatekeeper', '1-6 Displacement', '1-7 Two Taps', '1-8 Cascade', '1-9 Overflow', '1-10 Twin Cups',
     ])
     expect(LEVELS.slice(0, 10)).toEqual(W1)
-    expect(LEVELS.slice(10).map((l) => `${l.id} ${l.name}`)).toEqual(['2-1 Wooden Door', '2-2 Fuse', '2-3 Plank Bridge', '2-4 Oil Film', '2-5 Cold Plug'])
+    expect(LEVELS.slice(10).map((l) => `${l.id} ${l.name}`)).toEqual(['2-1 Wooden Door', '2-2 Fuse', '2-3 Plank Bridge', '2-4 Oil Film', '2-5 Cold Plug', '2-6 Acid Test'])
   })
 
   it('ids, salts and hashes are unique', () => {
@@ -165,6 +165,28 @@ describe('W1 Flow levels', () => {
     it('the plug is the cause: a spark in the same drain spot still floods the skull pot', () => {
       const sparkOnly = { ...l, verbs: { drop: { kind: 'spark' as const, charges: 1 } } }
       for (const [x, y] of [[11, 22], [11, 23], [12, 24]]) expect(simulate(sparkOnly, [drop(x, y, 'spark')]).reason, `${x},${y}`).toBe('bad')
+    })
+  })
+  describe('2-6 Acid Test (acid eats the stone plug, never the dirt ones)', () => {
+    const l = LEVELS.find((x) => x.id === '2-6')!
+    const drop = (tx: number, ty: number, arg = 'acid') => ({ tick: 0, verb: 'drop' as const, tx, ty, tx2: tx, ty2: ty, arg })
+    const DIRT_WELLS = [5, 9, 14, 18, 22, 26, 30, 33]
+    it('dev solution (acid over the stone plug) clears within par; doing nothing stalls', () => {
+      const r = simulate(l, devActions(l))
+      expect(r.outcome).toBe('cleared')
+      expect(r.ticks).toBeLessThanOrEqual(parTicks(l.par!.secs))
+      expect(simulate(l, []).reason).toBe('stalled')
+    })
+    it('acid in or over the stone well clears; every dirt well (the one under the tap included) and the far sky fail', () => {
+      for (const [x, y] of [[24, 26], [24, 25], [24, 24], [23, 25]]) expect(simulate(l, [drop(x, y)]).outcome, `${x},${y}`).toBe('cleared')
+      for (const x of DIRT_WELLS) for (const y of [25, 26]) expect(simulate(l, [drop(x, y)]).outcome, `${x},${y}`).toBe('failed')
+      for (const [x, y] of [[6, 20], [32, 20], [24, 38]]) expect(simulate(l, [drop(x, y)]).outcome, `${x},${y}`).toBe('failed')
+    })
+    it('the plug material is the cause: stone→dirt fails, dirt→stone opens the tap well, ice or a spark cannot open it', () => {
+      expect(simulate({ ...l, legend: { ...l.legend, k: 'dirt' } }, devActions(l)).outcome).toBe('failed')
+      expect(simulate({ ...l, legend: { ...l.legend, d: 'stone' } }, [drop(14, 26)]).outcome).toBe('cleared')
+      expect(simulate({ ...l, verbs: { drop: { kind: 'ice' as const, charges: 1 } } }, [drop(24, 24, 'ice')]).outcome).toBe('failed')
+      expect(simulate({ ...l, verbs: { drop: { kind: 'spark' as const, charges: 1 } } }, [drop(24, 25, 'spark')]).outcome).toBe('failed')
     })
   })
 })

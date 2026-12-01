@@ -4,5 +4,6 @@ import fuse from './fuse'
 import plankBridge from './plank-bridge'
 import oilFilm from './oil-film'
 import coldPlug from './cold-plug'
+import acidTest from './acid-test'
 
-export const W2: LevelDef[] = [woodenDoor, fuse, plankBridge, oilFilm, coldPlug]
+export const W2: LevelDef[] = [woodenDoor, fuse, plankBridge, oilFilm, coldPlug, acidTest]

@@ -7,6 +7,7 @@ const D2 = '2026-11-26' // 2-2: 불꽃 276칸 전수·도화선 행별·불꽃 �
 const D3 = '2026-11-27' // 2-3: 구덩이 수평 판자 293개 전수(행·길이별 시간)·기울기·짧은 판자 실측(evaluate)
 const D4 = '2026-11-29' // 2-4: 불꽃 1수 314칸 전수·위치별 16 salt·갱도 깊이별·기름 없는 변형 실측(evaluate)
 const D5 = '2026-11-30' // 2-5: 얼음 1수 348칸 전수·구멍 깊이별 시간·16 salt·구역별 실패·불꽃 변형 실측(evaluate)
+const D6 = '2026-12-01' // 2-6: 산 1수 430칸 전수·우물 9개 입구/위·16 salt·마개 재료 바꾼 변형·얼음/불꽃 변형 실측(evaluate)
 
 export const W2_GUIDES: LevelGuide[] = [
   {
@@ -204,5 +205,44 @@ export const W2_GUIDES: LevelGuide[] = [
       },
     ],
     hints: ['Find where the water leaves first.', 'Wedge the ice into the left hole in the floor, the one above the skull pot, so the pool can climb to the side window.'],
+  },
+  {
+    id: '2-6',
+    title: '2-6 Acid Test guide: the grey plug is the only one acid can open',
+    description: 'Sandlab Spill 2-6 Acid Test solved: drop the acid over the one stone plug, not the dirt hole under the tap. Acid eats rock but leaves dirt alone.',
+    published: D6,
+    updated: D6,
+    lesson: 'Acid only dissolves what its recipe lists. In Sandlab that means stone, metal and wood, and never dirt, so read what a barrier is made of before you spend the drop.',
+    sections: [
+      {
+        heading: 'Answer first',
+        paragraphs: [
+          'Nine narrow holes run along the floor of the basin, and every one is sealed a square below its mouth. Eight of those seals are brown dirt. One is grey stone: the sixth hole counting from the left, the middle hole of the tight group of three on the right. Release your acid on the lowest open row, directly over that grey seal. The acid eats the stone, the tap water pours through the hole, and the goal pot underneath fills. Our run of that move cleared in 4.13 seconds against a par of 4.8.',
+          'Acid Test is level six of the second world, and it is where acid first appears in your toolbox. You get a single drop, there is nothing to dig, and the faucet starts by itself when you press Run.',
+        ],
+      },
+      {
+        heading: 'Why the hole under the tap is a trap',
+        paragraphs: [
+          'Your eye goes to the third hole, the one the stream lands in. It looks like the drain the level wants you to open, and for ten stages of world one dirt was the stuff you cleared out of the way. Acid flips that habit. The reaction table pairs it with stone, metal, wood and plank, and dirt is not on the list at all. We dropped the acid into that hole and counted the brown seals before and after: 128 dirt cells at the start, 128 at the end, not one grain lost. The tap water then reached the acid and turned it to steam, and the run stalled at 5.87 seconds.',
+          'Every dirt hole behaves the same way. Across all eight of them, acid dropped into the mouth or onto the row just above failed each time: sixteen tries, zero clears.',
+        ],
+      },
+      {
+        heading: 'What the winning run looks like',
+        paragraphs: [
+          'The grey plug is a full square thick. With the acid parked on top of it, the first column of stone is gone after 0.98 seconds, almost exactly when the spreading water arrives at that hole. The first water lands in the pot at 1.90 seconds and the goal is met at 4.13. The tap itself keeps pouring for about two seconds, so there is plenty to fill the pot once the way is open.',
+          'Placing the acid inside the mouth of the hole also works but costs time: 4.70 seconds, still under par. Drops from four to seven squares above the grey hole spread out on the way down and needed roughly 6.6 to 6.8 seconds, a clear but no par star.',
+        ],
+      },
+      {
+        heading: 'Numbers from the simulator',
+        paragraphs: [
+          'We tested all 430 empty squares where the acid can be placed. Thirty of them clear, about seven percent, and only six of those beat par; all six lie within one square of the stone hole and no more than three squares up. Doing nothing stalls at 4.88 seconds with the water pooled on the floor.',
+          'Across sixteen random seeds the answer move cleared every time, between 4.07 and 6.73 seconds, and ten of the sixteen came in under par. To prove the seal material is what decides the level, we edited test copies. Turning the grey plug into dirt made the answer move fail. Turning every dirt plug into stone let the hole under the tap open too, in 5.20 seconds. Swapping the acid for ice or a spark at the right spot failed as well.',
+        ],
+      },
+    ],
+    hints: ['Look at what each plug is made of.', 'Acid ignores dirt. Drop it right above the single grey stone plug, the middle of the three holes on the right.'],
   },
 ]
