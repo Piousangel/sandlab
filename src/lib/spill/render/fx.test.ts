@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { Fx, clearPlan, latchPlan, MUTED_BOOST, RIM_MS } from './fx'
+import { Fx, clearPlan, latchPlan, MUTED_BOOST, RIM_MS, rimEnvelope } from './fx'
 
 const plain = { reduced: false, muted: false }
 const muted = { reduced: false, muted: true }
@@ -28,12 +28,12 @@ describe('latchPlan (§3.4 타깃 래치마다)', () => {
 })
 
 describe('clearPlan (§3.4 풀/축약)', () => {
-  it('풀: 렌더 전용 0.25x 슬로모 0.6s, 줌 6%, 플래시 120ms, 흔들림 3px, 카드 t=0.6, 별 250ms 간격, 약 2.2초', () => {
+  it('풀: 렌더 전용 0.25x 슬로모 0.6s, 줌 6%, 후광 = 테두리 빛과 같은 0.9s(카드 #155), 흔들림 3px, 카드 t=0.6, 별 250ms 간격, 약 2.2초', () => {
     const p = clearPlan('full', plain)
     expect(p.slowmoRate).toBe(0.25)
     expect(p.slowmoMs).toBe(600)
     expect(p.zoom).toBeCloseTo(0.06, 9)
-    expect(p.flashMs).toBe(120)
+    expect(p.flashMs).toBe(RIM_MS)
     expect(p.shakePx).toBe(3)
     expect(p.cardDelayMs).toBe(600)
     expect(p.starGapMs).toBe(250)
@@ -212,5 +212,51 @@ describe('클리어 번쩍임 (카드 #152 G4 지적)', () => {
     f.latch(27, 50, '#5be38a', reduced)
     expect(f.flashAlpha()).toBe(0)
     expect(f.particles.length).toBe(0)
+  })
+})
+
+describe('완료 후광·감쇠·파편 (카드 #155)', () => {
+  const WATER = '#3C93F5'
+  it('클리어 후광은 넘겨받은 완료색(물색) — 회백색(#ffffff) 아님', () => {
+    const f = new Fx(3)
+    f.clear('full', 27, 50, plain, WATER)
+    expect(f.flashAlpha()).toBeGreaterThan(0)
+    expect(f.flashColor()).toBe(WATER)
+  })
+  it('클리어 뒤 회색 파편(반짝임이 아닌 입자) 0 — 풀·축약·음소거 모두', () => {
+    for (const kind of ['full', 'short'] as const) {
+      for (const o of [plain, muted]) {
+        const f = new Fx(3)
+        f.clear(kind, 27, 50, o, WATER)
+        expect(f.particles.filter((q) => !q.spark).length).toBe(0)
+      }
+    }
+  })
+  it('큰 후광도 테두리 빛과 같은 0.9초 동안 고르게 사라진다(한 프레임에 꺼지지 않게)', () => {
+    const f = new Fx(3)
+    f.clear('full', 27, 50, plain, WATER)
+    const a0 = f.flashAlpha()
+    f.step(RIM_MS / 2)
+    expect(f.flashAlpha() / a0).toBeGreaterThan(0.4)
+    expect(f.flashAlpha() / a0).toBeLessThan(0.6)
+    f.step(RIM_MS / 2)
+    expect(f.flashAlpha()).toBe(0)
+  })
+  it('클리어 줌은 결과 시트가 오는 순간(cardDelayMs)까지 1로 돌아온다 — 시트의 보드 축소가 부푼 판에서 시작하지 않게', () => {
+    const f = new Fx(3)
+    const p = f.clear('full', 27, 50, plain, WATER)
+    f.step(p.zoomMs * 0.4)
+    expect(f.zoom().k).toBeGreaterThan(1.05)
+    f.step(p.cardDelayMs - p.zoomMs * 0.4)
+    expect(f.zoom().k).toBe(1)
+  })
+  it('테두리 빛은 0.9초 동안 고르게 잦아든다(100ms마다 줄어드는 양이 거의 같고, 절반 지점에 절반쯤 남는다)', () => {
+    const drops: number[] = []
+    for (let e = 100; e < RIM_MS; e += 100) drops.push(rimEnvelope(e) - rimEnvelope(e + 100))
+    for (const d of drops) expect(d).toBeGreaterThan(0)
+    expect(Math.max(...drops) / Math.min(...drops)).toBeLessThan(1.3)
+    expect(rimEnvelope(RIM_MS / 2)).toBeGreaterThan(0.4)
+    expect(rimEnvelope(RIM_MS / 2)).toBeLessThan(0.65)
+    expect(rimEnvelope(RIM_MS)).toBe(0)
   })
 })

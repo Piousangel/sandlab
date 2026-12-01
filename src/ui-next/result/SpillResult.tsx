@@ -20,7 +20,7 @@ import { Icon } from '../icons/Icon'
 import { msUntilUtcMidnight } from '../shell/dailyPill'
 import type { SpillResultProps } from '../shell/spillTypes'
 import {
-  SHARE_FORMATS, caption, keepRects, officialNote, veilBoard, practiceLabel, resultBoardScale, shareFileName, shareRoute, standingLine, type ShareFormat,
+  SHARE_FORMATS, caption, keepRects, officialNote, veilBoard, practiceLabel, resultBoardScale, revealPlan, shareFileName, shareRoute, standingLine, type ShareFormat,
 } from './model'
 import { loadShareFonts, renderSharePng, type ShareCard } from './shareImage'
 
@@ -43,11 +43,15 @@ export function SpillResult(p: SpillResultProps) {
   const got = [p.stars.clear, p.stars.gems, p.stars.par]
   const instant = reduced || p.starGapMs <= 0 || p.solution
   const [shown, setShown] = useState(instant ? 3 : 0)
+  // '3 of 3 stars' 글자는 세 번째 별이 튄 뒤에(카드 #155)
+  const [labelOn, setLabelOn] = useState(instant)
+  const plan = revealPlan(p.starGapMs)
   const [fmt, setFmt] = useState<ShareFormat>('square')
   const [status, setStatus] = useState<Status>(null)
   const [until, setUntil] = useState('')
-  const [scale, setScale] = useState(() => resultBoardScale(l.vw, l.vh, 3, desk))
+  const [scale, setScale] = useState(() => resultBoardScale(l.vw, l.vh, (typeof window !== 'undefined' && window.devicePixelRatio) || 3, desk))
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const frameRef = useRef<HTMLElement>(null)
   const rootRef = useRef<HTMLElement>(null)
   const primaryRef = useRef<HTMLButtonElement>(null)
   const pngs = useRef<Partial<Record<ShareFormat, Promise<Blob>>>>({})
@@ -79,6 +83,22 @@ export function SpillResult(p: SpillResultProps) {
       ctx.imageSmoothingEnabled = false
       ctx.drawImage(src, 0, 0, dst!.width, dst!.height)
     }
+    // 보드가 플레이 자리에서 액자로 줄어든다(FLIP, 카드 #155) — 예전엔 한 프레임에 보드가 사라지고 작은 액자가 흔들리며 들어와 끊겨 보였다.
+    // 첫 그림을 그리기 전에 액자를 플레이 보드 자리·크기에 겹쳐 두고 제자리로 옮긴다. reduced-motion이면 바로 최종.
+    const fig = frameRef.current
+    if (!reduced && src && dst && fig && typeof fig.animate === 'function') {
+      const a = src.getBoundingClientRect()
+      const b = dst.getBoundingClientRect()
+      if (a.width > 0 && b.width > 0) {
+        const k = a.width / b.width
+        const dx = a.left + a.width / 2 - (b.left + b.width / 2)
+        const dy = a.top + a.height / 2 - (b.top + b.height / 2)
+        fig.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transform: 'none' }], {
+          duration: plan.boardMs,
+          easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        })
+      }
+    }
     primaryRef.current?.focus({ preventScroll: true })
     // 닫힐 때(Practice·Retry → 준비 단계) 포커스를 RUN으로 돌려준다 — 결과 화면과 함께 포커스가 body로 사라지지 않게.
     // 실제로 문서에서 빠졌을 때만(StrictMode 재마운트에서 Share image 포커스를 빼앗지 않게)
@@ -98,12 +118,14 @@ export function SpillResult(p: SpillResultProps) {
       got.forEach((g, i) => g && p.onStar(i))
       return
     }
+    // 첫 별은 캡션 카드가 다 올라온 뒤(예전 120ms는 카드가 아직 투명할 때 튀어 보이지 않았다)
     const ts = [0, 1, 2].map((i) =>
       setTimeout(() => {
         setShown(i + 1)
         if (got[i]) p.onStar(i)
-      }, i * p.starGapMs + 120),
+      }, plan.starAt[i]),
     )
+    ts.push(setTimeout(() => setLabelOn(true), plan.labelAt))
     return () => ts.forEach(clearTimeout)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -202,6 +224,7 @@ export function SpillResult(p: SpillResultProps) {
       setShown(3)
       p.onSkip()
     }
+    setLabelOn(true)
   }
 
   const frameW = scale.cssW + 16
@@ -224,7 +247,7 @@ export function SpillResult(p: SpillResultProps) {
             <svg className="sl-rs-wire" width={frameW} height={36} viewBox={`0 0 ${frameW} 36`} aria-hidden focusable="false">
               <path d={`M${Math.round(frameW * 0.14)} 36 L${frameW / 2} 4 L${frameW - Math.round(frameW * 0.14)} 36`} />
             </svg>
-            <figure className="sl-rs-frame">
+            <figure ref={frameRef} className="sl-rs-frame">
               <canvas
                 ref={canvasRef}
                 width={160}
@@ -254,7 +277,9 @@ export function SpillResult(p: SpillResultProps) {
                       return <Icon key={`${i}-${full ? 'f' : 'e'}`} name={full ? 'star-full' : 'star-empty'} size={26} className="sl-rs-bead" />
                     })}
                   </span>
-                  <span className="sl-rs-starsl">{cap.starsLabel}</span>
+                  <span className="sl-rs-starsl" data-on={labelOn ? '1' : undefined}>
+                    {cap.starsLabel}
+                  </span>
                 </div>
                 <p className="sl-rs-parts">
                   {cap.parts.map((x, i) => (

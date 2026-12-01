@@ -142,6 +142,14 @@ export function backdropTintHex(mat: number): string {
 
 export interface BackdropTarget { x: number; y: number; w: number; h: number; kind: string; mat: number }
 
+/**
+ * 지금 구울 목표 — 채움이 끝난(latched) 목표는 뺀다(카드 #155). 완료 뒤에도 rect 윗부분의 남은 빈 칸이 틴트·윤곽으로 남으면
+ * 수면 위에 어두운 가로띠로 읽혔다(결과 시트 액자에도 그대로 복사됨). 완료 표시는 덮개의 완료 테두리(보드 물색) 하나가 맡는다.
+ */
+export function liveBackdropTargets<T extends BackdropTarget>(targets: readonly T[], state: readonly { latched: boolean }[]): T[] {
+  return targets.filter((_, k) => !state[k]?.latched)
+}
+
 /** 빈 셀 상수 1색 — setBackdrop을 부르지 않는 렌더러(에디터·벤치)는 이것을 그대로 쓴다 */
 export const PLAIN_BACKDROP: Uint32Array = new Uint32Array(W * H).fill(PALETTE[M.empty][0])
 

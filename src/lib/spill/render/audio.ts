@@ -157,12 +157,15 @@ export class SpillAudio {
     this.tone(ladderFreq(5 + i * 2), 0.2, 'triangle', 0.13)
   }
 
+  /**
+   * 클리어 = '통' 한 음(브리프 §5 9초, 카드 #155). 옛 3음 팡파르의 마지막 화음(최고음 삼각파 + 한 옥타브 아래 사인)만 남겨
+   * 테두리 빛이 켜지는 프레임에 한 번 울린다. 앞의 두 음(0·80ms)을 뺀 이유: 0.6초 뒤 결과 시트의 별 3음(star)과 이어져
+   * 1.3초 안에 6음이 몰렸고, 빛(한 번 번쩍)과 소리(세 번 오름)의 박자가 어긋났다.
+   */
   clear(): void {
     const top = 12
-    this.tone(ladderFreq(top - 4), 0.14, 'triangle', 0.13)
-    this.tone(ladderFreq(top - 2), 0.14, 'triangle', 0.13, 0.08)
-    this.tone(ladderFreq(top), 0.5, 'triangle', 0.18, 0.16)
-    this.tone(ladderFreq(top) / 2, 0.5, 'sine', 0.08, 0.16)
+    this.tone(ladderFreq(top), 0.5, 'triangle', 0.18)
+    this.tone(ladderFreq(top) / 2, 0.5, 'sine', 0.08)
   }
 
   fail(): void {

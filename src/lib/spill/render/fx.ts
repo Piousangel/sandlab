@@ -1,3 +1,9 @@
+import { boardHex } from './canvas'
+import { M } from '../sim/materials'
+
+/** 완료 표시색 기본값 — 보드 물 표시색(BOARD_COLOR, 카드 #153·#155) */
+export const DONE_DEFAULT = boardHex(M.water)
+
 export interface FxOpts {
   reduced: boolean
   muted: boolean
@@ -36,7 +42,8 @@ export interface Particle {
 /** 목표 테두리 빛 길이(ms) — 결과 카드(풀 600ms) 뒤까지 꼬리가 남는다 */
 export const RIM_MS = 900
 const RIM_RISE_MS = 90
-const SPARK_MAX = 18
+/** 채움 반짝임 수 상한 — 작은 비커에서 물보다 반짝임이 먼저 읽히지 않게(카드 #155 혹평) */
+const SPARK_MAX = 5
 
 export interface RimTarget {
   id: string
@@ -44,12 +51,14 @@ export interface RimTarget {
   latched: boolean
 }
 
-/** 테두리 빛 세기 0..1 — 90ms에 차오르고 RIM_MS까지 잦아든다 */
+/**
+ * 테두리 빛 세기 0..1 — 90ms에 차오르고 RIM_MS까지 고르게(직선) 잦아든다.
+ * 예전 제곱 감쇠는 300ms 만에 절반 아래로 꺼져 결과 시트가 오기 전에 여운이 없었다(카드 #152 G4 → #155)
+ */
 export function rimEnvelope(e: number): number {
   if (!(e >= 0) || e >= RIM_MS) return 0
   if (e < RIM_RISE_MS) return 0.35 + 0.65 * (e / RIM_RISE_MS)
-  const k = 1 - (e - RIM_RISE_MS) / (RIM_MS - RIM_RISE_MS)
-  return k * k
+  return 1 - (e - RIM_RISE_MS) / (RIM_MS - RIM_RISE_MS)
 }
 
 export const MUTED_BOOST = 1.5
@@ -74,8 +83,8 @@ export function latchPlan(o: FxOpts): LatchPlan {
 export function clearPlan(kind: 'full' | 'short', o: FxOpts): ClearPlan {
   const base: ClearPlan =
     kind === 'full'
-      ? { flashMs: 120, flashAlpha: 0.42, shakePx: 3, particles: 20, slowmoRate: 0.25, slowmoMs: 600, zoom: 0.06, zoomMs: 600, cardDelayMs: 600, starGapMs: 250, totalMs: 2200 }
-      : { flashMs: 120, flashAlpha: 0.3, shakePx: 0, particles: 12, slowmoRate: 1, slowmoMs: 0, zoom: 0, zoomMs: 0, cardDelayMs: 150, starGapMs: 0, totalMs: 600 }
+      ? { flashMs: RIM_MS, flashAlpha: 0.34, shakePx: 3, particles: 0, slowmoRate: 0.25, slowmoMs: 600, zoom: 0.06, zoomMs: 600, cardDelayMs: 600, starGapMs: 250, totalMs: 2200 }
+      : { flashMs: RIM_MS, flashAlpha: 0.26, shakePx: 0, particles: 0, slowmoRate: 1, slowmoMs: 0, zoom: 0, zoomMs: 0, cardDelayMs: 150, starGapMs: 0, totalMs: 600 }
   const p = tune(base, o)
   if (o.reduced) {
     p.slowmoRate = 1
@@ -188,9 +197,13 @@ export class Fx {
     return p
   }
 
-  clear(kind: 'full' | 'short', x: number, y: number, o: FxOpts): ClearPlan {
+  /**
+   * 클리어 — 후광은 완료색(보드 물색) 한 가지. 흩어지는 파편은 없다(클리어 파편이 사라지며 회색으로 남던 문제, 카드 #155):
+   * 완료의 반짝임은 trackTargets의 채움 반짝임(rect 안 십자 별)이 맡는다.
+   */
+  clear(kind: 'full' | 'short', x: number, y: number, o: FxOpts, halo: string = DONE_DEFAULT): ClearPlan {
     const p = clearPlan(kind, o)
-    this.apply(p, x, y, ['#ffffff', '#bff6ff', '#7ff0ff', '#9cc8ff'], '#ffffff', 0.06)
+    this.apply(p, x, y, [halo], halo, 0.06)
     if (p.slowmoMs > 0) {
       this.slowUntil = this.t + p.slowmoMs
       this.slowRate = p.slowmoRate
@@ -225,7 +238,7 @@ export class Fx {
   }
 
   private sparkle(r: RimTarget['rect']): void {
-    const n = Math.min(SPARK_MAX, Math.max(6, Math.round((r.w * r.h) / 40)))
+    const n = Math.min(SPARK_MAX, Math.max(3, Math.round((r.w * r.h) / 60)))
     for (let i = 0; i < n; i++) {
       // 앞의 3개는 완료 프레임에 바로 크게 보이고(수명 35% 지점에서 시작), 나머지는 150ms 안에 순차로
       const lead = i < 3
@@ -256,7 +269,7 @@ export class Fx {
     for (const [id, t0] of this.rims) if (this.t - t0 >= RIM_MS) this.rims.delete(id)
     this.flashes = this.flashes.filter((f) => this.t - f.t0 < f.ms)
     if (this.t >= this.slowUntil) { this.slowUntil = -1; this.slowRate = 1 }
-    if (this.zoomAt >= 0 && this.t - this.zoomAt >= this.zoomMs * 2) { this.zoomAt = -1; this.zoomAmt = 0 }
+    if (this.zoomAt >= 0 && this.t - this.zoomAt >= this.zoomMs) { this.zoomAt = -1; this.zoomAmt = 0 }
   }
 
   flashAlpha(): number {
@@ -293,7 +306,9 @@ export class Fx {
     if (this.zoomAt < 0 || this.zoomAmt === 0) return { k: 1, cx: this.zx, cy: this.zy }
     const e = this.t - this.zoomAt
     const ms = this.zoomMs || 1
-    const env = e < ms ? Math.min(1, 0.25 + e / (ms * 0.4)) : Math.max(0, 1 - (e - ms) / ms)
+    // 0.4ms 동안 다가갔다가 ms(=결과 시트가 오는 순간)까지 1로 돌아온다 — 시트의 보드 축소가 부푼 판에서 시작하지 않게(카드 #155)
+    const up = ms * 0.4
+    const env = e < up ? 0.25 + 0.75 * (e / up) : Math.max(0, 1 - (e - up) / (ms - up))
     return { k: 1 + this.zoomAmt * env, cx: this.zx, cy: this.zy }
   }
 
