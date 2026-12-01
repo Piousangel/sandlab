@@ -1,26 +1,27 @@
 'use client'
 
 /**
- * 새 결과 화면(리디자인 P5, S1 = A 라이트). 프리뷰 빌드에서만 shell/next.ts를 거쳐 들어온다(classic = null → 지금 ResultCard).
+ * 결과 시트 v3(카드 #164, 시안 A2「모래 길」). 플레이 화면 위에 얹는다 — 보드(차오른 항아리)를 가리지 않는다.
  *
- * Bone 벽에 못 하나와 1px 걸이줄로 걸린 액자 — 안에는 실제 종료 보드(엔진 캔버스를 이 화면이 처음 그려질 때 한 번 복사, 목업 아님).
- * 그 아래 박물관 캡션 카드(Daily No.N · 이름 · 유리알 · 수 · 시간), 데일리 공식 기록이면 "+1 stratum".
- * 주 행동 = "Share image"(Ember 하나). 보조 = Copy text · Practice for 3 stars(S4 — 공식 기록은 첫 클리어, 문구로 명시) · Next level(레벨 모드).
- * 레벨 id는 화면에 없다. reduced-motion이면 처음부터 최종 상태(애니메이션·별 순차 공개 없음).
+ * 390: 아래 사암 석판 시트(≤ 화면 48%), 보드 액자는 남은 위쪽 칸으로 transform만으로 옮겨 줄인다(캔버스 해상도·레이아웃 그대로, CLS 0).
+ * 1440: 오른쪽 옆 패널(Field notes 자리) — 보드는 그대로.
+ * 별 판 = 사암 판의 오목 홈 3개(Clear·Gem·Par, HUD 별 조건 칩과 같은 순서·같은 별 모양 StarMark, 가운데 큼). 빛살·리본·광택 메달 없음.
+ * 기록 3칸(수·시간·보석, par 대비 표식). 주 행동 = 'Next room · <id> <이름>'(Ember 하나, 마지막 방이면 데일리). 보조 = Share·Copy·Replay(사암 돌).
+ * 공유 이미지·텍스트는 그대로(종료 보드를 처음 그려질 때 한 번 숨은 캔버스에 복사 → shareImage). reduced-motion이면 처음부터 최종.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PRESETS } from '@/lib/sand/materials'
 import { strataMaterial } from '@/lib/strata'
 import { levelShareText } from '@/lib/spill/client/share'
-import { describeLevel } from '@/lib/spill/client/describe'
 import type { DailyRec } from '@/lib/spill/client/daily'
 import { formatMoves, formatSecs } from '@/lib/spill/play/score'
 import { trackEvent } from '@/lib/sand/gallery'
 import { Icon } from '../icons/Icon'
+import { StarMark, TallyMark } from '../spill/HudArt'
 import { msUntilUtcMidnight } from '../shell/dailyPill'
 import type { SpillResultProps } from '../shell/spillTypes'
 import {
-  SHARE_FORMATS, caption, keepRects, officialNote, veilBoard, practiceLabel, resultBoardScale, revealPlan, shareFileName, shareRoute, standingLine, type ShareFormat,
+  SHARE_FORMATS, caption, keepRects, nextAction, officialNote, veilBoard, practiceLabel, revealPlan, shareFileName, sheetStars, shareRoute, standingLine, statCells, type ShareFormat,
 } from './model'
 import { loadShareFonts, renderSharePng, type ShareCard } from './shareImage'
 
@@ -36,6 +37,43 @@ function prefersReduced(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
 
+const STAR_KEYS = ['clear', 'gem', 'par'] as const
+const STAR_LABEL = ['Clear', 'Gem', 'Par'] as const
+
+/**
+ * 390: 보드 액자(.sl-sp-glass)를 목표 띠 아래 ~ 시트 위 칸에 맞춰 transform으로만 옮겨 줄인다(카드 #164 — 캔버스 해상도·레이아웃 불변, CLS 0).
+ * 돌려주는 함수가 원래 자리로 되돌린다(Retry·Practice로 시트가 닫힐 때).
+ */
+function fitBoard(root: HTMLElement, vw: number, animate: boolean, ms: number): (() => void) | null {
+  const main = root.closest('.sl-sp-main') as HTMLElement | null
+  const glass = main?.querySelector<HTMLElement>('.sl-sp-glass')
+  if (!main || !glass) return null
+  glass.style.transition = 'none'
+  glass.style.transform = ''
+  const g = glass.getBoundingClientRect()
+  const m = main.getBoundingClientRect()
+  const above = main.querySelector('.sl-sp-strip') ?? main.querySelector('.sl-sp-hdr')
+  const top = (above?.getBoundingClientRect().bottom ?? m.top) + 8
+  const bottom = m.top + root.offsetTop - 10
+  const avail = bottom - top
+  if (g.height <= 0 || avail <= 0) return null
+  const k = Math.min(1, avail / g.height, (vw - 16) / g.width)
+  const ty = top + Math.max(0, (avail - g.height * k) / 2) - g.top
+  glass.style.transformOrigin = '50% 0'
+  const to = `translateY(${ty.toFixed(1)}px) scale(${k.toFixed(4)})`
+  if (animate) {
+    void glass.offsetWidth
+    glass.style.transition = `transform ${ms}ms cubic-bezier(0.2, 0.8, 0.2, 1)`
+  }
+  glass.style.transform = to
+  glass.dataset.fit = k.toFixed(3)
+  return () => {
+    glass.style.transition = animate ? 'transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1)' : 'none'
+    glass.style.transform = ''
+    delete glass.dataset.fit
+  }
+}
+
 export function SpillResult(p: SpillResultProps) {
   const { layout: l, level, daily } = p
   const desk = l.desktop
@@ -43,17 +81,16 @@ export function SpillResult(p: SpillResultProps) {
   const got = [p.stars.clear, p.stars.gems, p.stars.par]
   const instant = reduced || p.starGapMs <= 0 || p.solution
   const [shown, setShown] = useState(instant ? 3 : 0)
-  // '3 of 3 stars' 글자는 세 번째 별이 튄 뒤에(카드 #155)
+  // '3 of 3 stars' 글자는 세 번째 별이 박힌 뒤에(카드 #155)
   const [labelOn, setLabelOn] = useState(instant)
   const plan = revealPlan(p.starGapMs)
   const [fmt, setFmt] = useState<ShareFormat>('square')
   const [status, setStatus] = useState<Status>(null)
   const [until, setUntil] = useState('')
-  const [scale, setScale] = useState(() => resultBoardScale(l.vw, l.vh, (typeof window !== 'undefined' && window.devicePixelRatio) || 3, desk))
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const frameRef = useRef<HTMLElement>(null)
   const rootRef = useRef<HTMLElement>(null)
-  const primaryRef = useRef<HTMLButtonElement>(null)
+  const primaryRef = useRef<HTMLButtonElement & HTMLAnchorElement>(null)
+  const firstFit = useRef(true)
   const pngs = useRef<Partial<Record<ShareFormat, Promise<Blob>>>>({})
   const ready = useRef<Partial<Record<ShareFormat, Blob>>>({})
 
@@ -61,20 +98,19 @@ export function SpillResult(p: SpillResultProps) {
   const text = daily ? daily.text : levelShareText(level, p.stars.count, p.moves, p.ticks)
   const standing = daily ? standingLine(daily.standing) : null
   const note = p.solution ? null : officialNote(daily)
-  // 데일리 연습 판: 액자 보드는 이번(연습) 판인데 공유는 공식 기록이라 이미지가 두 판을 섞게 된다(독립 리뷰 차단 1)
+  // 데일리 연습 판: 보드는 이번(연습) 판인데 공유는 공식 기록이라 이미지가 두 판을 섞게 된다(독립 리뷰 차단 1)
   // → 이미지 공유를 빼고 주 행동을 공식 기록 텍스트 복사로(Ember 하나 유지)
   const practice = !!daily && !daily.official
   const mat = daily ? strataMaterial(daily.n) : null
   const matColor = mat ? (PRESETS.find((m) => m.slug === mat)?.color ?? '#E8C87A') : null
-  const d = describeLevel(level)
-  const plate = d.materials.length ? d.materials.join(', ') : null
+  const states = sheetStars(p.stars)
+  const cells = statCells({ moves: p.moves, ticks: p.ticks, par: level.par, gems: p.gems })
+  const go = nextAction(p.nextHref, p.nextName)
+  // 레벨 id는 데일리 화면에 넣지 않는다(풀 9개라 주기가 드러난다 — P2). 레벨 모드는 헤더에도 이미 있다
+  const kicker = p.solution ? 'Solution replay' : daily ? `Daily No.${daily.n} cleared` : `Room cleared · ${level.id}`
 
-  // 실제 종료 프레임 복사 — 화면이 그려지기 전에(첫 페인트에 빈 액자가 보이지 않게). 이후 엔진 캔버스는 계속 돌아도 액자는 멈춘 그림.
-  useLayoutEffect(() => {
-    setScale(resultBoardScale(l.vw, l.vh, window.devicePixelRatio || 1, desk))
-  }, [l.vw, l.vh, desk])
-
-  // 엔진 캔버스(재료 + 발광은 같은 캔버스에 합성됨)만 복사한다 — 오버레이 캔버스(목표 테두리·연출 입자)는 넣지 않는다(작품만 건다)
+  // 실제 종료 프레임 복사(공유 이미지 재료) — 화면이 그려지기 전에 한 번. 이후 엔진 캔버스는 계속 돌아도 복사본은 멈춘 그림.
+  // 엔진 캔버스(재료 + 발광)만 — 오버레이 캔버스(목표 테두리·연출 입자)는 넣지 않는다
   useLayoutEffect(() => {
     const src = p.board()
     const dst = canvasRef.current
@@ -83,25 +119,9 @@ export function SpillResult(p: SpillResultProps) {
       ctx.imageSmoothingEnabled = false
       ctx.drawImage(src, 0, 0, dst!.width, dst!.height)
     }
-    // 보드가 플레이 자리에서 액자로 줄어든다(FLIP, 카드 #155) — 예전엔 한 프레임에 보드가 사라지고 작은 액자가 흔들리며 들어와 끊겨 보였다.
-    // 첫 그림을 그리기 전에 액자를 플레이 보드 자리·크기에 겹쳐 두고 제자리로 옮긴다. reduced-motion이면 바로 최종.
-    const fig = frameRef.current
-    if (!reduced && src && dst && fig && typeof fig.animate === 'function') {
-      const a = src.getBoundingClientRect()
-      const b = dst.getBoundingClientRect()
-      if (a.width > 0 && b.width > 0) {
-        const k = a.width / b.width
-        const dx = a.left + a.width / 2 - (b.left + b.width / 2)
-        const dy = a.top + a.height / 2 - (b.top + b.height / 2)
-        fig.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transform: 'none' }], {
-          duration: plan.boardMs,
-          easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-        })
-      }
-    }
     primaryRef.current?.focus({ preventScroll: true })
-    // 닫힐 때(Practice·Retry → 준비 단계) 포커스를 RUN으로 돌려준다 — 결과 화면과 함께 포커스가 body로 사라지지 않게.
-    // 실제로 문서에서 빠졌을 때만(StrictMode 재마운트에서 Share image 포커스를 빼앗지 않게)
+    // 닫힐 때(Practice·Retry → 준비 단계) 포커스를 RUN으로 돌려준다 — 결과 시트와 함께 포커스가 body로 사라지지 않게.
+    // 실제로 문서에서 빠졌을 때만(StrictMode 재마운트에서 주 행동 포커스를 빼앗지 않게)
     const node = rootRef.current
     return () => {
       requestAnimationFrame(() => {
@@ -111,14 +131,23 @@ export function SpillResult(p: SpillResultProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 별(유리알) 순차 공개 — 지금 결과 카드와 같은 간격·효과음 훅. reduced-motion·간격 0이면 즉시 최종.
+  // 보드는 사라지지 않는다 — 클리어 연출이 끝난 그 보드가 그대로 위 칸으로 줄어들고, 시트가 같은 시간·같은 곡선으로 올라온다(#158 한 흐름).
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!root || desk) return
+    const undo = fitBoard(root, l.vw, firstFit.current && !reduced, plan.boardMs)
+    firstFit.current = false
+    return () => undo?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [l.vw, l.vh, desk])
+
+  // 별 순차 공개 — 홈에 하나씩 박힌다(효과음 훅 그대로). reduced-motion·간격 0이면 즉시 최종.
   useEffect(() => {
     if (p.solution) return
     if (instant) {
       got.forEach((g, i) => g && p.onStar(i))
       return
     }
-    // 첫 별은 캡션 카드가 다 올라온 뒤(예전 120ms는 카드가 아직 투명할 때 튀어 보이지 않았다)
     const ts = [0, 1, 2].map((i) =>
       setTimeout(() => {
         setShown(i + 1)
@@ -227,144 +256,146 @@ export function SpillResult(p: SpillResultProps) {
     setLabelOn(true)
   }
 
-  const frameW = scale.cssW + 16
+
+  const share = practice ? null : (
+    <button type="button" className="sl-rs-btn" onClick={() => void shareImage()} aria-label={daily ? undefined : 'Share image'}>
+      <Icon name="frame" size={18} />
+      <span>Share</span>
+    </button>
+  )
+  const copy = (
+    <button type="button" className="sl-rs-btn" onClick={() => void copyText()} aria-label="Copy result text">
+      <Icon name="copy" size={18} />
+      <span>Copy</span>
+    </button>
+  )
+  const replay = (
+    <button type="button" className="sl-rs-btn" onClick={p.onPractice} aria-label={practiceLabel(!!daily, p.stars.count)}>
+      <Icon name="retry" size={18} />
+      <span>{daily ? 'Practice' : p.stars.count >= 3 ? 'Replay' : 'Retry'}</span>
+    </button>
+  )
+
   return (
     <section
       ref={rootRef}
       className="sl-rs"
       data-desk={desk ? '1' : undefined}
       data-reduced={reduced ? '1' : undefined}
-      // 모달이 아니라 화면(region): 헤더(뒤로·소리·메뉴)가 그대로 살아 있고 가둘 것도 닫을 것도 없다. 예전 role="dialog"는 Esc·포커스 가둠을
-      // 약속만 하고 지키지 않았다(11-20 UX 점검). 판 위 덮개 예외 — docs/team/UX-CHECKLIST.md 2항
+      data-daily={daily ? '1' : undefined}
+      // 모달이 아니라 화면 조각(region): 헤더(뒤로·소리·메뉴)·목표 띠·보드가 그대로 보인다. 가둘 것도 닫을 것도 없다(UX-CHECKLIST 2항)
       aria-label={p.solution ? 'Solution replay' : 'Level cleared'}
-      style={{ top: desk ? 56 : 48 }}
       onClick={skip}
     >
-      <div className="sl-rs-in">
-        <div className="sl-rs-wall">
-          <div className="sl-rs-hang" style={{ width: frameW }}>
-            <span className="sl-rs-nail" aria-hidden />
-            <svg className="sl-rs-wire" width={frameW} height={36} viewBox={`0 0 ${frameW} 36`} aria-hidden focusable="false">
-              <path d={`M${Math.round(frameW * 0.14)} 36 L${frameW / 2} 4 L${frameW - Math.round(frameW * 0.14)} 36`} />
-            </svg>
-            <figure ref={frameRef} className="sl-rs-frame">
-              <canvas
-                ref={canvasRef}
-                width={160}
-                height={240}
-                className="sl-rs-board"
-                style={{ width: scale.cssW, height: scale.cssH }}
-                role="img"
-                aria-label={`Final board, ${level.name}`}
-              />
-            </figure>
-          </div>
-        </div>
-
-        <div className="sl-rs-side">
-          <div className="sl-rs-cap">
-            <p className="sl-rs-kicker">{cap.kicker}</p>
-            <h2 className="sl-rs-title">{cap.title}</h2>
-            {p.solution ? (
-              <p className="sl-rs-stat">{cap.stat}. Your own plan comes back when you try it.</p>
-            ) : (
-              <>
-                <div className="sl-rs-stars">
-                  <span className="sl-rs-beads" aria-hidden>
-                    {[0, 1, 2].map((i) => {
-                      // 찬 알은 앞에서부터(공유 텍스트와 같은 규칙), 순차 공개 중엔 아직 안 연 칸을 빈 알로. key가 바뀌면 다시 마운트돼 한 번 튄다
-                      const full = i < p.stars.count && i < shown
-                      return <Icon key={`${i}-${full ? 'f' : 'e'}`} name={full ? 'star-full' : 'star-empty'} size={26} className="sl-rs-bead" />
-                    })}
-                  </span>
-                  <span className="sl-rs-starsl" data-on={labelOn ? '1' : undefined}>
-                    {cap.starsLabel}
-                  </span>
-                </div>
-                <p className="sl-rs-parts">
-                  {cap.parts.map((x, i) => (
-                    <span key={x.label} data-got={x.got ? '1' : undefined}>
-                      {i > 0 && <span aria-hidden> &middot; </span>}
-                      {x.got ? x.label : <s>{x.label}</s>}
-                      {!x.got && <span className="sl-sr"> (missed)</span>}
-                    </span>
-                  ))}
-                </p>
-                <p className="sl-rs-stat">
-                  {cap.stat}
-                  {plate && <span className="sl-rs-plate"> &middot; {plate}</span>}
-                </p>
-                {standing && <p className="sl-rs-standing">{standing}</p>}
-              </>
-            )}
-          </div>
-
-          {daily?.official && !p.solution && (
-            <p className="sl-rs-stratum">
-              <span className="sl-rs-swatch" style={{ background: matColor ?? undefined }} aria-hidden />
-              <span>+1 stratum</span>
+      {/* 공유 이미지 재료(종료 보드 복사본) — 화면에는 보드 자체가 보이므로 숨긴다 */}
+      <canvas ref={canvasRef} width={160} height={240} className="sl-rs-board" hidden aria-hidden />
+      <div className="sl-rs-head">
+        <div className="sl-rs-titles">
+          <p className="sl-rs-kicker">
+            {!p.solution && <TallyMark ok size={13} />}
+            <span>{kicker}</span>
+          </p>
+          <h2 className="sl-rs-title">{cap.title}</h2>
+          {!p.solution && (
+            <p className="sl-rs-starsl" data-on={labelOn ? '1' : undefined}>
+              {cap.starsLabel}
             </p>
           )}
+        </div>
+        {!p.solution && (
+          // 사암 별 판: 오목 홈 3개(가운데 큼) — 조건 순서·별 모양 = HUD 별 조건 칩
+          <ul className="sl-rs-plate" aria-label={`Stars: ${cap.parts.map((x) => `${x.label} ${x.got ? 'earned' : 'missed'}`).join(', ')}`}>
+            {states.map((st, i) => {
+              const open = i >= shown
+              return (
+                <li key={STAR_KEYS[i]} className="sl-rs-hole" data-rs-star={STAR_KEYS[i]} data-state={st} data-big={i === 1 ? '1' : undefined} data-open={open ? '1' : undefined}>
+                  <span className="sl-rs-socket">{!open && <StarMark key={`${i}-${st}`} state={st} size={desk ? (i === 1 ? 52 : 38) : i === 1 ? 40 : 30} />}</span>
+                  <span className="sl-rs-hole-l">{STAR_LABEL[i]}</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
 
-          <div className="sl-rs-actions" onClick={(e) => e.stopPropagation()}>
-            {p.solution ? (
-              <button ref={primaryRef} type="button" className="sl-rs-share" onClick={p.onPractice}>
-                <Icon name="retry" />
-                <span>Try it yourself</span>
+      <ul className="sl-rs-stats" aria-label="Record">
+        {cells.map((c) => (
+          <li key={c.key} className="sl-rs-cell" data-ok={c.ok === null ? undefined : c.ok ? '1' : '0'}>
+            <span className="sl-rs-cell-k">{c.label}</span>
+            <span className="sl-rs-cell-v">
+              {c.key === 'gem' && p.gems.total > 0 && <Icon name="gem" size={16} className="sl-rs-gem" />}
+              {c.value}
+            </span>
+            {c.note && (
+              <span className="sl-rs-cell-n">
+                {c.ok !== null && <TallyMark ok={c.ok} />}
+                {c.note}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {daily?.official && !p.solution && (
+        <p className="sl-rs-stratum">
+          <span className="sl-rs-swatch" style={{ background: matColor ?? undefined }} aria-hidden />
+          <span>+1 stratum</span>
+          {standing && <span className="sl-rs-standing">{standing}</span>}
+        </p>
+      )}
+
+      <div className="sl-rs-actions" onClick={(e) => e.stopPropagation()}>
+        {p.solution ? (
+          <button ref={primaryRef} type="button" className="sl-rs-go" onClick={p.onPractice}>
+            <Icon name="retry" />
+            <span>Try it yourself</span>
+          </button>
+        ) : daily ? (
+          <>
+            {practice ? (
+              <button ref={primaryRef} type="button" className="sl-rs-go" onClick={() => void copyText()}>
+                <Icon name="copy" />
+                <span>Copy today&apos;s result</span>
               </button>
             ) : (
-              <>
-                {practice ? (
-                  <div className="sl-rs-primary">
-                    <button ref={primaryRef} type="button" className="sl-rs-share" onClick={() => void copyText()}>
-                      <Icon name="share" />
-                      <span>Copy today&apos;s result</span>
+              <div className="sl-rs-primary">
+                <button ref={primaryRef} type="button" className="sl-rs-go" onClick={() => void shareImage()}>
+                  <Icon name="frame" />
+                  <span>Share image</span>
+                </button>
+                <div className="sl-rs-fmt" role="group" aria-label="Image shape">
+                  {(Object.keys(SHARE_FORMATS) as ShareFormat[]).map((f) => (
+                    <button key={f} type="button" aria-pressed={fmt === f} onClick={() => setFmt(f)}>
+                      {SHARE_FORMATS[f].label}
                     </button>
-                  </div>
-                ) : (
-                  <div className="sl-rs-primary">
-                    <button ref={primaryRef} type="button" className="sl-rs-share" onClick={() => void shareImage()}>
-                      <Icon name="frame" />
-                      <span>Share image</span>
-                    </button>
-                    <div className="sl-rs-fmt" role="group" aria-label="Image shape">
-                      {(Object.keys(SHARE_FORMATS) as ShareFormat[]).map((f) => (
-                        <button key={f} type="button" aria-pressed={fmt === f} onClick={() => setFmt(f)}>
-                          {SHARE_FORMATS[f].label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <div className="sl-rs-sec">
-                  {!practice && (
-                    <button type="button" className="sl-rs-btn" onClick={() => void copyText()}>
-                      <Icon name="share" />
-                      <span>Copy text</span>
-                    </button>
-                  )}
-                  <button type="button" className="sl-rs-btn" onClick={p.onPractice}>
-                    <Icon name="retry" />
-                    <span>{practiceLabel(!!daily, p.stars.count)}</span>
-                  </button>
-                  {!daily && (
-                    <a className="sl-rs-btn" href={p.nextHref ?? '/play'}>
-                      <span>{p.nextHref ? 'Next level' : 'All levels'}</span>
-                      <Icon name="next" />
-                    </a>
-                  )}
+                  ))}
                 </div>
-                {note && <p className="sl-rs-note">{note}</p>}
-                <p className="sl-rs-status" role="status" aria-live="polite">
-                  {status?.text}
-                </p>
-                {status?.manual && <textarea className="sl-rs-copy" readOnly value={text} rows={2} aria-label="Result text" onFocus={(e) => e.currentTarget.select()} />}
-              </>
+              </div>
             )}
-          </div>
-
-          {daily && !p.solution && <p className="sl-rs-until">{until ? `Next puzzle in ${until}` : 'Next puzzle at midnight UTC'}</p>}
-        </div>
+            <div className="sl-rs-sec">
+              {!practice && copy}
+              {replay}
+            </div>
+          </>
+        ) : (
+          <>
+            <a ref={primaryRef} className="sl-rs-go" data-rs-next="1" href={go.href}>
+              <span>{go.label}</span>
+              <Icon name="next" />
+            </a>
+            <div className="sl-rs-sec">
+              {share}
+              {copy}
+              {replay}
+            </div>
+          </>
+        )}
+        {note && <p className="sl-rs-note">{note}</p>}
+        <p className="sl-rs-status" role="status" aria-live="polite">
+          {status?.text}
+        </p>
+        {status?.manual && <textarea className="sl-rs-copy" readOnly value={text} rows={2} aria-label="Result text" onFocus={(e) => e.currentTarget.select()} />}
+        {daily && !p.solution && <p className="sl-rs-until">{until ? `Next puzzle in ${until}` : 'Next puzzle at midnight UTC'}</p>}
       </div>
     </section>
   )

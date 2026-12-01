@@ -33,14 +33,14 @@ const STATE_WORD: Record<StarState, string> = { open: 'not yet', got: 'earned', 
 /**
  * 결과 별(score.ts stars)과 같은 규칙을 플레이 중에 미리 보인다:
  * - Clear: 클리어하면 got.
- * - Gem: 보석을 다 모으면 got(보석 없는 레벨은 클리어 때 got — 결과 별과 같다).
+ * - Gem: 보석을 다 모으면 got(보석 없는 레벨은 클리어 때 got — 결과 별과 같다). 다 못 모으고 클리어하면 lost(결과 시트 별과 같은 모양, 카드 #164).
  * - Par: 수·시간 중 하나라도 넘으면 lost, 넘지 않고 클리어하면 got. par 없는 레벨은 lost(얻을 수 없음).
  */
 export function starConds(i: StarInput): StarCond[] {
   const cleared = i.phase === 'cleared'
   const clear: StarState = cleared ? 'got' : 'open'
   const gemsAll = i.gemTotal === 0 ? cleared : i.gemsGot >= i.gemTotal
-  const gem: StarState = gemsAll ? 'got' : 'open'
+  const gem: StarState = gemsAll ? 'got' : cleared ? 'lost' : 'open'
   let par: StarState = 'lost'
   let detail: string | null = null
   if (i.par) {

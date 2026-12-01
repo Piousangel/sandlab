@@ -108,6 +108,8 @@ export interface SpillResultProps {
   moves: number
   ticks: number
   stars: { clear: boolean; gems: boolean; par: boolean; count: number }
+  /** 이번 판 보석(기록 칸 'Gem 1/1'). */
+  gems: { got: number; total: number }
   /** 엔진 보드 캔버스 — 결과 화면이 처음 그려질 때 한 번 복사해 액자에 건다(실제 종료 프레임, 목업 아님). */
   board(): HTMLCanvasElement | null
   starGapMs: number
@@ -119,5 +121,7 @@ export interface SpillResultProps {
   daily: DailyClear | null
   /** 레벨 모드 다음 레벨 링크(마지막이면 null → 전체 목록). */
   nextHref: string | null
+  /** 다음 레벨 이름(주 행동 'Next room · 1-2 Detour'). 없으면 id만. */
+  nextName: string | null
   onPractice(): void
 }

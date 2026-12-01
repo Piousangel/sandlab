@@ -39,7 +39,7 @@ export default async function Page({ params }: Props) {
   const d = describeLevel(level)
   const next = nextLevel(LEVELS, level.id)
   return (
-    <SpillPlayer level={level} nextId={next?.id ?? null}>
+    <SpillPlayer level={level} nextId={next?.id ?? null} nextName={next?.name ?? null}>
       {LevelAside ? (
         <LevelAside
           id={level.id}

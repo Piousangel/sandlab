@@ -1,187 +1,208 @@
 /*
- * 새 결과 화면 스타일(리디자인 P5). shell/next.ts만 불러온다 → prod 빌드에는 없다. 접두 sl-rs-, 전역 규칙 없음.
- * 면 규칙(R3): 바탕 bone(벽), 그 위 한 단계(bone-2: 캡션 카드·보조 버튼 — 서로 형제, 겹쳐 쌓지 않음). 어두운 면은 액자(kiln)뿐.
- * Ember는 Share image 하나. 누르는 것은 44px 이상. 모노 이름표는 kicker·+1 stratum 둘(헤더 No.N까지 셋, S9 ≤ 4).
- * 화면은 플레이 헤더(48 / 데스크톱 56) 아래를 덮는다 — 헤더(뒤로·소리·메뉴)는 그대로 쓴다.
+ * 결과 시트 v3(카드 #164, 시안 A2「모래 길」). shell/next.ts만 불러온다. 접두 sl-rs-, 전역 규칙 없음.
+ * 재질은 플레이 HUD(spill.css --sp-*)와 한 벌: 사암 석판 시트 · 보드 액자와 같은 2단 베벨의 별 판 · 음각 기록 칸 · 사암 돌 보조 버튼.
+ * 기본 베이지 알약(bone-2 면 + 흐린 그림자) 없음. Ember는 주 행동 하나(.sl-rs-go). 누르는 것은 44px 이상.
+ * 390: 아래 시트(≤ 화면 48%) — 보드는 SpillResult fitBoard가 위 칸으로 transform. 1440: 오른쪽 옆 패널(Field notes 자리), 보드 가림 0.
  */
 .sl-rs {
+  --rs-ok: #2f6a3a;
+  --rs-miss: #8f3a1c;
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 8;
-  background: var(--sl-bone);
+  max-height: 48%;
   overflow-y: auto;
   overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px max(16px, calc((100% - 480px) / 2)) calc(14px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--sp-grain), linear-gradient(180deg, #f8ebcf 0%, #efdcb4 100%);
+  /* 석판 윗턱: 빛선 + 어두운 단 + 위로 번지는 접지 그림자(보드 위에 놓인 판) */
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(110, 74, 34, 0.2), 0 -1px 0 #c9a468, 0 -3px 0 rgba(180, 138, 82, 0.55), 0 -16px 28px -14px rgba(60, 36, 12, 0.5);
+  color: var(--sl-ink);
   user-select: text;
   -webkit-user-select: text;
-}
-.sl-rs-in {
-  max-width: 480px;
-  margin: 0 auto;
-  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.sl-rs[data-desk] .sl-rs-in {
-  max-width: 940px;
-  min-height: 100%;
-  padding: 32px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 400px);
-  justify-content: center;
-  align-items: center;
-  gap: 56px;
-}
-.sl-rs-side {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  animation: sl-rs-up var(--sl-t-move) var(--sl-ease-pour) 260ms both;
+  animation: sl-rs-rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-/* ---------- 벽: 못 하나 + 1px 걸이줄 + 액자 ---------- */
-.sl-rs-wall {
+/* ---------- 머리: 제목 + 사암 별 판 ---------- */
+.sl-rs-head {
   display: flex;
-  justify-content: center;
-}
-.sl-rs-hang {
-  display: flex;
-  flex-direction: column;
   align-items: center;
+  gap: 12px;
 }
-/* 벽(bone)은 바로 덮는다 — 반투명으로 번지면 아래 플레이 판·HUD가 액자와 겹쳐 '판이 두 개'로 읽혔다(카드 #155 혹평).
-   액자는 SpillResult가 플레이 보드 자리에서 줄여 온다(FLIP). 못·걸이줄은 액자가 자리 잡을 즈음 나타난다 — 기울기 흔들림 없음 */
-.sl-rs-nail,
-.sl-rs-wire {
-  animation: sl-rs-fade var(--sl-t-move) ease-out 300ms both;
-}
-.sl-rs-nail {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--sl-ink);
-  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.32), 0 1px 0 rgba(42, 33, 24, 0.25);
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-}
-.sl-rs-wire {
-  display: block;
-  margin-top: -9px;
-  flex-shrink: 0;
-}
-.sl-rs-wire path {
-  fill: none;
-  stroke: var(--sl-ink-2);
-  stroke-width: 1;
-}
-.sl-rs-frame {
-  margin: 0;
-  padding: 8px;
-  background: var(--sl-kiln);
-  border-radius: 14px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 26px -16px rgba(42, 33, 24, 0.6);
-}
-.sl-rs-board {
-  display: block;
-  image-rendering: pixelated;
-  border-radius: 3px;
-}
-
-/* ---------- 박물관 캡션 카드 ---------- */
-.sl-rs-cap {
-  background: var(--sl-bone-2);
-  border-radius: var(--sl-r-xs);
-  padding: 14px 16px 16px;
-  box-shadow: var(--sl-lift);
+.sl-rs-titles {
+  flex: 1;
+  min-width: 0;
 }
 .sl-rs-kicker {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--sl-font-mono);
   font-size: var(--sl-fs-label-tap);
   font-weight: 500;
   letter-spacing: var(--sl-ls-label);
   text-transform: uppercase;
-  color: var(--sl-ink-2);
+  color: var(--rs-ok);
+  white-space: nowrap;
 }
 .sl-rs-title {
-  margin: 2px 0 10px;
-  font-size: 24px;
-  line-height: var(--sl-lh-tight);
-  font-weight: 700;
+  margin: 2px 0 0;
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 800;
   letter-spacing: -0.02em;
-}
-.sl-rs-stars {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.sl-rs-beads {
-  display: inline-flex;
-  gap: 4px;
-}
-.sl-rs-bead {
-  color: var(--sl-ink);
-  animation: sl-rs-pop var(--sl-t-move) var(--sl-ease-pour) both;
+  overflow-wrap: anywhere;
 }
 .sl-rs-starsl {
-  font-size: 19px;
+  margin: 4px 0 0;
+  font-size: 14px;
   font-weight: 700;
-  /* 세 번째 별이 튄 뒤에 나타난다(SpillResult labelOn, 카드 #155) */
+  color: var(--sl-ink-2);
+  /* 세 번째 별이 박힌 뒤에 나타난다(SpillResult labelOn, 카드 #155) */
   opacity: 0;
   transition: opacity 200ms ease-out;
 }
 .sl-rs-starsl[data-on] {
   opacity: 1;
 }
-.sl-rs-parts {
-  margin: 8px 0 0;
-  font-size: 14px;
+/* 별 판 = 보드 액자와 같은 사암 2단 베벨, 오목 홈 3개(가운데 큼). 빛살·리본·광택 없음 */
+.sl-rs-plate {
+  list-style: none;
+  margin: 0;
+  padding: 10px 10px 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: var(--sp-grain), linear-gradient(180deg, #f3ddae 0%, #e2c287 52%, #cfa86c 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), inset 0 -3px 0 rgba(110, 74, 34, 0.4), 0 1px 0 var(--sp-sand-deep), 0 3px 0 #7a5426, 0 12px 16px -12px rgba(60, 36, 12, 0.55);
+}
+.sl-rs-hole {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.sl-rs-socket {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 오목 홈: 위 가장자리 그늘이 깊고 바닥이 밝다(바깥 빛 없음 = 볼록 원판으로 읽히지 않게) */
+  background: radial-gradient(circle at 50% 62%, #dcbd86 0%, #c49a5e 78%);
+  box-shadow: inset 0 4px 6px rgba(70, 45, 20, 0.55), inset 0 -1px 0 rgba(255, 235, 200, 0.6);
+}
+.sl-rs-hole[data-big] .sl-rs-socket {
+  width: 60px;
+  height: 60px;
+}
+/* 놓친 홈은 더 얕게(빈 홈에 금 간 별 윤곽) — 색만이 아니라 깊이·모양이 다르다 */
+.sl-rs-hole[data-state='lost']:not([data-open]) .sl-rs-socket {
+  background: #d8bb84;
+  box-shadow: inset 0 2px 3px rgba(70, 45, 20, 0.35);
+}
+/* 놓친 별 = 돌에 새긴 자국(같은 lost 모양, 흐리게) */
+.sl-rs-hole[data-state='lost'] .sl-sp-starmark {
+  opacity: 0.6;
+}
+.sl-rs-hole-l {
+  font-size: 13px;
+  line-height: 15px;
+  font-weight: 700;
+  color: var(--sl-ink);
+}
+.sl-rs-hole[data-state='lost'] .sl-rs-hole-l {
   color: var(--sl-ink-2);
 }
-.sl-rs-parts [data-got] {
-  color: var(--sl-ink);
-  font-weight: 700;
+/* 별이 홈에 '박힌다' — 살짝 크게 들어와 눌려 자리 잡음(튀는 광택 없음) */
+.sl-rs-socket .sl-sp-starmark {
+  animation: sl-rs-set 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.sl-rs-parts s {
-  text-decoration-thickness: 1.5px;
+.sl-rs-hole[data-state='got'] .sl-sp-starmark {
+  filter: drop-shadow(0 1px 0 rgba(110, 74, 34, 0.55));
 }
-.sl-rs-stat {
-  margin: 4px 0 0;
-  font-size: 15px;
+
+/* ---------- 기록 3칸: 음각 명판(수·시간·보석, par 대비 표식) ---------- */
+.sl-rs-stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.sl-rs-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 7px 4px 6px;
+  border-radius: 10px;
+  /* 음각 명판: 석판에 파인 칸(볼록 카드가 아니다 — 누르는 돌과 읽는 칸을 형태로 가른다) */
+  background: #e9d3a6;
+  box-shadow: inset 0 2px 4px rgba(90, 60, 30, 0.3), inset 0 -1px 0 rgba(255, 240, 210, 0.55);
+}
+.sl-rs-cell-k {
+  font-family: var(--sl-font-mono);
+  font-size: var(--sl-fs-label);
+  font-weight: 500;
+  letter-spacing: var(--sl-ls-label);
+  text-transform: uppercase;
   color: var(--sl-ink-2);
 }
-.sl-rs-standing {
-  margin: 4px 0 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--sl-ink);
+.sl-rs-cell-v {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 22px;
+  line-height: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
-.sl-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.sl-rs-gem {
+  color: #1f7d74;
+}
+.sl-rs-cell-n {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--sl-font-mono);
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
+  color: var(--sl-ink-2);
+}
+.sl-rs-cell[data-ok='1'] .sl-rs-cell-n {
+  color: var(--rs-ok);
+}
+.sl-rs-cell[data-ok='0'] .sl-rs-cell-n {
+  color: var(--rs-miss);
 }
 
 /* ---------- +1 stratum(데일리 공식 기록일 때만) ---------- */
 .sl-rs-stratum {
   margin: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   font-family: var(--sl-font-mono);
   font-size: var(--sl-fs-label-tap);
   font-weight: 500;
   letter-spacing: var(--sl-ls-label);
   text-transform: uppercase;
-  color: var(--sl-ink);
 }
-/* 재료색은 장식(텍스트 아님). sand·seed·acid는 Bone 위 대비가 낮아 ink 1px 테두리(DECISIONS P2 주의) */
+/* 재료색은 장식(텍스트 아님). sand·seed·acid는 대비가 낮아 ink 1px 테두리(DECISIONS P2 주의) */
 .sl-rs-swatch {
   width: 24px;
   height: 14px;
@@ -189,92 +210,124 @@
   box-shadow: inset 0 0 0 1px var(--sl-ink);
   flex-shrink: 0;
 }
+.sl-rs-standing {
+  font-family: var(--sl-font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
 
-/* ---------- 행동 ---------- */
+/* ---------- 행동: 주 행동 Ember 하나 + 사암 돌 보조 ---------- */
+.sl-rs-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .sl-rs-primary {
   display: flex;
   gap: 8px;
 }
-.sl-rs-share {
+.sl-rs-go {
   flex: 1;
-  min-height: 52px;
-  display: inline-flex;
+  min-width: 0;
+  min-height: 54px;
+  display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   padding: 0 16px;
   border: 0;
-  border-radius: 12px;
-  background: var(--sl-ember);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #d4631c, var(--sl-ember));
   color: var(--sl-on-ember);
-  box-shadow: 0 3px 0 var(--sl-ember-edge), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 0 var(--sl-ember-edge), 0 10px 14px -10px rgba(60, 36, 12, 0.65);
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
+  touch-action: manipulation;
 }
-.sl-rs-share:active {
+.sl-rs-go > span {
+  /* 긴 방 이름은 두 줄로(말줄임으로 이름을 자르지 않는다) */
+  white-space: normal;
+  text-align: center;
+  line-height: 1.15;
+  padding: 6px 0;
+}
+.sl-rs-go:focus-visible {
+  outline: 2px solid #7a3d12;
+  outline-offset: 3px;
+}
+.sl-rs-go:active {
   transform: translateY(var(--sl-press-y));
-  box-shadow: none;
-}
-.sl-rs-fmt {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 1.5px var(--sl-ink-2);
-  flex-shrink: 0;
-}
-.sl-rs-fmt button {
-  min-width: 60px;
-  min-height: 46px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 9px;
-  background: none;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.sl-rs-fmt button[aria-pressed='true'] {
-  background: var(--sl-ink);
-  color: var(--sl-bone);
+  box-shadow: inset 0 2px 3px rgba(60, 20, 0, 0.35);
 }
 .sl-rs-sec {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 8px;
 }
 .sl-rs-btn {
-  flex: 1 1 auto;
-  min-height: 44px;
+  min-width: 0;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0 14px;
+  padding: 0 8px;
   border: 0;
-  border-radius: var(--sl-r-sm);
-  background: var(--sl-bone-2);
+  border-radius: 10px;
+  /* 깎은 사암 블록: 지층 줄 + 모서리 빛선·아랫면 그늘(알약 립 없음) */
+  background: repeating-linear-gradient(0deg, transparent 0 7px, rgba(150, 100, 50, 0.07) 7px 8px), linear-gradient(180deg, #f6e6c4 0%, #e5cc9a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 220, 0.9), inset 0 -2px 0 rgba(120, 80, 40, 0.25), inset 0 0 0 1px rgba(140, 98, 50, 0.35), 0 2px 3px -1px rgba(60, 36, 12, 0.35);
   color: var(--sl-ink);
   font-size: 15px;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
+  touch-action: manipulation;
 }
 .sl-rs-btn:active {
   transform: translateY(var(--sl-press-y));
+  box-shadow: var(--sp-sunk);
 }
-.sl-rs-note {
-  margin: 8px 0 0;
+.sl-rs-fmt {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 14px;
+  background: #e4d3b0;
+  box-shadow: var(--sp-sunk);
+  flex-shrink: 0;
+}
+.sl-rs-fmt button {
+  min-width: 58px;
+  min-height: 48px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sl-rs-fmt button[aria-pressed='true'] {
+  background: var(--sp-stone);
+  box-shadow: var(--sp-stone-lift);
+}
+.sl-rs-note,
+.sl-rs-until {
+  margin: 0;
   font-size: 13px;
   line-height: 1.4;
   color: var(--sl-ink-2);
 }
 .sl-rs-status {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: 14px;
   color: var(--sl-ink);
 }
@@ -284,46 +337,131 @@
 .sl-rs-copy {
   display: block;
   width: 100%;
-  margin-top: 8px;
   padding: 8px;
   resize: none;
   border: 1px solid var(--sl-ink-2);
   border-radius: var(--sl-r-xs);
   background: #fff;
   color: var(--sl-ink);
-  font: 13px/1.4 var(--sl-font-mono);
-}
-.sl-rs-until {
-  margin: 0;
-  font-size: 14px;
-  color: var(--sl-ink-2);
+  font: 16px/1.4 var(--sl-font-mono);
 }
 
-/* ---------- 모션(보상 ≤ 900ms). reduced-motion이면 즉시 최종 상태 ---------- */
-@keyframes sl-rs-fade {
-  from {
-    opacity: 0;
+/* ---------- 작은 폰(≤700 높이): 시트를 줄여 보드 칸을 지킨다 ---------- */
+@media (max-height: 700px) {
+  .sl-rs {
+    gap: 8px;
+    padding-top: 12px;
   }
-  to {
-    opacity: 1;
+  .sl-rs-title {
+    font-size: 22px;
+  }
+  .sl-rs-socket {
+    width: 38px;
+    height: 38px;
+  }
+  .sl-rs-hole[data-big] .sl-rs-socket {
+    width: 48px;
+    height: 48px;
+  }
+  .sl-rs-cell {
+    padding: 4px 4px 3px;
+  }
+  .sl-rs-cell-v {
+    font-size: 18px;
+    line-height: 22px;
+  }
+  .sl-rs-go {
+    min-height: 50px;
+  }
+  .sl-rs-btn {
+    min-height: 44px;
   }
 }
-@keyframes sl-rs-up {
+
+/* ---------- 1440: 오른쪽 옆 패널(Field notes 자리) — 보드 가림 0 ---------- */
+.sl-rs[data-desk] {
+  position: fixed;
+  top: 0;
+  left: auto;
+  /* Field notes 칸과 같은 320 — 헤더(소리·메뉴)를 덮지 않는다. 긴 방 이름은 주 행동 안에서 두 줄 */
+  width: 320px;
+  max-height: none;
+  gap: 14px;
+  padding: 28px 22px 28px 30px;
+  border-radius: 0;
+  box-shadow: inset 8px 0 0 #e8d2a2, inset 9px 0 0 #c9a468, inset 11px 0 0 rgba(255, 255, 255, 0.6), -14px 0 28px -18px rgba(60, 36, 12, 0.45);
+  /* 보드 액자와 같은 높이 축에 — 위에 몰아 아래 절반이 비지 않게 */
+  justify-content: center;
+  animation-name: sl-rs-slide;
+}
+.sl-rs[data-desk] .sl-rs-go {
+  font-size: 17px;
+}
+.sl-rs[data-desk] .sl-rs-head {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+.sl-rs[data-desk] .sl-rs-title {
+  font-size: 30px;
+}
+.sl-rs[data-desk] .sl-rs-plate {
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 12px 8px;
+}
+.sl-rs[data-desk] .sl-rs-socket {
+  width: 58px;
+  height: 58px;
+}
+.sl-rs[data-desk] .sl-rs-hole[data-big] .sl-rs-socket {
+  width: 76px;
+  height: 76px;
+}
+.sl-rs[data-desk] .sl-rs-stats {
+  grid-template-columns: 1fr;
+}
+.sl-rs[data-desk] .sl-rs-cell {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.sl-rs[data-desk] .sl-rs-cell-k {
+  margin-right: auto;
+}
+.sl-rs[data-desk] .sl-rs-cell-n {
+  min-width: 78px;
+  justify-content: flex-end;
+}
+
+/* ---------- 모션(보상 ≤ 900ms). reduced-motion이면 즉시 최종 ---------- */
+@keyframes sl-rs-rise {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes sl-rs-slide {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateX(32px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-@keyframes sl-rs-pop {
+@keyframes sl-rs-set {
   0% {
-    transform: scale(0.6);
+    opacity: 0;
+    transform: scale(1.35);
   }
-  70% {
-    transform: scale(1.12);
+  60% {
+    opacity: 1;
+    transform: scale(0.94);
   }
   100% {
     transform: none;

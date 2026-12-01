@@ -38,6 +38,8 @@ import type { DailyClear } from '@/ui-next/shell/spillTypes'
 interface Props {
   level: LevelDef
   nextId: string | null
+  /** 다음 레벨 이름 — 결과 시트 주 행동 'Next room · 1-2 Detour'(카드 #164). */
+  nextName?: string | null
   /**
    * 직접 플레이로 클리어했을 때(자동재생·해답 보기 제외) 한 번 호출 — 데일리가 기록·공유에 쓴다(ticks·mask는 리디자인 P4부터).
    * 데일리는 DailyClear(공식 기록·공유 텍스트 shareTextV2)를 돌려준다 → 결과 카드의 Share가 그 텍스트를 쓴다(레벨 id 없음, P5).
@@ -126,7 +128,7 @@ function measure(probe: HTMLElement | null): Layout {
 
 const cellCenter = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
 
-export default function SpillPlayer({ level, nextId, onCleared, children, badge, back }: Props) {
+export default function SpillPlayer({ level, nextId, nextName, onCleared, children, badge, back }: Props) {
   const [ctl] = useState(() => new SpillController(level))
   const [audio] = useState(() => new SpillAudio())
   const fx = useRef(new Fx(level.salt || 1))
@@ -613,6 +615,8 @@ export default function SpillPlayer({ level, nextId, onCleared, children, badge,
       solution={card.solution}
       daily={card.daily}
       nextHref={nextId ? `/play/${nextId}` : null}
+      nextName={nextName ?? null}
+      gems={{ got: card.result.gems, total: card.result.gemTotal }}
       onPractice={retry}
     />
   )

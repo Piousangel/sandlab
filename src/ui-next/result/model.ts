@@ -1,11 +1,11 @@
 /**
  * 새 결과 화면(리디자인 P5)의 순수 계산 — 문구·배치·공유 경로. DOM 없음(vitest node 환경에서 그대로 검사).
- * 레벨 id는 화면 문구에 넣지 않는다(데일리 풀 9개라 id가 주기를 드러낸다 — P2 공유 규칙과 같은 이유).
+ * 데일리는 레벨 id를 화면 문구에 넣지 않는다(풀 9개라 id가 주기를 드러낸다 — P2 공유 규칙과 같은 이유). 레벨 모드 시트는 'Room cleared · 1-1'·'Next room · 1-2'(카드 #164, 헤더 h1에도 id가 있다).
  */
-import { computeScale, type Scale } from '@/lib/spill/render/canvas'
-import { formatMoves, formatSecs } from '@/lib/spill/play/score'
+import { formatMoves, formatSecs, parTicks } from '@/lib/spill/play/score'
 import { dayNumber } from '@/lib/spill/client/daily'
 import type { DailyStanding } from '../shell/spillTypes'
+import type { StarState } from '../spill/hudModel'
 
 /** 공유 PNG 한 장의 상한(계획서 P5 기준). 넘으면 보드 배율을 한 단계씩 낮춰 다시 그린다. */
 export const PNG_BUDGET = 250 * 1024
@@ -40,6 +40,45 @@ export function caption(o: { name: string; world: number; moves: number; ticks: 
   }
 }
 
+/**
+ * 결과 시트 v3(카드 #164) 별 판 — 조건별 칸(Clear·Gem·Par 순, HUD 별 조건 칩과 같은 순서·같은 별 모양).
+ * 실제 판정(score.ts stars)을 그대로 got/lost로. 클리어 순간 HUD 칩(starConds, phase 'cleared')과 같아야 한다(sheetV3 테스트).
+ */
+export function sheetStars(s: StarParts): StarState[] {
+  return [s.clear, s.gems, s.par].map((g) => (g ? 'got' : 'lost'))
+}
+
+export interface StatCell {
+  key: 'moves' | 'time' | 'gem'
+  label: string
+  value: string
+  /** par 대비 한 줄('par 1', 'found'). 비교할 것이 없으면 null. */
+  note: string | null
+  /** par 이내·보석 다 찾음 = true, 넘음·놓침 = false, 비교 없음 = null. 판정(score.ts)과 같은 기준. */
+  ok: boolean | null
+}
+
+/** 기록 3칸(수·시간·보석) — par 비교는 결과 별과 같은 기준(moves ≤ par.moves, ticks ≤ parTicks(secs)). */
+export function statCells(o: { moves: number; ticks: number; par: { moves: number; secs: number } | null | undefined; gems: { got: number; total: number } }): StatCell[] {
+  const p = o.par ?? null
+  const g = o.gems
+  return [
+    { key: 'moves', label: 'Moves', value: String(o.moves), note: p ? `par ${p.moves}` : null, ok: p ? o.moves <= p.moves : null },
+    { key: 'time', label: 'Time', value: formatSecs(o.ticks), note: p ? `par ${p.secs.toFixed(1)}s` : null, ok: p ? o.ticks <= parTicks(p.secs) : null },
+    g.total > 0
+      ? { key: 'gem', label: 'Gem', value: `${g.got}/${g.total}`, note: g.got >= g.total ? 'found' : 'missed', ok: g.got >= g.total }
+      : // 보석 없는 방: Gem 별은 클리어로 얻는다(score.ts) — 칸도 그 사실을 말한다(별 got과 모순 없게)
+        { key: 'gem', label: 'Gem', value: 'None', note: 'free star', ok: true },
+  ]
+}
+
+/** 주 행동 — 다음 방(레벨 id + 이름). 마지막 방이면 오늘의 데일리. */
+export function nextAction(nextHref: string | null, nextName: string | null): { href: string; label: string } {
+  if (!nextHref) return { href: '/daily', label: 'Play today’s daily' }
+  const id = nextHref.split('/').pop() ?? ''
+  return { href: nextHref, label: `Next room · ${id}${nextName ? ` ${nextName}` : ''}` }
+}
+
 /** "오늘 클리어한 사람 중 상위 N%" — 데이터가 없거나 믿을 수 없으면 null(줄 자체를 렌더하지 않는다, 가짜 수치 금지). */
 export function standingLine(s: DailyStanding | null | undefined): string | null {
   if (!s) return null
@@ -63,20 +102,8 @@ export function officialNote(daily: { official: boolean } | null): string | null
 }
 
 /**
- * 모바일 결과 화면 세로 예산(보드 말고 나머지) — 헤더 48 · 위 여백 16 · 못·줄 27 · 액자 매트 16 · 간격 16 · 캡션 ≤ 170 · 간격 16 · stratum 20 · 간격 16 · Share image 52.
- * 보드 높이 = 화면 높이 - 이 값이면 Share image가 첫 화면 안에 든다(360x640 독립 리뷰 지적, 테스트·Playwright로 확인).
- */
-export const MOBILE_STACK = 48 + 16 + 27 + 16 + 16 + 170 + 16 + 20 + 16 + 52
-
-/** 결과 화면 액자 속 보드 크기 — 플레이 보드와 같은 정수 장치 픽셀 배율. 모바일은 세로로 쌓고, 데스크톱(≥900)은 액자 왼쪽·캡션 오른쪽. */
-export function resultBoardScale(vw: number, vh: number, dpr: number, desk: boolean): Scale {
-  if (desk) return computeScale(400, Math.max(240, vh - 56 - 150), dpr)
-  return computeScale(Math.min(vw - 80, 320), Math.max(150, vh - MOBILE_STACK), dpr)
-}
-
-/**
- * 결과 시트 등장 순서(카드 #155) — 보드가 플레이 자리에서 액자로 줄어들고(boardMs) → 캡션 카드가 올라오고(sideAt부터 sideMs)
- * → 별 3개가 gap 간격으로 튄 뒤(popMs) → '3 of 3 stars' 글자. 예전엔 글자가 첫 그림부터 떠 있어 별보다 먼저 읽혔다.
+ * 결과 시트 등장 순서(카드 #155·#164) — 보드가 플레이 자리에서 위 칸으로 줄어들고 시트가 같은 시간에 올라온 뒤(boardMs)
+ * → 별 3개가 gap 간격으로 홈에 박힌 뒤(popMs) → '3 of 3 stars' 글자. 예전엔 글자가 첫 그림부터 떠 있어 별보다 먼저 읽혔다.
  */
 export const REVEAL = { boardMs: 480, sideAt: 260, sideMs: 240, popMs: 240 } as const
 export interface RevealPlan {

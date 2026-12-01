@@ -8,7 +8,7 @@ import { levelShareText, shareTextV2 } from '@/lib/spill/client/share'
 import { findViolations } from '../../../scripts/lint-ui-rules.mjs'
 import { spillChrome } from '../spill/chrome'
 import {
-  MIN_STANDING_SAMPLE, MOBILE_STACK, PNG_BUDGET, SHARE_FORMATS, caption, officialNote, practiceLabel, resultBoardScale, shareFileName, shareLayout, shareRoute, standingLine,
+  MIN_STANDING_SAMPLE, PNG_BUDGET, SHARE_FORMATS, caption, officialNote, practiceLabel, shareFileName, shareLayout, shareRoute, standingLine,
   type ShareFormat,
   revealPlan,
 } from './model'
@@ -71,26 +71,6 @@ describe('보조 문구(S4)', () => {
   })
 })
 
-describe('결과 화면 보드 크기(resultBoardScale)', () => {
-  it('정수 장치 픽셀 배율, 2:3, 모바일은 화면 폭 안, 데스크톱 1440x900은 320x480', () => {
-    for (const [vw, vh, dpr] of [[390, 844, 3], [360, 640, 3], [360, 640, 2], [375, 667, 2]] as const) {
-      const s = resultBoardScale(vw, vh, dpr, false)
-      expect(Number.isInteger(s.devicePerCell)).toBe(true)
-      expect(s.cssH / s.cssW).toBeCloseTo(1.5, 6)
-      expect(s.cssW + 16 + 32).toBeLessThanOrEqual(vw)
-      // 보드 + 나머지 세로 예산(헤더·못·줄·캡션·stratum·Share image)이 화면 높이 안 — Share image가 첫 화면에 든다
-      expect(s.cssH + MOBILE_STACK, `${vw}x${vh}@${dpr}`).toBeLessThanOrEqual(vh)
-      expect(s.cssW).toBeGreaterThanOrEqual(160)
-    }
-    expect(resultBoardScale(390, 844, 3, false).cssW).toBeGreaterThanOrEqual(200)
-    const d = resultBoardScale(1440, 900, 1, true)
-    expect([d.cssW, d.cssH]).toEqual([320, 480])
-    const d2 = resultBoardScale(1440, 900, 2, true)
-    expect(d2.cssH).toBeLessThanOrEqual(900 - 56 - 150)
-    expect(d2.cssW).toBeGreaterThanOrEqual(320)
-  })
-})
-
 describe('공유 이미지 배치(shareLayout)', () => {
   it('1:1 = 1080x1080, OG = 1200x630 두 포맷만', () => {
     expect(Object.keys(SHARE_FORMATS)).toEqual(['square', 'wide'])
@@ -150,6 +130,7 @@ const base: SpillResultProps = {
   moves: 2,
   ticks: 366,
   stars: STARS2,
+  gems: { got: 1, total: 1 },
   board: () => null,
   starGapMs: 0,
   onStar: () => {},
@@ -157,6 +138,7 @@ const base: SpillResultProps = {
   solution: false,
   daily: null,
   nextHref: '/play/t-gate',
+  nextName: 'Gate',
   onPractice: () => {},
 }
 const dailyProps = (official: boolean, standing: SpillResultProps['daily'] extends infer D ? (D extends { standing: infer S } ? S : never) : never = null): SpillResultProps => ({
@@ -165,18 +147,17 @@ const dailyProps = (official: boolean, standing: SpillResultProps['daily'] exten
 })
 
 describe('SpillResult 렌더(SSR)', () => {
-  it('데일리 공식 기록: 액자 캔버스·캡션·+1 stratum·Share image(Ember 하나)·Copy text·Practice, Next level 없음, 레벨 id 없음', () => {
+  it('데일리 공식 기록: 숨은 공유 재료 캔버스·Daily No.N·+1 stratum·Share image(Ember 하나)·Copy·Practice, Next room 없음, 레벨 id 없음', () => {
     const html = renderToStaticMarkup(<SpillResult {...dailyProps(true)} />)
-    expect(html).toContain('class="sl-rs-board"')
-    expect(html).toContain('class="sl-rs-nail"')
+    expect(html).toMatch(/<canvas[^>]*class="sl-rs-board"[^>]*hidden/)
     expect(html).toContain('Daily No.43')
     expect(html).toContain('+1 stratum')
     expect(html).toContain('Share image')
-    expect(html).toContain('Copy text')
-    expect(html).toContain('Practice for 3 stars')
+    expect(html).toContain('aria-label="Copy result text"')
+    expect(html).toContain('aria-label="Practice for 3 stars"')
     expect(html).toMatch(/first clear stays today.s official record/)
-    expect(html).not.toContain('Next level')
-    expect(html.match(/class="sl-rs-share"/g)?.length).toBe(1)
+    expect(html).not.toContain('Next room')
+    expect(html.match(/class="sl-rs-go"/g)?.length).toBe(1)
     expect(html.includes(POT_LEVEL.id)).toBe(false)
     expect(html).toContain('aria-label="Level cleared"')
   })
@@ -191,16 +172,18 @@ describe('SpillResult 렌더(SSR)', () => {
     expect(html).not.toContain('Share image')
     expect(html).not.toContain('sl-rs-fmt')
     expect(html).toContain('Copy today&#x27;s result')
-    expect(html.match(/class="sl-rs-share"/g)?.length).toBe(1)
+    expect(html.match(/class="sl-rs-go"/g)?.length).toBe(1)
   })
-  it('레벨 모드: Next level 링크, 데일리 문구 없음', () => {
+  it('레벨 모드: 주 행동 Next room 링크 + Share·Copy·Retry, 데일리 문구 없음, 마지막 방이면 데일리', () => {
     const html = renderToStaticMarkup(<SpillResult {...base} />)
     expect(html).toContain('href="/play/t-gate"')
-    expect(html).toContain('Next level')
-    expect(html).toContain('Retry for 3 stars')
+    expect(html).toContain('Next room · t-gate Gate')
+    expect(html).toContain('aria-label="Retry for 3 stars"')
+    expect(html).toContain('aria-label="Share image"')
     expect(html).not.toContain('Daily No.')
     expect(html).not.toContain('stratum')
-    expect(renderToStaticMarkup(<SpillResult {...base} nextHref={null} />)).toContain('All levels')
+    const last = renderToStaticMarkup(<SpillResult {...base} nextHref={null} nextName={null} />)
+    expect(last).toContain('href="/daily"')
   })
   it('해답 보기: 공유 없이 Try it yourself 하나', () => {
     const html = renderToStaticMarkup(<SpillResult {...base} solution />)
@@ -208,10 +191,11 @@ describe('SpillResult 렌더(SSR)', () => {
     expect(html).not.toContain('Share image')
     expect(html).toContain('aria-label="Solution replay"')
   })
-  it('별은 유리알 아이콘(star-full/star-empty), 이모지·기호 없음', () => {
+  it('별은 HUD와 같은 모래 별(StarMark) 한 벌, 이모지·기호 없음', () => {
     const html = renderToStaticMarkup(<SpillResult {...dailyProps(true)} />)
-    expect(html.match(/#i-star-full/g)?.length).toBe(2)
-    expect(html.match(/#i-star-empty/g)?.length).toBe(1)
+    expect(html.match(/data-shape="got"/g)?.length).toBe(2)
+    expect(html.match(/data-shape="lost"/g)?.length).toBe(1)
+    expect(html).not.toContain('#i-star-full')
     // 별·유리알 문자(U+2605·2606·25CF·25CB)를 글자로 그리지 않는다 — 코드포인트로 만들어 검사(이 파일도 린트 대상)
     const glyphs = [0x2605, 0x2606, 0x25cf, 0x25cb].map((c) => String.fromCodePoint(c))
     expect(/\p{Extended_Pictographic}/u.test(html)).toBe(false)
