@@ -8,6 +8,7 @@ const D3 = '2026-11-27' // 2-3: 구덩이 수평 판자 293개 전수(행·길�
 const D4 = '2026-11-29' // 2-4: 불꽃 1수 314칸 전수·위치별 16 salt·갱도 깊이별·기름 없는 변형 실측(evaluate)
 const D5 = '2026-11-30' // 2-5: 얼음 1수 348칸 전수·구멍 깊이별 시간·16 salt·구역별 실패·불꽃 변형 실측(evaluate)
 const D6 = '2026-12-01' // 2-6: 산 1수 430칸 전수·우물 9개 입구/위·16 salt·마개 재료 바꾼 변형·얼음/불꽃 변형 실측(evaluate)
+const D7 = '2026-12-02' // 2-7: 산 1수 310칸 전수(구역별)·우물 6개 물 도착/산 소멸 시각·16 salt·꼭지 옮긴 변형·얼음/불꽃/흙 변형 실측(evaluate)
 
 export const W2_GUIDES: LevelGuide[] = [
   {
@@ -244,5 +245,44 @@ export const W2_GUIDES: LevelGuide[] = [
       },
     ],
     hints: ['Look at what each plug is made of.', 'Acid ignores dirt. Drop it right above the single grey stone plug, the middle of the three holes on the right.'],
+  },
+  {
+    id: '2-7',
+    title: '2-7 Dry Well guide: open the hole the water reaches last',
+    description: 'Sandlab Spill 2-7 Dry Well solved: water turns acid into steam, so skip the five holes under the faucet and melt the lone plug at the end of the tunnel.',
+    published: D7,
+    updated: D7,
+    lesson: 'Acid and water destroy each other on contact. A drop that has to chew through rock needs dry time, so spend it where the flood arrives last, not where it lands first.',
+    sections: [
+      {
+        heading: 'Answer first',
+        paragraphs: [
+          'The faucet pours into a tall basin on the right whose floor has five narrow holes. From the bottom of that basin a low tunnel, two squares high, runs off to the left, and near its far end sits a sixth hole. All six are sealed with the same grey stone, two squares deep. Put your single acid drop in the tunnel directly over that lonely sixth hole. It eats through the seal before the water gets there, the flood then drains down into the pot at the lower left, and our run finished in 7.73 seconds against a par of 8.8.',
+          'Dry Well is the seventh stage of the second world and its second acid puzzle. One drop, nothing to dig.',
+        ],
+      },
+      {
+        heading: 'Why the holes under the faucet never open',
+        paragraphs: [
+          'After Acid Test you know acid dissolves stone, so the hole under the stream looks like the target. The catch is in the reaction table: when acid touches water, each touching pair has a one-in-five chance every tick to turn into steam, and both cells vanish. Melting two squares of rock takes longer than the faucet gives you.',
+          'We timed it. Under the stream, water reached the acid 0.42 seconds after Run and no acid was left at 0.75 seconds; 22 of the 32 stone cells in that seal were still standing, and the run stalled at 6.88 seconds. The other four basin holes went the same way: water arrived between 0.43 and 0.67 seconds, the acid was gone by 1.08 at the latest, and every seal kept between 14 and 18 cells. Dropping into the mouth of each one or on the row just above gave ten attempts and ten failures. The puff of white you see is your acid turning to vapour.',
+        ],
+      },
+      {
+        heading: 'How the winning run beats the flood',
+        paragraphs: [
+          'The tunnel is narrow, so the spreading water needs time to crawl along it. With the drop parked over the far hole, the stone gave way at 1.23 seconds. The first water only reached that hole at 1.58 seconds, a head start of about a third of a second. First water hit the pot at 2.47 seconds; the faucet empties in roughly a second and a half, plenty to fill it.',
+          'Dropping it one row lower, into the opening itself, took 8.10 seconds, still a par star. Most squares along the tunnel floor also clear because the acid trickles into the opening, but the ones nearest the basin mostly fail: the water gets there first.',
+        ],
+      },
+      {
+        heading: 'Numbers from the simulator',
+        paragraphs: [
+          'The drop can go on 310 empty squares. Twenty-seven of them clear, about 8.7 percent, and sixteen of those beat par. Twenty-two of the 28 tunnel squares win. In the tall basin only four of 112 do, all just above the basin hole nearest the tunnel, which the water reaches last on that side, and each needs about ten seconds. Nothing below a seal or in the drain works, and doing nothing stalls at 6.75 seconds.',
+          'With sixteen random seeds the answer cleared every time, from 7.13 to 8.83 seconds, fifteen of them under par. To show that water timing decides it, we moved the faucet in a test copy so it poured into the tunnel instead. The same drop then stalled at 1.87 seconds, while the second basin hole from the left, now away from the stream, opened in 18.67 seconds. Ice or a spark in the winning spot fails, and so does acid if the seals are made of dirt.',
+        ],
+      },
+    ],
+    hints: ['Acid hates water. Where does the water get to last?', 'Ignore the five holes under the faucet. Drop the acid in the low tunnel, right over the lone hole near its far left end.'],
   },
 ]

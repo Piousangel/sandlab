@@ -15,7 +15,7 @@ describe('W1 Flow levels', () => {
       '1-1 First Drop', '1-2 Detour', '1-3 Two Pots', '1-4 Hourglass', '1-5 Gatekeeper', '1-6 Displacement', '1-7 Two Taps', '1-8 Cascade', '1-9 Overflow', '1-10 Twin Cups',
     ])
     expect(LEVELS.slice(0, 10)).toEqual(W1)
-    expect(LEVELS.slice(10).map((l) => `${l.id} ${l.name}`)).toEqual(['2-1 Wooden Door', '2-2 Fuse', '2-3 Plank Bridge', '2-4 Oil Film', '2-5 Cold Plug', '2-6 Acid Test'])
+    expect(LEVELS.slice(10).map((l) => `${l.id} ${l.name}`)).toEqual(['2-1 Wooden Door', '2-2 Fuse', '2-3 Plank Bridge', '2-4 Oil Film', '2-5 Cold Plug', '2-6 Acid Test', '2-7 Dry Well'])
   })
 
   it('ids, salts and hashes are unique', () => {
@@ -187,6 +187,36 @@ describe('W1 Flow levels', () => {
       expect(simulate({ ...l, legend: { ...l.legend, d: 'stone' } }, [drop(14, 26)]).outcome).toBe('cleared')
       expect(simulate({ ...l, verbs: { drop: { kind: 'ice' as const, charges: 1 } } }, [drop(24, 24, 'ice')]).outcome).toBe('failed')
       expect(simulate({ ...l, verbs: { drop: { kind: 'spark' as const, charges: 1 } } }, [drop(24, 25, 'spark')]).outcome).toBe('failed')
+    })
+  })
+  describe('2-7 Dry Well (water kills acid — open the well the water reaches last)', () => {
+    const l = LEVELS.find((x) => x.id === '2-7')!
+    const drop = (tx: number, ty: number, arg = 'acid') => ({ tick: 0, verb: 'drop' as const, tx, ty, tx2: tx, ty2: ty, arg })
+    /** 맵 문자열(문자 1개 = 2×2셀)의 타일 사각형을 ch로 덮는다 — 변형 레벨용 */
+    const paint = (map: string, tx: number, ty: number, tw: number, th: number, ch: string) => {
+      const rows = map.split('\n').map((r) => r.split(''))
+      for (let y = ty * 2; y < (ty + th) * 2; y++) for (let x = tx * 2; x < (tx + tw) * 2; x++) rows[y][x] = ch
+      return rows.map((r) => r.join('')).join('\n')
+    }
+    const WET_WELLS = [22, 25, 28, 31, 34]
+    it('dev solution (acid in the dry well at the end of the low tunnel) clears within par; doing nothing stalls', () => {
+      const r = simulate(l, devActions(l))
+      expect(r.outcome).toBe('cleared')
+      expect(r.ticks).toBeLessThanOrEqual(parTicks(l.par!.secs))
+      expect(simulate(l, []).reason).toBe('stalled')
+    })
+    it('acid in or over the dry well clears; every well near the tap (the one right under it included) and the drain fail', () => {
+      for (const [x, y] of [[8, 26], [8, 25], [8, 24], [5, 25], [11, 25]]) expect(simulate(l, [drop(x, y)]).outcome, `${x},${y}`).toBe('cleared')
+      for (const x of WET_WELLS) for (const y of [25, 26]) expect(simulate(l, [drop(x, y)]).outcome, `${x},${y}`).toBe('failed')
+      for (const [x, y] of [[28, 20], [33, 22], [8, 38], [8, 32]]) expect(simulate(l, [drop(x, y)]).outcome, `${x},${y}`).toBe('failed')
+    })
+    it('water timing is the cause: move the tap over the tunnel and the dry well fails while a well now far from water opens; ice, a spark or dirt plugs cannot open it', () => {
+      const tapMoved = { ...l, map: paint(paint(l.map, 27, 18, 4, 1, '#'), 6, 23, 4, 1, 'S') }
+      expect(simulate(tapMoved, devActions(l)).outcome).toBe('failed')
+      expect(simulate(tapMoved, [drop(25, 25)]).outcome).toBe('cleared')
+      expect(simulate({ ...l, verbs: { drop: { kind: 'ice' as const, charges: 1 } } }, [drop(8, 24, 'ice')]).outcome).toBe('failed')
+      expect(simulate({ ...l, verbs: { drop: { kind: 'spark' as const, charges: 1 } } }, [drop(8, 25, 'spark')]).outcome).toBe('failed')
+      expect(simulate({ ...l, legend: { ...l.legend, k: 'dirt' } }, devActions(l)).outcome).toBe('failed')
     })
   })
 })
