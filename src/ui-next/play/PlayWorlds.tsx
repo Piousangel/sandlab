@@ -150,7 +150,11 @@ export function WorldsView({
             {/* 잠긴 칸과 다른 형태 — '별을 모으면 열린다'가 아니라 '아직 파는 중'(모래에 반쯤 묻힌 액자) */}
             <span className="sl-pg-buried is-mini" aria-hidden>
               <span className="sl-pg-frame">
-                <span className="sl-pg-well" />
+                <span className="sl-pg-well">
+                  <span className="sl-pg-dig">
+                    <Icon name="dig" size={18} />
+                  </span>
+                </span>
               </span>
               <span className="sl-pg-plate">
                 <span className="sl-pg-n">Soon</span>
@@ -169,8 +173,17 @@ export function WorldsView({
             <WorldSign w={w} folded={folded} mapId={mapId} onToggle={() => onToggle?.(w.world)} />
             {w.sealed ? (
               <div className="sl-pg-seal">
+                {/* 열린 맛보기 방 → 놋쇠 걸쇠 띠 → 잠긴 방 → 파는 중. 390은 가로로 넘기는 선반(높이 예산) */}
                 <ol className="sl-pg-seal-row">
-                  {cells}
+                  {cells.filter((_, i) => w.cells[i].state !== 'locked')}
+                  {w.cells.some((c) => c.state === 'locked') && (
+                    <li className="sl-pg-hasp" aria-hidden>
+                      <span className="sl-pg-hasp-bar" />
+                      <BrassLatch size={24} />
+                      <span className="sl-pg-hasp-bar" />
+                    </li>
+                  )}
+                  {cells.filter((_, i) => w.cells[i].state === 'locked')}
                   {soon}
                 </ol>
               </div>
@@ -213,7 +226,7 @@ function WorldSign({ w, folded, mapId, onToggle }: { w: GalleryWorld; folded: bo
       <h2 id={`sl-pg-w${w.world}`} className="sl-pg-sign-h">
         <span className="sl-pg-lbl">
           World {w.world}
-          {s ? ' · sealed' : ''}
+          {s ? (w.cells[0] && w.cells[0].state !== 'locked' ? ` · sealed past ${w.cells[0].id}` : ' · sealed') : ''}
         </span>
         <span className="sl-pg-vh"> · </span>
         <span className="sl-pg-sign-name">{w.name}</span>
@@ -231,8 +244,7 @@ function WorldSign({ w, folded, mapId, onToggle }: { w: GalleryWorld; folded: bo
       </div>
       {s && (
         <p className="sl-pg-sign-note">
-          {sealText(w)} {w.cells[0]?.id} is open to try.
-          {w.soon > 0 && <span className="sl-pg-soonline"> More rooms are being dug.</span>}
+          {sealText(w)}
         </p>
       )}
       {/* 다 깬 월드: 간판 안 요약 한 줄 + 펼치기(접힘은 CSS — 방 링크는 DOM에 그대로). 다 깨지 않은 월드는 CSS로 숨김 */}
@@ -309,6 +321,12 @@ function Trail({ world, children }: { world: GalleryWorld; children: React.React
             {road.segs.map((s, i) => (
               <path key={`g${i}`} d={s.d} className="sl-pg-road-grain" />
             ))}
+            {/* 아직 안 간 길 = 음각 홈: 어두운 홈 아래 밝은 턱 한 줄 */}
+            {road.segs
+              .filter((s) => s.kind === 'plain')
+              .map((s, i) => (
+                <path key={`l${i}`} d={s.d} className="sl-pg-road-lip" />
+              ))}
           </g>
         </svg>
       )}
@@ -330,9 +348,9 @@ function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolea
   )
   const body = (
     <>
-      {!mini && crown}
+      {crown}
       <span className="sl-pg-frame">
-        {c.state === 'clear' && !mini && <ClearStamp />}
+        {c.state === 'clear' && <ClearStamp />}
         {next && <span className="sl-pg-glow" aria-hidden />}
         {next && <Pennant />}
         <span className="sl-pg-well">
@@ -348,9 +366,7 @@ function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolea
           {locked && <BrassLatch size={mini ? 26 : 34} />}
         </span>
       </span>
-      {mini && crown}
       <span className="sl-pg-plate">
-        {c.state === 'clear' && mini && <ClearStamp />}
         <span className="sl-pg-n">{c.id}</span> <span className="sl-pg-pn">{c.name}</span>
       </span>
     </>

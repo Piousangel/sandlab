@@ -173,7 +173,7 @@
   align-items: center;
   height: 128px;
   padding: 12px 14px 12px 12px;
-  border-radius: 18px;
+  border-radius: 17px 22px 16px 21px / 21px 16px 22px 17px;
   color: var(--sl-ink);
   text-decoration: none;
   /* 구운 사암 명판: 위 밝음 / 아래 어두움 2단 + 두께 */
@@ -274,7 +274,7 @@
   overflow: hidden;
   isolation: isolate;
   padding: 14px 16px 30px;
-  border-radius: 20px;
+  border-radius: 19px 24px 18px 23px / 23px 18px 24px 19px;
   color: #2a1a0a;
   background:
     var(--sl-pg-grain-lite),
@@ -336,6 +336,10 @@
   font-weight: 700;
   letter-spacing: -0.03em;
   color: #2a1a0a;
+}
+.sl-pg-sign-h,
+.sl-pg-sign-blurb {
+  padding-right: 96px;
 }
 .sl-pg-sign-blurb,
 .sl-pg-sign-note {
@@ -435,6 +439,25 @@
     inset 0 -3px 0 rgba(90, 70, 40, 0.3),
     0 3px 0 #a89676,
     0 16px 24px -20px rgba(60, 36, 12, 0.6);
+}
+.sl-pg-sign.is-sealed::after {
+  /* 걸쇠 띠 — 열린 간판과 실루엣이 다르게(#175): 번호 위를 가로지르는 리벳 박힌 놋쇠 띠 */
+  content: '';
+  position: absolute;
+  z-index: 0;
+  right: 0;
+  top: 40px;
+  width: 150px;
+  height: 16px;
+  border-radius: 3px 0 0 3px;
+  background:
+    radial-gradient(circle at 10px 50%, #6e4512 0 1.8px, transparent 2.2px),
+    radial-gradient(circle at 60px 50%, #6e4512 0 1.8px, transparent 2.2px),
+    radial-gradient(circle at 110px 50%, #6e4512 0 1.8px, transparent 2.2px),
+    linear-gradient(180deg, #e8c77c, #c08b39 55%, #8a5e22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.7),
+    0 2px 3px rgba(60, 36, 12, 0.35);
 }
 .sl-pg-sign.is-sealed .sl-pg-strata {
   filter: saturate(0.35) brightness(1.05);
@@ -612,9 +635,14 @@
 }
 /* 아직 안 간 길: 가는 실선 */
 .sl-pg-road-plain {
-  stroke: #9c7647;
+  /* 아직 안 간 길 = 모래에 눌린 홈(어두운 홈 + 아래 밝은 턱) — 발자국 대시는 얼룩처럼 읽혔다(#170) */
+  stroke: #a9855a;
   stroke-width: 4;
-  stroke-dasharray: 3 9;
+}
+.sl-pg-road-lip {
+  stroke: rgba(255, 248, 230, 0.75);
+  stroke-width: 1.3;
+  transform: translateY(2.2px);
 }
 /* 잠긴 방으로: 점선(작은 점) */
 .sl-pg-road-dotted {
@@ -629,7 +657,7 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 40px 12px;
+  gap: 34px 12px;
 }
 @media (min-width: 640px) {
   .sl-pg-grid {
@@ -796,12 +824,18 @@
 .sl-pg-frame > .sl-pg-stamp {
   position: absolute;
   z-index: 3;
-  left: -5px;
-  bottom: 10px;
-  width: 22px;
-  height: 22px;
+  left: -7px;
+  bottom: 8px;
+  width: 26px;
+  height: 26px;
   margin: 0;
-  filter: drop-shadow(0 1px 0 rgba(255, 240, 210, 0.6));
+  filter: drop-shadow(0 1px 0 rgba(255, 240, 210, 0.5));
+}
+.sl-pg-cell.is-mini .sl-pg-frame > .sl-pg-stamp {
+  width: 20px;
+  height: 20px;
+  left: -6px;
+  bottom: 4px;
 }
 
 /* --- 상태: 깬 방(1~2별) = 구운 사암, 두꺼운 베벨 + 접지 그림자 --- */
@@ -900,8 +934,8 @@
 }
 .sl-pg-flag {
   position: absolute;
-  right: -6px;
-  top: -16px;
+  right: -20px;
+  top: -36px;
   z-index: 4;
   filter: drop-shadow(0 3px 2px rgba(60, 36, 12, 0.35));
 }
@@ -974,11 +1008,12 @@
   text-shadow: none;
 }
 
-/* ---------- 잠긴 월드 = 작은 액자 한 줄로 접기(첫 방만 맛보기로 열림) ---------- */
+/* ---------- 잠긴 월드(#175): World 1과 같은 칸 문법(위 별·액자·명판)의 작은 칸 한 줄
+   열린 맛보기 방 → 놋쇠 걸쇠 띠 → 잠긴 방 → 파는 중. 390은 가로로 넘기는 선반(17/30 높이 ≤2,300 예산) ---------- */
 .sl-pg-seal {
   margin-top: 10px;
-  padding: 12px 10px 12px;
-  border-radius: 18px;
+  padding: 12px 10px 10px;
+  border-radius: 17px 21px 16px 20px / 20px 16px 21px 17px;
   background: var(--sl-pg-grain), linear-gradient(180deg, #efe4cd, #e4d4b5);
   box-shadow:
     inset 0 2px 4px rgba(108, 70, 30, 0.2),
@@ -993,15 +1028,51 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px 8px;
 }
-/* 잠긴 월드 = 한 줄(390도 줄바꿈 없이 칸 수만큼). '곧 공개'는 390에서 간판 문장으로 접는다 */
 .sl-pg-seal .sl-pg-seal-row {
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding: 2px 2px 4px;
+  /* 오른쪽 끝을 흐려 '더 있음'을 보인다 */
+  -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, #000 86%, transparent);
 }
-.sl-pg-seal .sl-pg-soon {
+.sl-pg-seal .sl-pg-seal-row::-webkit-scrollbar {
   display: none;
+}
+.sl-pg-seal .sl-pg-seal-row > li {
+  flex: 0 0 84px;
+  scroll-snap-align: start;
+}
+.sl-pg-seal .sl-pg-seal-row > .sl-pg-hasp {
+  flex: 0 0 26px;
+}
+/* 걸쇠 띠: 위아래 놋쇠 띠 + 가운데 걸쇠판 — 여기서부터 잠김 */
+.sl-pg-hasp {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 0 30px;
+}
+.sl-pg-hasp-bar {
+  flex: 1;
+  width: 8px;
+  border-radius: 3px;
+  background:
+    radial-gradient(circle at 50% 8px, #6e4512 0 1.5px, transparent 1.9px),
+    linear-gradient(90deg, #8a5e22, #e8c77c 45%, #c08b39 70%, #7c5217);
+  box-shadow: 0 1px 2px rgba(60, 36, 12, 0.35);
+}
+.sl-pg-hasp .sl-pg-latch {
+  position: static;
+  transform: none;
+  flex: none;
 }
 .sl-pg-seal-row.is-soon {
   margin-top: 20px;
@@ -1012,44 +1083,32 @@
     gap: 14px 12px;
   }
   .sl-pg-seal .sl-pg-seal-row {
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
     gap: 12px;
   }
-  .sl-pg-seal .sl-pg-soon {
-    display: flex;
-  }
-  .sl-pg-soonline {
-    display: none;
+  .sl-pg-seal .sl-pg-seal-row > li {
+    flex: 1 1 0;
+    max-width: 104px;
   }
 }
 @media (min-width: 960px) {
   .sl-pg-seal {
-    padding: 16px 24px;
+    padding: 16px 24px 12px;
   }
   .sl-pg-seal-row {
     gap: 14px 16px;
   }
 }
-@media (max-width: 639.98px) {
-  /* 6칸 한 줄: 명판은 번호만(이름은 aria-label에 그대로), 별은 작게 */
-  .sl-pg-seal .sl-pg-pn {
-    display: none;
-  }
-  .sl-pg-seal .sl-pg-cell.is-mini .sl-pg-crown .sl-pg-star {
-    width: 14px;
-    height: 14px;
-  }
-  .sl-pg-seal .sl-pg-cell.is-mini .sl-pg-crown {
-    gap: 0;
-    height: 16px;
-  }
-  .sl-pg-seal .sl-pg-cell.is-mini .sl-pg-frame {
-    padding: 4px;
-    border-radius: 8px;
-  }
-  .sl-pg-seal .sl-pg-cell.is-mini .sl-pg-frame::before {
-    inset: 2px;
-    border-radius: 7px;
-  }
+/* 파는 중: 어두운 우물에 쌓인 모래 둔덕 + 삽(잠긴 칸·빈 로딩 칸과 다른 형태) */
+.sl-pg-dig {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  color: #e8d2a6;
+  opacity: 0.85;
 }
 .sl-pg-cell.is-mini .sl-pg-card,
 .sl-pg-buried.is-mini {
@@ -1058,10 +1117,10 @@
 }
 .sl-pg-cell.is-mini .sl-pg-crown {
   height: 20px;
-  margin: 4px 0 -4px;
+  margin-bottom: -9px;
 }
 .sl-pg-cell.is-mini .sl-pg-crown .sl-pg-star:nth-child(2) {
-  transform: none;
+  transform: translateY(-3px);
 }
 .sl-pg-cell.is-mini .sl-pg-crown .sl-pg-star {
   width: 18px;
@@ -1070,7 +1129,7 @@
 
 .sl-pg-cell.is-mini[data-state='locked'] .sl-pg-card,
 .sl-pg-buried.is-mini {
-  padding-top: 10px;
+  padding-top: 11px;
 }
 .sl-pg-cell.is-mini .sl-pg-frame,
 .sl-pg-buried.is-mini .sl-pg-frame {
@@ -1087,24 +1146,34 @@
 }
 .sl-pg-cell.is-mini .sl-pg-plate,
 .sl-pg-buried.is-mini .sl-pg-plate {
-  margin-top: 6px;
-  padding: 0;
-  max-width: 100%;
-  font-size: 12px;
-  line-height: 15px;
-  background: none;
-  box-shadow: none;
-  text-shadow: none;
+  margin-top: -8px;
+  padding: 2px 6px 3px;
+  max-width: calc(100% + 4px);
+  font-size: 11.5px;
+  line-height: 14px;
+}
+.sl-pg-cell.is-mini[data-state='locked'] .sl-pg-plate,
+.sl-pg-buried.is-mini .sl-pg-plate {
+  background: linear-gradient(180deg, #e7ddcb, #d6c8b0);
+  box-shadow:
+    inset 0 1px 2px rgba(90, 70, 40, 0.4),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 1px #b3a68f;
+  color: var(--sl-ink-2);
 }
 .sl-pg-cell.is-mini .sl-pg-n,
 .sl-pg-buried.is-mini .sl-pg-n {
   display: block;
 }
+/* 작은 칸 명판: 번호 한 줄 + 이름 두 줄까지 */
+.sl-pg-cell.is-mini .sl-pg-plate {
+  -webkit-line-clamp: 3;
+}
 .sl-pg-cell.is-mini .sl-pg-flag {
   width: 30px;
-  height: 44px;
-  right: -10px;
-  top: -20px;
+  height: 43px;
+  right: -16px;
+  top: -30px;
 }
 @media (prefers-reduced-motion: reduce) {
   .sl-pg-glow {
@@ -1120,7 +1189,7 @@
 .sl-pg-how {
   margin-top: 8px;
   padding: 18px;
-  border-radius: 18px;
+  border-radius: 17px 22px 16px 21px / 21px 16px 22px 17px;
   background: var(--sl-pg-grain-lite), var(--sl-pg-grain), linear-gradient(180deg, #f5ead4, #ecdcbc);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
