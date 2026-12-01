@@ -265,26 +265,292 @@
   margin-top: 28px;
 }
 .sl-pg-world + .sl-pg-world {
-  margin-top: 8px;
+  margin-top: 14px;
 }
-.sl-pg-wh {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
+
+/* ---------- 월드 간판(#162, 시안 A2): 사암 판 + 지층 띠 + 부조 번호 + 진행 관 하나 ---------- */
+.sl-pg-sign {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 14px 16px 30px;
+  border-radius: 20px;
+  color: #2a1a0a;
+  background:
+    var(--sl-pg-grain-lite),
+    var(--sl-pg-grain),
+    radial-gradient(120% 80% at 15% 0%, rgba(255, 250, 235, 0.55), transparent 60%),
+    linear-gradient(180deg, #faebc9, #f0d49e);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -3px 0 rgba(108, 70, 30, 0.35),
+    inset 2px 0 0 rgba(255, 255, 255, 0.35),
+    inset -2px 0 0 rgba(108, 70, 30, 0.16),
+    0 3px 0 #b98c4e,
+    0 16px 24px -20px rgba(60, 36, 12, 0.7);
 }
-.sl-pg-wh h2 {
-  color: var(--sl-ink);
+.sl-pg-strata {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 40px;
+}
+/* 부조 번호: 판에서 솟은 글자(위 밝은 모서리·아래 그림자 1단) — 베벨·그라데이션 글자 아님 */
+.sl-pg-sign-num {
+  position: absolute;
+  z-index: -1;
+  right: 14px;
+  top: -10px;
+  /* 상자 크기 고정 — 웹폰트가 늦게 와 글자 폭이 바뀌어도 상자는 그대로(CLS 0) */
+  width: 140px;
+  height: 104px;
+  overflow: hidden;
+  padding-right: 10px;
+  text-align: right;
+  font-size: 104px;
   font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  color: #e6c486;
+  text-shadow:
+    0 -1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 0 #c39a5a,
+    0 5px 8px rgba(108, 70, 30, 0.18);
+  pointer-events: none;
 }
-.sl-pg-rule {
-  flex: 1;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #d8bd8a, rgba(216, 189, 138, 0));
+.sl-pg-sign-h {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
 }
-.sl-pg-count {
+.sl-pg-sign .sl-pg-lbl {
+  color: #7c5217;
+}
+.sl-pg-sign-name {
+  margin-top: 2px;
+  font-size: 26px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #2a1a0a;
+}
+.sl-pg-sign-blurb,
+.sl-pg-sign-note {
+  margin: 2px 0 0;
+  max-width: 30em;
+  font-size: 14px;
+  line-height: 20px;
+  color: #5e4020;
+}
+.sl-pg-sign-note {
+  margin-top: 8px;
+  color: #4a3218;
+}
+.sl-pg-sign-prog {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  max-width: 340px;
+  margin-top: 10px;
+}
+.sl-pg-sign-prog .sl-pg-latch {
+  position: static;
+  transform: none;
+  filter: none;
+}
+.sl-pg-sign-count {
+  font-family: var(--sl-font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  color: #3a2410;
   white-space: nowrap;
+}
+/* 별 모래 관: 유리관 안에 모래(알갱이 점 2벌 + 3단 모래색) + 유리 반사 한 줄 */
+.sl-pg-tube {
+  position: relative;
+  display: block;
+  height: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.2));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(124, 82, 23, 0.45),
+    inset 0 2px 3px rgba(42, 26, 10, 0.25);
+}
+.sl-pg-tube i {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 999px;
+  transform-origin: left center;
+  background:
+    radial-gradient(1px 1px at 30% 40%, rgba(255, 255, 255, 0.5) 50%, transparent 51%) 0 0 / 4px 4px,
+    radial-gradient(1px 1px at 70% 60%, rgba(140, 98, 50, 0.4) 50%, transparent 51%) 0 0 / 5px 3px,
+    linear-gradient(180deg, #f7d27e, #dda142 60%, #b57a26);
+}
+.sl-pg-tube::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 3px;
+  height: 3px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.6);
+}
+/* 해금 열쇠 관: 각진 놋쇠 홈 + 눈금(별 관과 다른 형태·색) */
+.sl-pg-tube.is-key {
+  height: 14px;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(62, 38, 8, 0.35) calc(10% - 1px) 10%),
+    linear-gradient(180deg, #d6c8ae, #e9dfcb);
+  box-shadow:
+    inset 0 0 0 1.5px #8a6a38,
+    inset 0 2px 3px rgba(42, 26, 10, 0.3);
+}
+.sl-pg-tube.is-key i {
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(62, 38, 8, 0.3) calc(10% - 1px) 10%),
+    linear-gradient(180deg, #e6c377, #c08b39 60%, #8a5e22);
+}
+.sl-pg-tube.is-key::after {
+  display: none;
+}
+/* 잠긴 월드 간판 = 회사암(빛 바랜 판) */
+.sl-pg-sign.is-sealed {
+  color: #3e352b;
+  background:
+    var(--sl-pg-grain),
+    linear-gradient(180deg, #eee5d3, #dccdb2);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -3px 0 rgba(90, 70, 40, 0.3),
+    0 3px 0 #a89676,
+    0 16px 24px -20px rgba(60, 36, 12, 0.6);
+}
+.sl-pg-sign.is-sealed .sl-pg-strata {
+  filter: saturate(0.35) brightness(1.05);
+  opacity: 0.8;
+}
+.sl-pg-sign.is-sealed .sl-pg-sign-num {
+  color: #d6c8ad;
+  text-shadow:
+    0 -1px 0 rgba(255, 255, 255, 0.75),
+    0 2px 0 #ac9a7a;
+}
+.sl-pg-sign.is-sealed .sl-pg-sign-name,
+.sl-pg-sign.is-sealed .sl-pg-lbl {
+  color: #4a3f33;
+}
+@media (min-width: 960px) {
+  .sl-pg-sign {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 440px;
+    column-gap: 32px;
+    align-items: end;
+    padding: 18px 24px 50px;
+  }
+  .sl-pg-strata {
+    height: 46px;
+  }
+  .sl-pg-fold {
+    grid-column: 1 / -1;
+  }
+  .sl-pg-sign-h,
+  .sl-pg-sign-blurb,
+  .sl-pg-sign-note {
+    grid-column: 1;
+  }
+  .sl-pg-sign-prog {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    max-width: none;
+    margin: 0 100px 0 0;
+  }
+  .sl-pg-sign-name {
+    font-size: 30px;
+    line-height: 34px;
+  }
+  .sl-pg-sign-num {
+    font-size: 112px;
+    height: 112px;
+    top: -6px;
+    right: 20px;
+  }
+}
+
+/* ---------- 다 깬 월드 접기: 간판 + 요약 한 줄(펼치기 버튼) ---------- */
+.sl-pg-fold {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+.sl-pg-world.is-done .sl-pg-fold,
+.sl-pg-world.is-folded .sl-pg-fold {
+  display: flex;
+}
+.sl-pg-world.is-folded .sl-pg-map {
+  display: none;
+}
+.sl-pg-fold-txt {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: #5e4020;
+}
+/* 완주한 관: 진한 금 모래(덜 찬 관과 같은 형태, 채움만 다르게) */
+.sl-pg-world.is-done .sl-pg-tube i {
+  background:
+    radial-gradient(1px 1px at 30% 40%, rgba(255, 255, 255, 0.7) 50%, transparent 51%) 0 0 / 4px 4px,
+    linear-gradient(180deg, #ffe39a, #e2a535 55%, #a96c14);
+}
+.sl-pg-fold-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: #3a2410;
+  cursor: pointer;
+  background: var(--sl-pg-grain), linear-gradient(180deg, #f3e4c4, #e2c996);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -2px 0 rgba(108, 70, 30, 0.3),
+    0 2px 0 #b98c4e;
+}
+.sl-pg-fold-btn svg {
+  transform: rotate(90deg);
+  transition: transform var(--sl-t-quick) var(--sl-ease-pour);
+}
+.sl-pg-fold-btn[aria-expanded='true'] svg {
+  transform: rotate(-90deg);
+}
+.sl-pg-fold-btn:active {
+  transform: translateY(var(--sl-press-y));
+}
+.sl-pg-map {
+  margin-top: 18px;
+}
+.sl-pg-world.is-done .sl-pg-map {
+  margin-top: 14px;
 }
 .sl-pg-msg {
   margin: 6px 0 0;
@@ -375,6 +641,47 @@
   .sl-pg-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 48px 20px;
+  }
+}
+/* 엇갈린 지도(#162·#170): 열마다 높이를 달리해 격자가 아니라 언덕길로 읽히게. translate라 행 배치는 그대로, 길은 실측으로 따라온다 */
+.sl-pg-grid > .sl-pg-cell:nth-child(2n) {
+  translate: 0 22px;
+}
+.sl-pg-trail {
+  padding-bottom: 34px;
+}
+@media (min-width: 640px) {
+  .sl-pg-grid > .sl-pg-cell:nth-child(2n) {
+    translate: none;
+  }
+  .sl-pg-grid > .sl-pg-cell:nth-child(3n + 2) {
+    translate: 0 30px;
+  }
+  .sl-pg-grid > .sl-pg-cell:nth-child(3n) {
+    translate: 0 10px;
+  }
+  .sl-pg-trail {
+    padding-bottom: 42px;
+  }
+}
+@media (min-width: 960px) {
+  .sl-pg-grid > .sl-pg-cell:nth-child(n) {
+    translate: none;
+  }
+  .sl-pg-grid > .sl-pg-cell:nth-child(5n + 2) {
+    translate: 0 30px;
+  }
+  .sl-pg-grid > .sl-pg-cell:nth-child(5n + 3) {
+    translate: 0 46px;
+  }
+  .sl-pg-grid > .sl-pg-cell:nth-child(5n + 4) {
+    translate: 0 24px;
+  }
+  .sl-pg-grid > .sl-pg-cell:nth-child(5n) {
+    translate: 0 -4px;
+  }
+  .sl-pg-trail {
+    padding-bottom: 56px;
   }
 }
 .sl-pg-cell,
@@ -610,6 +917,15 @@
 .sl-pg-cell[data-state='locked'] .sl-pg-well img {
   filter: grayscale(1) brightness(0.5) contrast(0.7) blur(1px);
 }
+/* 잠긴 월드 줄: 회색 스켈레톤 대신 모래에 덮인 실루엣(아래 1/3이 모래에 묻힘) */
+.sl-pg-seal .sl-pg-cell[data-state='locked'] .sl-pg-well img {
+  filter: sepia(0.7) brightness(0.55) contrast(0.8) blur(0.6px);
+}
+.sl-pg-seal .sl-pg-cell[data-state='locked'] .sl-pg-well::after {
+  background:
+    radial-gradient(140% 60% at 50% 100%, rgba(214, 178, 118, 0.95) 0 38%, rgba(214, 178, 118, 0) 39%),
+    radial-gradient(120% 70% at 50% 0%, rgba(150, 100, 40, 0.2), transparent 70%);
+}
 .sl-pg-latch {
   position: absolute;
   left: 50%;
@@ -660,7 +976,8 @@
 
 /* ---------- 잠긴 월드 = 작은 액자 한 줄로 접기(첫 방만 맛보기로 열림) ---------- */
 .sl-pg-seal {
-  padding: 14px 12px 16px;
+  margin-top: 10px;
+  padding: 12px 10px 12px;
   border-radius: 18px;
   background: var(--sl-pg-grain), linear-gradient(180deg, #efe4cd, #e4d4b5);
   box-shadow:
@@ -676,6 +993,16 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px 8px;
 }
+/* 잠긴 월드 = 한 줄(390도 줄바꿈 없이 칸 수만큼). '곧 공개'는 390에서 간판 문장으로 접는다 */
+.sl-pg-seal .sl-pg-seal-row {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.sl-pg-seal .sl-pg-soon {
+  display: none;
+}
 .sl-pg-seal-row.is-soon {
   margin-top: 20px;
 }
@@ -684,17 +1011,44 @@
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 14px 12px;
   }
+  .sl-pg-seal .sl-pg-seal-row {
+    gap: 12px;
+  }
+  .sl-pg-seal .sl-pg-soon {
+    display: flex;
+  }
+  .sl-pg-soonline {
+    display: none;
+  }
 }
 @media (min-width: 960px) {
   .sl-pg-seal {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 280px;
-    gap: 28px;
-    align-items: center;
-    padding: 18px 24px;
+    padding: 16px 24px;
   }
   .sl-pg-seal-row {
     gap: 14px 16px;
+  }
+}
+@media (max-width: 639.98px) {
+  /* 6칸 한 줄: 명판은 번호만(이름은 aria-label에 그대로), 별은 작게 */
+  .sl-pg-seal .sl-pg-pn {
+    display: none;
+  }
+  .sl-pg-seal .sl-pg-cell.is-mini .sl-pg-crown .sl-pg-star {
+    width: 14px;
+    height: 14px;
+  }
+  .sl-pg-seal .sl-pg-cell.is-mini .sl-pg-crown {
+    gap: 0;
+    height: 16px;
+  }
+  .sl-pg-seal .sl-pg-cell.is-mini .sl-pg-frame {
+    padding: 4px;
+    border-radius: 8px;
+  }
+  .sl-pg-seal .sl-pg-cell.is-mini .sl-pg-frame::before {
+    inset: 2px;
+    border-radius: 7px;
   }
 }
 .sl-pg-cell.is-mini .sl-pg-card,
@@ -752,27 +1106,6 @@
   right: -10px;
   top: -20px;
 }
-.sl-pg-seal-note {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin: 14px 0 0;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--sl-ink-2);
-}
-.sl-pg-seal-note .sl-pg-latch {
-  position: static;
-  flex: none;
-  transform: none;
-  filter: none;
-}
-@media (min-width: 960px) {
-  .sl-pg-seal-note {
-    margin: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sl-pg-glow {
     animation: none;

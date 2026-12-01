@@ -4,10 +4,11 @@ import { fileURLToPath } from 'node:url'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LEVELS } from '@/lib/spill/levels'
 import { levelHash } from '@/lib/spill/level/hash'
-import { ordered } from '@/lib/spill/client/catalog'
+import { ordered, worldUnlocked } from '@/lib/spill/client/catalog'
 import { M } from '@/lib/spill/sim/materials'
-import { SOON_MAX, WORLD_SIZE, galleryWorlds, primaryAction } from './galleryModel'
-import { WorldsView } from './PlayWorlds'
+import { SOON_MAX, WORLD_SIZE, galleryWorlds, primaryAction, sealText } from './galleryModel'
+import { WorldsView, foldScript } from './PlayWorlds'
+import { loadRecord } from '@/lib/spill/play/progress'
 import { trailSegments } from './trail'
 import { THUMB_H, THUMB_W, thumbPixels } from './thumbPixels'
 import { LEVEL_READ_ONLY_NOTE, LevelAside } from './LevelAside'
@@ -154,7 +155,7 @@ describe('v3 레벨 선택 — 상태 4단(17/30 진행)', () => {
     expect([st('1-9'), st('1-10'), st('2-1')]).toEqual(['open', 'open', 'open'])
     for (const c of cells.filter((x) => x.id.startsWith('2-') && x.id !== '2-1')) expect(c.state).toBe('locked')
     expect(primaryAction(ws).href).toBe('/play/1-8')
-    expect(ws[1].sealed).toEqual({ need: 20, have: 17 })
+    expect(ws[1].sealed).toEqual({ need: 20, have: 17, from: ['1-4', '1-6', '1-7'] })
   })
   it('모델: 기록 없음 -> next = 1-1 하나, 전부 3별 -> next 없음', () => {
     expect(galleryWorlds(levels, () => 0).flatMap((w) => w.cells).filter((c) => c.state === 'next').map((c) => c.id)).toEqual(['1-1'])
@@ -234,5 +235,83 @@ describe('v3 다음 방 카드(첫 화면)', () => {
     expect(a).toContain('src="/ui-next/levels/1-1.png"')
     expect(a).toContain('First Drop')
     expect(a).toContain('Start')
+  })
+})
+
+// ---------- 오답 검사(#162 월드 간판·다 깬 월드 접기): 간판 숫자 = 실제 합계, 잠김 조건 = catalog.worldUnlocked ----------
+describe('v3 월드 간판 — 별 0 / 17 / 20 / 30', () => {
+  const w1ids = levels.filter((l) => l.world === 1).map((l) => l.id)
+  const w2ids = levels.filter((l) => l.world === 2).map((l) => l.id)
+  // 17 = 1-1~1-3·1-5 3별, 1-4 2, 1-6 1, 1-7 2 / 20 = 1-1~1-6 3별 + 1-7 2 / 30 = W1 전부 3별
+  const STATES: Record<string, Record<string, number>> = {
+    s0: {},
+    s17: { '1-1': 3, '1-2': 3, '1-3': 3, '1-4': 2, '1-5': 3, '1-6': 1, '1-7': 2 },
+    s20: { '1-1': 3, '1-2': 3, '1-3': 3, '1-4': 3, '1-5': 3, '1-6': 3, '1-7': 2 },
+    s30: Object.fromEntries(w1ids.map((id) => [id, 3])),
+  }
+  it.each(Object.entries(STATES))('%s: W2 봉인 여부·해금 관 값 = worldUnlocked, 간판 별 = 실제 합계', (_, m) => {
+    const of = starsMap(m)
+    const ws = galleryWorlds(levels, of)
+    const sum1 = w1ids.reduce((n, id) => n + of(id), 0)
+    const open2 = worldUnlocked(2, levels, of)
+    const w2 = ws.find((w) => w.world === 2)!
+    expect(w2.sealed === null).toBe(open2)
+    if (w2.sealed) expect(w2.sealed).toMatchObject({ need: w1ids.length * 2, have: sum1 })
+    const html = renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} />)
+    const sign = (w: number) => html.slice(html.indexOf(`id="sl-pg-sign-${w}"`), html.indexOf('</header>', html.indexOf(`id="sl-pg-sign-${w}"`)))
+    expect(sign(1)).toContain(`${sum1} / ${w1ids.length * 3}`)
+    if (open2) {
+      expect(sign(2)).toContain(`${w2ids.reduce((n, id) => n + of(id), 0)} / ${w2ids.length * 3}`)
+      expect(sign(2)).not.toContain('sl-pg-latch')
+    } else {
+      expect(sign(2)).toContain('sl-pg-latch')
+      expect(sign(2)).toContain(`${sum1} / ${w1ids.length * 2}`)
+    }
+  })
+  it('20별이면 W2가 펼쳐진다(봉인 아님, 2-2 링크)', () => {
+    const ws = galleryWorlds(levels, starsMap(STATES.s20))
+    expect(ws[1].sealed).toBeNull()
+    expect(renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} />)).toContain('href="/play/2-2"')
+  })
+  it('잠김 문장: 모자란 별 수와 별을 더 딸 수 있는 방(3별 아닌 W1 방)을 말한다', () => {
+    expect(sealText(galleryWorlds(levels, starsMap(STATES.s17))[1])).toBe(
+      'Opens at 20 stars in World 1. You have 17: 3 more from 1-4, 1-6 or 1-7.',
+    )
+    // 별 0이면 방 목록 대신 '세계 1을 깨라'
+    expect(sealText(galleryWorlds(levels, starsMap({}))[1])).toBe('Opens at 20 stars in World 1. You have 0.')
+  })
+  it('다 깬 월드(전부 3별)만 접힘: 간판 + 요약 한 줄 + 펼치기 버튼, 방 링크는 DOM에 그대로', () => {
+    const ws = galleryWorlds(levels, starsMap(STATES.s30))
+    expect(ws.map((w) => w.done)).toEqual([true, false])
+    expect(galleryWorlds(levels, starsMap(STATES.s17)).some((w) => w.done)).toBe(false)
+    const html = renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} />)
+    expect(html.match(/sl-pg-world is-folded/g)?.length).toBe(1)
+    expect(html).toContain('aria-expanded="false"')
+    for (const id of w1ids) expect(html).toContain(`href="/play/${id}"`)
+    const open = renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} expanded={{ 1: true }} />)
+    expect(open).not.toMatch(/class="sl-pg-world is-folded/)
+    expect(open).toContain('aria-expanded="true"')
+  })
+  it('첫 칠(pre-paint) 접기 스크립트: 기록이 전부 3별인 월드에만 is-folded, 저장 키는 읽기만', () => {
+    const src = foldScript(w1ids)
+    const store: Record<string, string> = Object.fromEntries(w1ids.map((id) => [`spill.v1.lvl.${id}`, JSON.stringify({ v: 1, stars: 7, best: null, clears: 1 })]))
+    const run = (s: Record<string, string>) => {
+      const cls = new Set<string>()
+      const ls = { getItem: (k: string) => s[k] ?? null, setItem: () => { throw new Error('write') } }
+      const doc = { currentScript: { parentElement: { classList: { add: (c: string) => cls.add(c) } } } }
+      new Function('localStorage', 'document', src)(ls, doc)
+      return cls.has('is-folded')
+    }
+    expect(run(store)).toBe(true)
+    expect(run({ ...store, 'spill.v1.lvl.1-10': JSON.stringify({ v: 1, stars: 3, best: null, clears: 1 }) })).toBe(false)
+    expect(run({})).toBe(false)
+    // loadRecord(validRecord)가 null로 버리는 값이면 접지 않는다(#174 리뷰 ②)
+    const bad = [{ v: 1, stars: 15, best: null, clears: 1 }, { v: 1, stars: '7', best: null, clears: 1 }, { v: 1, stars: 7.5, best: null, clears: 1 },
+      { v: 1, stars: 7, best: null }, { v: 1, stars: 7, best: {}, clears: 1 }, [7]]
+    for (const b of bad) {
+      expect(loadRecord('1-10', { getItem: () => JSON.stringify(b), setItem: () => {} })).toBeNull()
+      expect(run({ ...store, 'spill.v1.lvl.1-10': JSON.stringify(b) })).toBe(false)
+    }
+    expect(run({ ...store, 'spill.v1.lvl.1-10': JSON.stringify({ v: 1, stars: 7, best: { moves: 1, ticks: 300, dug: 2 }, clears: 3 }) })).toBe(true)
   })
 })

@@ -89,3 +89,51 @@ export function ClearStamp() {
     </svg>
   )
 }
+
+/**
+ * 월드 간판 아래 지층 띠(#162, 시안 A2 strata) — 사암 4층 + 월드 재료가 스민 층 하나(모티프).
+ * W1 Flow = 층 사이로 스민 물줄기 + 물방울, W2 Spark = 그을린 층에 박힌 불씨. 그 밖의 월드는 지층만.
+ * viewBox 1000 폭을 slice로 잘라 쓴다(390은 가운데만, 1440은 거의 전부) — 늘이지 않아 점이 찌그러지지 않는다.
+ */
+export function Strata({ world }: { world: number }) {
+  return (
+    <svg className="sl-pg-strata" viewBox="0 0 1000 72" preserveAspectRatio="xMidYMax slice" aria-hidden>
+      <path d="M0 26C120 12 220 34 360 22S620 6 760 20S920 30 1000 18V72H0z" fill="#EBCB8E" />
+      {world === 1 && (
+        <g>
+          <path d="M0 33C140 24 250 42 390 31S640 18 780 29S930 38 1000 27" fill="none" stroke="#7FA7B0" strokeWidth="3.5" opacity=".75" />
+          <path d="M0 33C140 24 250 42 390 31S640 18 780 29S930 38 1000 27" fill="none" stroke="#D8ECEE" strokeWidth="1" opacity=".8" transform="translate(0 -1)" />
+          <g fill="#7FA7B0" opacity=".7">
+            <path d="M312 42c0-2 2-4 2-5 0 1 2 3 2 5a2 2 0 0 1-4 0z" />
+            <path d="M548 36c0-2 2-4 2-5 0 1 2 3 2 5a2 2 0 0 1-4 0z" />
+            <path d="M701 45c0-2 2-4 2-5 0 1 2 3 2 5a2 2 0 0 1-4 0z" />
+          </g>
+        </g>
+      )}
+      <path d="M0 40C140 30 260 50 400 38S650 26 800 38S940 46 1000 36V72H0z" fill="#DCB06B" />
+      {world === 2 && (
+        <g>
+          <path d="M0 46C150 38 270 56 420 45S660 34 810 45S940 52 1000 43V54H0z" fill="#7B4A26" opacity=".55" />
+          <g fill="#E8762C">
+            <circle cx="298" cy="48" r="2.2" />
+            <circle cx="452" cy="46" r="1.6" />
+            <circle cx="566" cy="44" r="2.4" />
+            <circle cx="690" cy="47" r="1.5" />
+          </g>
+          <g fill="#FFD08A" opacity=".85">
+            <circle cx="298.6" cy="47.4" r=".8" />
+            <circle cx="566.6" cy="43.4" r=".9" />
+          </g>
+        </g>
+      )}
+      <path d="M0 52C160 44 290 62 440 52S690 44 840 53S960 58 1000 50V72H0z" fill="#C38F4B" />
+      <path d="M0 62C170 57 320 70 470 62S720 56 870 63S970 65 1000 60V72H0z" fill="#9C6A31" />
+      <g fill="#6E4512" opacity=".35">
+        <circle cx="180" cy="58" r="1.2" />
+        <circle cx="420" cy="66" r="1" />
+        <circle cx="610" cy="57" r="1.3" />
+        <circle cx="830" cy="66" r="1" />
+      </g>
+    </svg>
+  )
+}
