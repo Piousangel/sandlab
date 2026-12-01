@@ -65,7 +65,7 @@ interface Toast {
 }
 
 // 새 HUD(프리뷰 빌드의 @ui-shell)가 있으면 보드 위·아래 예약 높이를 그쪽 값으로(classic = null → 지금 값 그대로)
-const SSR_LAYOUT = computeLayout({ vw: 390, vh: 844, dpr: 1, chrome: SpillHud?.chrome(390) })
+const SSR_LAYOUT = computeLayout({ vw: 390, vh: 844, dpr: 1, chrome: SpillHud?.chrome(390, 844, 1) })
 const TOAST_MS = 1600
 const AFTERGLOW_TICKS = 600
 
@@ -110,11 +110,18 @@ function useHud(ctl: SpillController): PlayState {
   return useSyncExternalStore(subscribe, get, get)
 }
 
+/** 새 HUD 설명 패널(Field notes): 같은 목표 문장은 한 줄로(1-3 'Fill the pot …' 두 번 → 'Fill each of the 2 pots …', 카드 #163 리뷰). */
+function sameGoalsOnce(goals: string[]): string[] {
+  const n = new Map<string, number>()
+  for (const g of goals) n.set(g, (n.get(g) ?? 0) + 1)
+  return [...n].map(([g, k]) => (k === 1 ? g : g.startsWith('Fill the pot ') ? g.replace('Fill the pot ', `Fill each of the ${k} pots `) : `${g} (${k} times)`))
+}
+
 function measure(probe: HTMLElement | null): Layout {
   const vw = document.documentElement.clientWidth || window.innerWidth
   const vh = window.innerHeight
   const safeBottom = probe ? parseFloat(getComputedStyle(probe).paddingBottom) || 0 : 0
-  return computeLayout({ vw, vh, dpr: window.devicePixelRatio || 1, safeBottom, chrome: SpillHud?.chrome(vw) })
+  return computeLayout({ vw, vh, dpr: window.devicePixelRatio || 1, safeBottom, chrome: SpillHud?.chrome(vw, vh, window.devicePixelRatio || 1, safeBottom) })
 }
 
 const cellCenter = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
@@ -623,6 +630,7 @@ export default function SpillPlayer({ level, nextId, onCleared, children, badge,
           board={stack}
           goals={dockRows(s, level)}
           gems={{ got: gemGot, total: gemTotal }}
+          stars={{ phase: s.phase, gemsGot: gemGot, gemTotal, moves: s.moves, ticks: s.tick, par: s.par ?? null }}
           progress={showMovesFor(level.id) ? { moves: s.moves, par: s.par, over: parts.movesOver || parts.timeOver } : null}
           message={message ? { text: message, tone: failText && message === failText ? 'fail' : 'info' } : null}
           onWatch={canWatch && message === hintText ? watch : null}
@@ -661,7 +669,7 @@ export default function SpillPlayer({ level, nextId, onCleared, children, badge,
             <>
               <h2 style={{ marginTop: 0 }}>How to win</h2>
               <ul>
-                {desc.goals.map((g, k) => (
+                {sameGoalsOnce(desc.goals).map((g, k) => (
                   <li key={k}>{g}</li>
                 ))}
                 {desc.warnings.map((w, k) => (

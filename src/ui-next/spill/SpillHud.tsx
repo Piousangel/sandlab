@@ -9,7 +9,7 @@
  * 세로 예산은 chrome.ts(HUD)와 같다 — 여기 높이를 바꾸면 chrome.ts도 바꾼다.
  */
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DockRow } from '@/lib/spill/client/dock'
 import type { RunAction, TrayVerb } from '@/lib/spill/client/view'
 import type { Verb } from '@/lib/spill/level/define'
@@ -18,7 +18,9 @@ import { Icon, IconSprite } from '../icons/Icon'
 import type { IconName } from '../icons/icons'
 import { MenuSheet } from '../shell/ShellHeader'
 import type { SpillFrameProps, SpillHudKit } from '../shell/spillTypes'
-import { HUD, spillChrome } from './chrome'
+import { hudDims, spillChrome } from './chrome'
+import { JarGauge, StarMark } from './HudArt'
+import { jarFill, starConds, worldRoom, type StarCond } from './hudModel'
 
 /** Retry 길게 누르기 = 전부 지우기(지금 HUD의 FloatButtons와 같은 600ms). */
 export const LONG_PRESS_MS = 600
@@ -35,7 +37,7 @@ export function runFace(action: RunAction, watching: boolean): { icon: IconName;
   }
 }
 
-export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, heading = true }: {
+export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, heading = true, children }: {
   badge: string | null
   name: string
   backHref: string
@@ -44,20 +46,31 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
   onSound(): void
   /** 제목을 h1로 그릴지(데일리 시작 화면은 본문 제목이 h1이라 false). */
   heading?: boolean
+  /** 데스크톱: 제목 옆 목표·별 조건 띠(카드 #163 — 보드 위 세로를 늘리지 않으려고 헤더 한 줄 안에). */
+  children?: ReactNode
 }) {
   const pathname = usePathname()
   const T = heading ? 'h1' : 'p'
+  const eyebrow = worldRoom(badge)
   return (
     <header className="sl-sp-hdr">
-      <a href={backHref} className="sl-sp-icon" aria-label={backLabel}>
+      <a href={backHref} className="sl-sp-icon sl-sp-stone" aria-label={backLabel}>
         <Icon name="back" />
       </a>
-      {/* 문서 순서 = 옛 prod h1 "1-1 First Drop"(SEO·스크린리더 그대로, P12 컷오버 판단), 보이는 순서는 이름 먼저(.sl-sp-badge order) */}
-      <T className="sl-sp-title">
-        {badge && <span className="sl-sp-badge">{badge}</span>}
-        <span className="sl-sp-name">{name}</span>
-      </T>
-      <button type="button" className="sl-sp-icon" aria-label="Sound" aria-pressed={sound} onClick={onSound}>
+      <div className="sl-sp-titles">
+        {/* 보이는 위 줄 'World 1 · Room 1'(장식, 읽기 생략) — h1 글자는 옛 prod "1-1 First Drop" 그대로(SEO, 배지는 화면에서 숨김) */}
+        {eyebrow && (
+          <span className="sl-sp-eyebrow" aria-hidden>
+            {eyebrow}
+          </span>
+        )}
+        <T className="sl-sp-title">
+          {badge && <span className="sl-sp-badge">{badge}</span>}
+          <span className="sl-sp-name">{name}</span>
+        </T>
+      </div>
+      {children}
+      <button type="button" className="sl-sp-icon sl-sp-stone" aria-label="Sound" aria-pressed={sound} onClick={onSound}>
         <Icon name={sound ? 'sound-on' : 'sound-off'} />
       </button>
       <MenuSheet pathname={pathname} sound={sound} onSound={onSound} />
@@ -65,29 +78,38 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
   )
 }
 
-function GoalChip({ row, flat }: { row: DockRow; flat?: boolean }) {
+/** 목표 하나 = 항아리 게이지(채움 = DockRow.frac, 그림이 차오름) + 숫자 보조. 해골 항아리는 어두운 유약 + X. */
+function GoalJar({ row, named }: { row: DockRow; named: boolean }) {
   const bad = row.kind === 'bad'
   const hit = bad && row.frac > 0
   const state = row.done ? 'done' : hit ? 'hit' : undefined
-  const [name, mat] = row.label.split(' · ')
+  const [nm, mat] = row.label.split(' · ')
   return (
-    <li className={flat ? 'sl-sp-goal sl-sp-goal-flat' : 'sl-sp-goal'} data-state={state} aria-label={`${row.label}, ${row.value}${row.done ? ', done' : ''}`}>
-      <Icon name={row.done ? 'star-full' : bad ? 'info' : 'strata'} size={18} className="sl-sp-goal-i" />
-      <span className="sl-sp-goal-l">
-        {name}
-        {mat && <span className="sl-sp-goal-m"> · {mat}</span>}
-      </span>
+    <li
+      className="sl-sp-goal"
+      data-state={state}
+      data-gauge={row.frac}
+      aria-label={`${row.label}, ${row.value}${row.done ? ', done' : ''}`}
+    >
+      <JarGauge frac={row.frac} fill={jarFill(row.label)} bad={bad} />
+      {named && (
+        <span className="sl-sp-goal-l">
+          {nm}
+          {mat && <span className="sl-sp-goal-m"> · {mat}</span>}
+        </span>
+      )}
       <span className="sl-sp-goal-v">{row.value}</span>
-      <span className="sl-sp-goal-bar" aria-hidden style={{ '--f': row.frac } as CSSProperties} />
     </li>
   )
 }
 
-function GemChip({ got, total, flat }: { got: number; total: number; flat?: boolean }) {
+/** 보석 칸 — 오목한 소켓, 다 모으면 보석이 소켓 위로 박힌다(형태: 오목 → 볼록). */
+function GemSocket({ got, total }: { got: number; total: number }) {
   return (
-    <li className={flat ? 'sl-sp-goal sl-sp-goal-flat' : 'sl-sp-goal'} data-state={got >= total ? 'done' : undefined} aria-label={`Gems ${got} of ${total}`}>
-      <Icon name="gem" size={18} className="sl-sp-goal-i" />
-      {flat && <span className="sl-sp-goal-l">Gems</span>}
+    <li className="sl-sp-gem" data-state={got >= total ? 'done' : undefined} aria-label={`Gems ${got} of ${total}`}>
+      <span className="sl-sp-gem-s">
+        <Icon name="gem" size={18} />
+      </span>
       <span className="sl-sp-goal-v">
         {got}/{total}
       </span>
@@ -95,16 +117,33 @@ function GemChip({ got, total, flat }: { got: number; total: number; flat?: bool
   )
 }
 
-function Goals({ goals, gems, flat }: { goals: DockRow[]; gems: { got: number; total: number }; flat?: boolean }) {
-  // 해골 항아리(피해야 할 것)를 앞에 — 지금 GoalDock과 같은 순서
+/** 목표 띠: 항아리들 + 보석 칸. 해골 항아리(피해야 할 것)를 앞에 — GoalDock과 같은 순서. */
+export function GoalStrip({ goals, gems, named }: { goals: DockRow[]; gems: { got: number; total: number }; named: boolean }) {
   const rows = [...goals].sort((a, b) => Number(b.kind === 'bad') - Number(a.kind === 'bad'))
   return (
     // 가로 스크롤 목록은 키보드로도 스크롤되게 포커스를 받는다(axe scrollable-region-focusable)
-    <ul className={flat ? 'sl-sp-goals-flat' : 'sl-sp-goals'} aria-label="Goals" tabIndex={flat ? undefined : 0}>
+    <ul className="sl-sp-goals" aria-label="Goals" tabIndex={0} data-n={rows.length}>
       {rows.map((r, k) => (
-        <GoalChip key={k} row={r} flat={flat} />
+        <GoalJar key={k} row={r} named={named} />
       ))}
-      {gems.total > 0 && <GemChip got={gems.got} total={gems.total} flat={flat} />}
+      {gems.total > 0 && <GemSocket got={gems.got} total={gems.total} />}
+    </ul>
+  )
+}
+
+/** 별 조건 칩(Clear·Gem·Par) — 상시 표시, 달성하면 별 모양이 채워지고 칩이 눌린 판으로(색만 바꾸지 않는다). */
+export function StarConds({ conds, wide }: { conds: StarCond[]; wide: boolean }) {
+  return (
+    <ul className="sl-sp-stars" aria-label="Stars">
+      {conds.map((c) => (
+        <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} aria-label={c.aria}>
+          <StarMark state={c.state} size={wide ? 18 : 20} />
+          <span className="sl-sp-star-l">
+            {c.label}
+            {wide && c.detail && <span className="sl-sp-star-d"> {c.detail}</span>}
+          </span>
+        </li>
+      ))}
     </ul>
   )
 }
@@ -170,37 +209,51 @@ function VerbButton({ v, selected, compact, onVerb }: { v: TrayVerb; selected: b
 export function Frame(p: SpillFrameProps) {
   const l = p.layout
   const desk = l.desktop
-  const frame = desk ? HUD.frameDesk : HUD.frame
+  // 같은 입력(vw·vh·dpr·safeBottom)으로 chrome.ts가 고른 단을 다시 고른다 — 그린 높이 = 예산
+  const d = hudDims(l.vw, l.vh, l.cssPerCell > 0 ? l.devicePerCell / l.cssPerCell : 1, l.safeBottom)
   const face = runFace(p.run.action, p.run.watching)
-  // 좁은 화면 + 동사 2개 이상이면 동사를 아이콘 44칸으로 접는다(라벨·남은 수는 접근 이름에) — 도구 줄이 한 줄에 들어가게(360 실측: Retry 라벨일 때 RUN이 가장 넓다)
+  const conds = starConds(p.stars)
+  // 좁은 화면 + 동사 2개 이상이면 동사를 아이콘 칸으로 접는다(라벨·남은 수는 접근 이름에) — 도구 줄이 한 줄에 들어가게
   const compactVerbs = p.verbs.length > 1 && l.stageW < 420
+  const frameW = l.cssW + d.frameH * 2
+  const frameH = l.cssH + d.frameV * 2
   // P11 CLS: 서버 그림은 390×844 배치(SpillPlayer SSR_LAYOUT) — 넓은 화면은 측정 뒤 배치가 통째로 바뀌어 이동(1440 CLS 0.134)이 났다.
   // 마운트 표시(data-ready)가 붙기 전에는 900px 이상에서 숨긴다(spill.css) — 나타나는 것은 레이아웃 이동이 아니다. 모바일(390)은 그대로 보인다.
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
   return (
-    <div className="sl-spill" data-desk={desk ? '1' : undefined} data-ready={ready ? '1' : undefined}>
+    <div className="sl-spill" data-desk={desk ? '1' : undefined} data-ready={ready ? '1' : undefined} data-tier={d.tier}>
       {/* JS가 없으면 측정도 없다 — 숨김(spill.css data-ready)을 푼다 */}
       <noscript>
         <style>{'.sl-spill{visibility:visible!important}'}</style>
       </noscript>
       <IconSprite />
       <div className="sl-sp-main" onPointerDownCapture={p.onPointer} onPointerUpCapture={p.onPointer}>
-        <SpillHeader badge={p.title.badge} name={p.title.name} backHref={p.title.backHref} backLabel={p.title.backLabel} sound={p.sound} onSound={p.onSound} />
+        <span className="sl-sp-dunes" aria-hidden />
+        <SpillHeader badge={p.title.badge} name={p.title.name} backHref={p.title.backHref} backLabel={p.title.backLabel} sound={p.sound} onSound={p.onSound}>
+          {desk && (
+            <div className="sl-sp-strip">
+              <GoalStrip goals={p.goals} gems={p.gems} named />
+              <StarConds conds={conds} wide />
+            </div>
+          )}
+        </SpillHeader>
         {!desk && (
-          <div className="sl-sp-goalrow">
-            <Goals goals={p.goals} gems={p.gems} />
+          <div className="sl-sp-strip" style={{ height: d.strip }}>
+            <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} />
+            <StarConds conds={conds} wide={false} />
           </div>
         )}
-        <div className="sl-sp-stage" style={{ height: l.cssH + frame * 2 }}>
-          <div className="sl-sp-glass" style={{ width: l.cssW + frame * 2, height: l.cssH + frame * 2, padding: frame }}>
+        <div className="sl-sp-stage" style={{ height: frameH }}>
+          {/* 사암 액자(2단 베벨) — 두께는 chrome.ts 단(A 20·8 / B 12·6 / C 3 / 데스크톱 20). 보드 셀 렌더는 그대로(D-1130-01) */}
+          <div className="sl-sp-glass" style={{ width: frameW, height: frameH, padding: `${d.frameV}px ${d.frameH}px` }} data-thick={d.frameV >= 12 ? '1' : undefined}>
             <div className="sl-sp-board" data-spill-board style={{ width: l.cssW, height: l.cssH }}>
               {p.board}
             </div>
           </div>
         </div>
-        <div className="sl-sp-tray" style={{ height: Math.max(0, l.trayH - frame) + l.safeBottom, paddingBottom: HUD.padBottom + l.safeBottom }}>
-          <div className="sl-sp-line" style={{ height: HUD.line }}>
+        <div className="sl-sp-tray" style={{ height: Math.max(0, l.trayH - d.frameV) + l.safeBottom, paddingBottom: d.padBottom + l.safeBottom }}>
+          <div className="sl-sp-line" style={{ height: d.line, width: desk ? frameW : undefined }}>
             <div className="sl-sp-lt">
               {p.progress && (
                 <span className="sl-sp-prog" data-testid="hud-moves" data-over={p.progress.over ? '1' : undefined}>
@@ -217,12 +270,17 @@ export function Frame(p: SpillFrameProps) {
               </span>
             </div>
             {p.onWatch && (
-              <button type="button" className="sl-sp-watch" onClick={p.onWatch}>
+              <button type="button" className="sl-sp-watch sl-sp-stone" onClick={p.onWatch}>
                 Watch
               </button>
             )}
           </div>
-          <div className="sl-sp-tools" style={{ height: HUD.tools, visibility: p.toolsHidden ? 'hidden' : undefined }} data-compact={compactVerbs ? '1' : undefined}>
+          {/* 받침(plinth) 위 도구 트레이 — 1440에서 폭 = 보드 액자 폭 */}
+          <div
+            className="sl-sp-tools"
+            style={{ height: d.tools, width: desk ? frameW : undefined, visibility: p.toolsHidden ? 'hidden' : undefined }}
+            data-compact={compactVerbs ? '1' : undefined}
+          >
             <div className="sl-sp-verbs">
               {p.verbs.map((v) => (
                 <VerbButton key={v.verb} v={v} selected={p.selected === v.verb} compact={compactVerbs} onVerb={p.onVerb} />
@@ -251,12 +309,7 @@ export function Frame(p: SpillFrameProps) {
         {p.overlay}
       </div>
       <aside className="sl-sp-aside">
-        {desk && (
-          <section className="sl-sp-card" aria-label="Goal">
-            <h2 className="sl-sp-card-h">Goal</h2>
-            <Goals goals={p.goals} gems={p.gems} flat />
-          </section>
-        )}
+        {desk && <p className="sl-sp-notes-h">Field notes</p>}
         {p.aside}
       </aside>
     </div>

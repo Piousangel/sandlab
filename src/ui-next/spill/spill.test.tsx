@@ -4,7 +4,7 @@ import { computeLayout } from '@/lib/spill/render/layout'
 import { POT_LEVEL, GATE_LEVEL } from '@/lib/spill/play/fixtures'
 import { LEVELS } from '@/lib/spill/levels'
 import { findViolations } from '../../../scripts/lint-ui-rules.mjs'
-import { HUD, spillChrome } from './chrome'
+import { HUD, LEAN_V2, LEAN_V2_DESK, hudDims, spillChrome } from './chrome'
 import { SpillHud as Kit, runFace } from './SpillHud'
 import { DailyStart as Start } from './DailyStart'
 import { goalLine } from './goalLine'
@@ -37,7 +37,7 @@ const VIEWS = [
 describe('새 HUD 세로 예산(chrome.ts)', () => {
   it('보드 + 위아래 크롬이 한 화면에 들어간다(스크롤 없이 RUN), 보드는 2:3 정수 장치 픽셀 배율', () => {
     for (const v of VIEWS) {
-      const c = spillChrome(v.vw)
+      const c = spillChrome(v.vw, v.vh, v.dpr)
       const l = computeLayout({ ...v, chrome: c })
       expect(l.headerH + l.cssH + l.trayH, JSON.stringify(v)).toBeLessThanOrEqual(v.vh)
       expect(l.trayH, JSON.stringify(v)).toBeGreaterThanOrEqual(c.bottom)
@@ -55,9 +55,30 @@ describe('새 HUD 세로 예산(chrome.ts)', () => {
     expect(d.cssW).toBe(480)
     expect(d.canvasLeft).toBeGreaterThan(200)
   })
-  it('모바일 top = 헤더 + 목표 줄 + 테두리, 데스크톱은 목표 줄 없음(오른쪽 카드)', () => {
-    expect(spillChrome(390).top).toBe(HUD.header + HUD.goals + HUD.frame)
-    expect(spillChrome(1440).top).toBe(HUD.headerDesk + HUD.frameDesk)
+  it('모바일 크롬(헤더 + 목표 띠) ≤ 100px, 데스크톱은 목표·별 조건을 헤더 한 줄 안에(목표 줄 0)', () => {
+    expect(HUD.header + HUD.strip).toBeLessThanOrEqual(100)
+    const m = hudDims(390, 844, 3)
+    expect(spillChrome(390, 844, 3).top).toBe(m.header + m.strip + m.frameV)
+    const d = hudDims(1440, 900, 2)
+    expect(d.strip).toBe(0)
+    expect(spillChrome(1440, 900, 2).top).toBe(HUD.headerDesk + d.frameV)
+  })
+  it('오답 검사(#163): 사암 액자가 두꺼워져도 보드 폭은 v2(#151) 예산보다 줄지 않는다 — 기기 24종', () => {
+    const V: [number, number, number][] = [
+      [390, 844, 3], [390, 844, 2], [393, 852, 3], [375, 812, 3], [375, 667, 2], [414, 896, 2], [414, 896, 3], [430, 932, 3], [412, 915, 2.625],
+      [360, 800, 3], [360, 740, 3], [360, 640, 3], [360, 640, 2], [768, 1024, 2], [820, 1180, 2], [1440, 900, 1], [1440, 900, 2], [1280, 800, 2],
+      [1280, 720, 1], [1366, 768, 1], [1536, 864, 1.25], [1920, 1080, 1], [900, 1400, 2], [1024, 768, 2],
+    ]
+    for (const [vw, vh, dpr] of V) {
+      const before = computeLayout({ vw, vh, dpr, chrome: vw >= 900 ? LEAN_V2_DESK : LEAN_V2 })
+      const after = computeLayout({ vw, vh, dpr, chrome: spillChrome(vw, vh, dpr) })
+      expect(after.cssW, `${vw}x${vh}@${dpr}`).toBeGreaterThanOrEqual(before.cssW)
+    }
+  })
+  it('390x844(3x)·1440x900은 두꺼운 사암 액자(위아래 ≥20) — 보드를 줄이지 않고 들어간다', () => {
+    expect(hudDims(390, 844, 3).frameV).toBeGreaterThanOrEqual(20)
+    expect(hudDims(1440, 900, 1).frameV).toBeGreaterThanOrEqual(20)
+    expect(hudDims(1440, 900, 1).frameH).toBeGreaterThanOrEqual(20)
   })
 })
 

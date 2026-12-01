@@ -1,0 +1,149 @@
+/**
+ * 카드 #163 오답 검사 — 플레이 HUD v3(시안 A2「모래 길」).
+ * ① 항아리 게이지 채움 = 실제 dock 값(DockRow.frac) — 1-1·1-3(목표 2개)·2-4를 해답으로 실제로 돌리며 여러 시점에서 잰다.
+ * ② 별 조건 달성 상태가 '모양'으로 바뀐다(open 윤곽 / got 채운 면 / lost 점선 + 금) — 색만 바꾸면 실패.
+ * ③ 별 조건 글자 ≥13px(CSS), 돌 버튼 지름 ≥48(누름 ≥44), 뉴모피즘 알약·opacity 비활성 0.
+ */
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { LEVELS } from '@/lib/spill/levels'
+import { SpillController } from '@/lib/spill/play/controller'
+import { startAutoplay } from '@/lib/spill/play/autoplay'
+import { dockRows } from '@/lib/spill/client/dock'
+import { JAR_IN, StarMark } from './HudArt'
+import { GoalStrip, StarConds } from './SpillHud'
+import { starConds, worldRoom } from './hudModel'
+
+const lv = (id: string) => {
+  const l = LEVELS.find((x) => x.id === id)
+  if (!l) throw new Error(id)
+  return l
+}
+
+/** 렌더된 목표 띠에서 [data-gauge 값, 항아리 채움 rect 높이] 쌍(그린 순서) */
+function gauges(html: string): { attr: number; h: number }[] {
+  const out: { attr: number; h: number }[] = []
+  for (const m of html.matchAll(/data-gauge="([^"]+)"[\s\S]*?class="sl-sp-jar-fill"[^>]*height="([^"]+)"/g)) out.push({ attr: Number(m[1]), h: Number(m[2]) })
+  return out
+}
+
+describe('① 항아리 게이지 = dock 채움 비율(1-1·1-3·2-4, 해답 재생 중 여러 시점)', () => {
+  it.each(['1-1', '1-3', '2-4'])('%s', (id) => {
+    const level = lv(id)
+    const c = new SpillController(level, { now: () => 0 })
+    startAutoplay(c)
+    let partial = 0
+    let checks = 0
+    for (let step = 0; step < 400 && c.phase !== 'cleared' && c.phase !== 'failed'; step++) {
+      c.advance(6)
+      const rows = dockRows(c.getState(), level)
+      const order = [...rows].sort((a, b) => Number(b.kind === 'bad') - Number(a.kind === 'bad'))
+      const g = gauges(renderToStaticMarkup(<GoalStrip goals={rows} gems={{ got: 0, total: 0 }} named />))
+      expect(g.length).toBe(order.length)
+      order.forEach((r, k) => {
+        expect(g[k].attr).toBeCloseTo(r.frac, 9)
+        // 그림이 차오른다: 채움 높이 = 항아리 안쪽 높이 × frac
+        expect(g[k].h).toBeCloseTo((JAR_IN.bottom - JAR_IN.top) * r.frac, 2)
+        if (r.kind === 'goal' && r.frac > 0 && r.frac < 1) partial++
+      })
+      checks++
+    }
+    expect(c.phase, `${id} 해답이 클리어해야 검사가 의미 있다`).toBe('cleared')
+    expect(checks).toBeGreaterThan(5)
+    // 0과 1만 보면 '항상 0'·'항상 1' 오답을 못 잡는다 — 중간 값이 실제로 그려졌는지
+    expect(partial).toBeGreaterThan(0)
+    // 1-3은 목표 2개 → 항아리 2개
+    if (id === '1-3') expect(dockRows(c.getState(), level).filter((r) => r.kind === 'goal').length).toBe(2)
+  })
+})
+
+describe('② 별 조건 상태 to 별 모양', () => {
+  const base = { phase: 'setup' as const, gemsGot: 0, gemTotal: 1, moves: 0, ticks: 0, par: { moves: 1, secs: 4.7 } }
+  it('계획 중: 셋 다 open, 보석 먹으면 Gem만 got, 클리어하면 Clear got', () => {
+    expect(starConds(base).map((c) => c.state)).toEqual(['open', 'open', 'open'])
+    expect(starConds({ ...base, phase: 'run', moves: 1, gemsGot: 1 }).map((c) => c.state)).toEqual(['open', 'got', 'open'])
+    expect(starConds({ ...base, phase: 'cleared', moves: 1, ticks: 200, gemsGot: 1 }).map((c) => c.state)).toEqual(['got', 'got', 'got'])
+  })
+  it('par를 넘으면(수 또는 시간) Par는 lost — 결과 별(score.ts)과 같은 기준', () => {
+    expect(starConds({ ...base, phase: 'run', moves: 2 })[2].state).toBe('lost')
+    expect(starConds({ ...base, phase: 'run', moves: 1, ticks: Math.round(4.7 * 60) + 1 })[2].state).toBe('lost')
+    expect(starConds({ ...base, phase: 'cleared', moves: 1, ticks: Math.round(4.7 * 60) })[2].state).toBe('got')
+    expect(starConds({ ...base, par: null })[2].state).toBe('lost')
+  })
+  it('보석 없는 레벨: Gem은 클리어 때 got(결과 별과 같음)', () => {
+    expect(starConds({ ...base, gemTotal: 0 })[1].state).toBe('open')
+    expect(starConds({ ...base, gemTotal: 0, phase: 'cleared' })[1].state).toBe('got')
+  })
+  it('실제 해답 재생: 1-1 클리어 순간 Clear·Gem·Par가 got으로 바뀐다(모양 포함)', () => {
+    const level = lv('1-1')
+    const c = new SpillController(level, { now: () => 0 })
+    startAutoplay(c)
+    for (let k = 0; k < 3000 && c.phase !== 'cleared'; k++) c.advance(1)
+    const s = c.getState()
+    const conds = starConds({ phase: s.phase, gemsGot: s.gems.filter(Boolean).length, gemTotal: s.gems.length, moves: s.moves, ticks: s.tick, par: s.par ?? null })
+    expect(conds[0].state).toBe('got')
+    const html = renderToStaticMarkup(<StarConds conds={conds} wide={false} />)
+    expect(html).toMatch(/data-star="clear" data-state="got"[\s\S]*?sl-sp-star-face/)
+  })
+  it('모양이 다르다: open = 윤곽 1개, got = 채운 면 + 그늘 + 빛선, lost = 점선 윤곽 + 금(색만 바꾸기 금지)', () => {
+    const o = renderToStaticMarkup(<StarMark state="open" />)
+    const g = renderToStaticMarkup(<StarMark state="got" />)
+    const l = renderToStaticMarkup(<StarMark state="lost" />)
+    expect(o).toContain('sl-sp-star-open')
+    expect(o).not.toContain('sl-sp-star-face')
+    expect(g).toContain('sl-sp-star-face')
+    expect(g).toContain('sl-sp-star-shade')
+    expect(g).toContain('sl-sp-star-hi')
+    expect(l).toContain('sl-sp-star-crack')
+    // 세 모양의 SVG 요소 수가 서로 다르다(같은 도형에 색만 다른 오답을 떨어뜨림)
+    const n = (h: string) => (h.match(/<(path|rect)\b/g) ?? []).length
+    expect(new Set([n(o), n(g), n(l)]).size).toBe(3)
+    const css = readFileSync('src/ui-next/spill/spill.css', 'utf8')
+    expect(css).toMatch(/\.sl-sp-star-lost \{[^}]*stroke-dasharray/)
+  })
+  it('칩에 상태 이름이 접근 이름으로(색·모양을 못 보는 사람)', () => {
+    const html = renderToStaticMarkup(<StarConds conds={starConds({ ...base, phase: 'run', moves: 3 })} wide />)
+    expect(html).toContain('Par: 1 move in 4.7s, missed this run')
+    expect(html).toContain('Par<span class="sl-sp-star-d"> 1 · 4.7s</span>')
+  })
+})
+
+describe('③ 크기·재질 규칙(CSS 정적 검사 — 실측은 PR의 390 e2e)', () => {
+  const css = readFileSync('src/ui-next/spill/spill.css', 'utf8')
+  const rule = (sel: string) => {
+    const m = css.match(new RegExp(`(?:^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`))
+    if (!m) throw new Error(`no rule ${sel}`)
+    return m[1]
+  }
+  it('별 조건 글자 ≥13px(라벨·par 조건 둘 다)', () => {
+    for (const sel of ['.sl-sp-star-l', '.sl-sp-star-d']) {
+      const px = Number(rule(sel).match(/font-size:\s*(\d+)px/)![1])
+      expect(px, sel).toBeGreaterThanOrEqual(13)
+    }
+  })
+  it('Undo·Retry·속도 돌 지름 ≥48(누름 ≥44), 비활성은 opacity 없이 소켓 모양', () => {
+    const t = rule('.sl-sp-tool')
+    expect(Number(t.match(/\bwidth:\s*(\d+)px/)![1])).toBeGreaterThanOrEqual(48)
+    expect(Number(t.match(/\bheight:\s*(\d+)px/)![1])).toBeGreaterThanOrEqual(48)
+    const off = rule('.sl-sp-tool:disabled')
+    expect(off).not.toMatch(/opacity/)
+    expect(off).toMatch(/box-shadow:\s*var\(--sp-sunk\)/)
+    // 솟은 돌의 아랫턱(0 2px 0 …)이 비활성에는 없다 = 모양이 바뀐다
+    expect(off).not.toMatch(/--sp-stone-lift/)
+  })
+  it('누름 면에 기본 베이지 알약(var(--sl-lift)·bone-2 면) 없음', () => {
+    expect(css).not.toMatch(/var\(--sl-lift\)/)
+    for (const sel of ['.sl-sp-tool', '.sl-sp-verb', '.sl-sp-hdr .sl-icon-btn']) expect(rule(sel), sel).not.toMatch(/--sl-bone-2/)
+  })
+  it('World · Room 위 줄', () => {
+    expect(worldRoom('1-3')).toBe('World 1 · Room 3')
+    expect(worldRoom('No.42')).toBe('No.42')
+    expect(worldRoom(null)).toBeNull()
+  })
+  it('보석 칸(fixture 1개)', () => {
+    const html = renderToStaticMarkup(<GoalStrip goals={[]} gems={{ got: 1, total: 1 }} named />)
+    expect(html).toContain('aria-label="Gems 1 of 1"')
+    expect(html).toContain('data-state="done"')
+  })
+})

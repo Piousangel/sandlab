@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react'
 import type { LevelDef, Verb } from '@/lib/spill/level/define'
-import type { Speed } from '@/lib/spill/play/controller'
+import type { Phase, Speed } from '@/lib/spill/play/controller'
 import type { DockRow } from '@/lib/spill/client/dock'
 import type { RunAction, TrayVerb } from '@/lib/spill/client/view'
 import type { Layout, LayoutChrome } from '@/lib/spill/render/layout'
@@ -18,6 +18,8 @@ export interface SpillFrameProps {
   board: ReactNode
   goals: DockRow[]
   gems: { got: number; total: number }
+  /** 별 조건 칩(Clear·Gem·Par)의 재료 — HUD가 starConds로 상태(open·got·lost)를 낸다(카드 #163). */
+  stars: { phase: Phase; gemsGot: number; gemTotal: number; moves: number; ticks: number; par: { moves: number; secs: number } | null }
   /** 진행 줄(hudLine 형식). 1-1·1-2처럼 수를 숨기는 레벨은 null. */
   progress: { moves: number; par: { moves: number; secs: number } | null; over: boolean } | null
   message: { text: string; tone: 'info' | 'fail' } | null
@@ -50,7 +52,7 @@ export interface SpillFrameProps {
 
 export interface SpillHudKit {
   /** 보드 위·아래에 예약할 높이(computeLayout에 넘김). vw로 데스크톱 여부를 가른다. */
-  chrome(vw: number): LayoutChrome
+  chrome(vw: number, vh?: number, dpr?: number, safeBottom?: number): LayoutChrome
   Frame(p: SpillFrameProps): React.JSX.Element
 }
 
