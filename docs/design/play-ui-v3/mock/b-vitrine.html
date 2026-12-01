@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play UI v3 — B Vitrine</title>
+<!-- 카드 #159 방향 B「진열장(Vitrine)」: 레벨 = 호두나무 진열 상자에 넣은 표본, 월드 = 전시실 명판. 제품 코드 아님. -->
+<link rel="stylesheet" href="base.css">
+<style>
+/* ---------- 재질: 호두나무 진열 상자 ---------- */
+.case {
+  display: block; position: relative; padding: 8px 8px 0; border-radius: 14px;
+  background:
+    repeating-linear-gradient(92deg, rgba(255,255,255,.035) 0 1px, transparent 1px 5px, rgba(0,0,0,.06) 5px 6px, transparent 6px 11px),
+    linear-gradient(180deg, var(--v3-walnut-hi), var(--v3-walnut) 60%, #2A1A10);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.5), 0 2px 0 #1C120A, 0 16px 22px -14px rgba(30,16,6,.75);
+}
+.case .glass {
+  display: block; position: relative; overflow: hidden; border-radius: 6px; background: var(--sl-kiln);
+  box-shadow: 0 0 0 1.5px var(--v3-brass), 0 0 0 2.5px #1C120A, inset 0 4px 8px rgba(0,0,0,.65);
+}
+.case .glass img { width: 100%; height: auto; }
+.case .glass::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(118deg, rgba(255,255,255,.17) 0 22%, transparent 22.5% 70%, rgba(255,255,255,.06) 70.5% 76%, transparent 76.5%); }
+/* 황동 모서리 쇠 */
+.case .corner { position: absolute; width: 14px; height: 14px; border: 3px solid var(--v3-brass); filter: drop-shadow(0 1px 0 #1C120A); }
+.case .c1 { left: 3px; top: 3px; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
+.case .c2 { right: 3px; top: 3px; border-left: 0; border-bottom: 0; border-radius: 0 6px 0 0; }
+/* 아래 받침: 별 3개가 박힌 어두운 띠 */
+.case .plinth { display: flex; justify-content: center; gap: 4px; padding: 8px 0 9px; }
+
+/* ---------- 레벨 선택 ---------- */
+.page { max-width: 1180px; margin: 0 auto; padding: 0 16px 64px; }
+.hero { padding: 8px 0 0; }
+.hero h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.05; letter-spacing: -.03em; }
+.hero p { margin: 6px 0 0; color: var(--sl-ink-2); }
+.chapters { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; margin: 16px -16px 0; padding: 10px 16px; background: linear-gradient(180deg, var(--sl-bone) 70%, rgba(244,236,221,0)); }
+.chap {
+  display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 6px; border-radius: 999px; font-weight: 700; font-size: 14px; color: var(--sl-ink); text-decoration: none;
+  background: linear-gradient(180deg, #FBF5EA, var(--sl-bone-2)); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #CDBE9F;
+}
+.chap .no { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--v3-walnut); color: var(--v3-brass-hi); font-family: var(--mono); font-size: 13px; box-shadow: inset 0 0 0 1.5px var(--v3-brass); }
+.chap.on { background: linear-gradient(180deg, #4A2F1C, var(--v3-walnut)); color: var(--sl-on-kiln); box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 2px 0 #1C120A; }
+.chap small { font-family: var(--mono); font-weight: 500; font-size: 11px; opacity: .8; }
+
+/* 전시실 명판(월드 머리) */
+.room { margin-top: 18px; }
+.placard {
+  position: relative; display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; padding: 18px; border-radius: 18px; color: var(--sl-on-kiln); overflow: hidden;
+  background: radial-gradient(90% 120% at 100% 0%, rgba(201,150,63,.28), transparent 60%), repeating-linear-gradient(92deg, rgba(255,255,255,.03) 0 1px, transparent 1px 6px), linear-gradient(180deg, #43291A, #26170D);
+  box-shadow: inset 0 0 0 1px rgba(243,213,140,.25), inset 0 1px 0 rgba(255,255,255,.12), 0 18px 28px -18px rgba(30,16,6,.8);
+}
+.placard::before { content: ''; position: absolute; left: 18px; right: 18px; top: 10px; height: 1px; background: linear-gradient(90deg, transparent, var(--v3-brass), transparent); opacity: .7; }
+.placard .lbl { color: var(--v3-brass-hi); }
+.placard h2 { margin: 4px 0 4px; font-size: 30px; letter-spacing: -.03em; }
+.placard p { margin: 0; color: var(--sl-on-kiln-2); font-size: 14px; }
+.ring { position: relative; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; }
+.ring::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--v3-gold) calc(var(--p) * 1%), rgba(239,230,214,.12) 0); -webkit-mask: radial-gradient(circle, transparent 31px, #000 32px); mask: radial-gradient(circle, transparent 31px, #000 32px); }
+.ring::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: linear-gradient(180deg, #2A1A10, #1A0F08); box-shadow: inset 0 0 0 1px rgba(243,213,140,.35); }
+.ring .in { position: relative; z-index: 1; display: grid; justify-items: center; line-height: 1; font-family: var(--mono); font-size: 13px; color: var(--sl-on-kiln); }
+.ring .in b { font-family: var(--display); font-size: 20px; margin-top: 2px; }
+.pips { grid-column: 1 / -1; display: flex; gap: 4px; }
+.pips i { flex: 1; height: 6px; border-radius: 3px; background: rgba(239,230,214,.12); }
+.pips i[data-s="1"] { background: linear-gradient(90deg, var(--v3-gold) 33%, rgba(239,230,214,.12) 33%); }
+.pips i[data-s="2"] { background: linear-gradient(90deg, var(--v3-gold) 66%, rgba(239,230,214,.12) 66%); }
+.pips i[data-s="3"] { background: var(--v3-gold); box-shadow: 0 0 6px rgba(242,180,65,.6); }
+.placard.locked { background: linear-gradient(180deg, #5A5048, #3B342E); }
+.placard.locked .unlock { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 700; font-size: 14px; color: var(--sl-on-kiln); }
+.placard.locked .unlock .tube { width: 120px; height: 8px; border-radius: 9px; background: rgba(239,230,214,.15); overflow: hidden; }
+.placard.locked .unlock .tube i { display: block; height: 100%; width: 85%; background: var(--v3-gold); }
+
+.shelf { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; }
+.cell { position: relative; text-decoration: none; color: inherit; display: block; }
+.cell .tag { display: flex; align-items: baseline; gap: 6px; margin-top: 10px; font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
+.cell .tag .id { font-family: var(--mono); font-weight: 500; font-size: 11px; color: var(--sl-ink-2); padding: 2px 5px; border-radius: 4px; background: var(--sl-bone-2); }
+.cell.done .case { background: repeating-linear-gradient(92deg, rgba(255,255,255,.035) 0 1px, transparent 1px 5px), linear-gradient(180deg, #6A4527, #3E2817 60%, #2A1A10); }
+.cell.done .case .corner { border-color: var(--v3-gold); }
+.cell.done .ribbon { position: absolute; right: -4px; top: 14px; z-index: 2; padding: 3px 8px 3px 10px; background: linear-gradient(180deg, #F7CF6E, #D9962A); color: #3A2208; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 50%); box-shadow: 0 2px 0 #7C5217; }
+.cell.next .case { box-shadow: 0 0 0 3px var(--sl-bone), 0 0 0 5px var(--sl-ember), 0 0 30px 4px rgba(224,112,42,.4), 0 16px 22px -14px rgba(30,16,6,.75); }
+.cell.next .playbtn {
+  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 2; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px 0 14px; border-radius: 999px;
+  background: linear-gradient(180deg, #E8772F, var(--sl-ember) 55%, #A9430B); color: #fff; font-weight: 700; font-size: 16px; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 var(--sl-ember-edge), 0 8px 18px rgba(0,0,0,.5);
+}
+.cell.locked .case { background: linear-gradient(180deg, #6B625A, #4A433D); }
+.cell.locked .case .corner { border-color: #9E958A; }
+.cell.locked .glass img { filter: grayscale(1) brightness(.6) blur(2.5px); transform: scale(1.06); }
+.cell.locked .glass::before { content: ''; position: absolute; inset: 0; z-index: 1; background: repeating-linear-gradient(135deg, rgba(255,255,255,.05) 0 2px, transparent 2px 6px); }
+.cell.locked .v3-lock { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; filter: drop-shadow(0 4px 3px rgba(0,0,0,.5)); }
+.cell.locked .tag { color: var(--sl-ink-2); }
+.cell.soon .case { background: repeating-linear-gradient(135deg, #EFE6D4 0 10px, #E6DAC4 10px 20px); box-shadow: inset 0 0 0 1.5px #CDBE9F; padding-bottom: 8px; }
+.cell.soon .glass { background: transparent; box-shadow: none; aspect-ratio: 2/3; display: grid; place-items: center; }
+.cell.soon .glass::after { display: none; }
+@media (min-width: 1024px) {
+  .page { padding: 0 32px 80px; display: grid; grid-template-columns: 260px 1fr; gap: 0 40px; }
+  .hero { grid-column: 1 / -1; padding-top: 24px; }
+  .hero h1 { font-size: 56px; }
+  .chapters { grid-column: 1; grid-row: 2 / span 2; position: sticky; top: 16px; align-self: start; flex-direction: column; margin: 28px 0 0; padding: 0; background: none; }
+  .chap { height: 64px; border-radius: 16px; padding: 0 16px 0 10px; font-size: 16px; }
+  .chap .no { width: 40px; height: 40px; font-size: 15px; }
+  .chap span:last-child { margin-left: auto; }
+  .room { grid-column: 2; margin-top: 28px; }
+  .placard { padding: 24px 28px; grid-template-columns: 1fr auto; }
+  .placard h2 { font-size: 40px; }
+  .ring { width: 104px; height: 104px; } .ring::before { -webkit-mask: radial-gradient(circle, transparent 41px, #000 42px); mask: radial-gradient(circle, transparent 41px, #000 42px); }
+  .shelf { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px 18px; }
+}
+
+/* ---------- 플레이 HUD ---------- */
+.play { min-height: 100vh; display: flex; flex-direction: column; background: var(--sl-bone); }
+.topbar { display: grid; grid-template-columns: 44px 1fr 44px 44px; gap: 6px; align-items: center; padding: 10px 12px 8px; }
+.ib { width: 44px; height: 44px; border-radius: 12px; border: 0; display: grid; place-items: center; color: var(--sl-ink); background: linear-gradient(180deg, #FBF5EA, var(--sl-bone-2)); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #CDBE9F; }
+.topbar h1 { margin: 0; font-size: 20px; line-height: 1.1; letter-spacing: -.02em; display: flex; align-items: baseline; gap: 8px; }
+.topbar h1 .id { font-family: var(--mono); font-weight: 500; font-size: 12px; color: var(--sl-ink-2); }
+.cabinet { flex: 1; display: flex; flex-direction: column; margin: 0 12px; border-radius: 22px; padding: 10px; background: repeating-linear-gradient(92deg, rgba(255,255,255,.03) 0 1px, transparent 1px 6px), linear-gradient(180deg, #4A2F1C, #26170D); box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 2px 0 #1C120A, 0 18px 30px -18px rgba(30,16,6,.8); }
+.dials { display: flex; gap: 8px; padding: 2px 2px 10px; }
+.dial { flex: 1; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 14px; background: rgba(0,0,0,.28); box-shadow: inset 0 0 0 1px rgba(243,213,140,.22); color: var(--sl-on-kiln); }
+.dial .ringS { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#6FC3FF calc(var(--p) * 1%), rgba(239,230,214,.14) 0); }
+.dial .ringS::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: #1E140C; box-shadow: inset 0 0 0 1px rgba(243,213,140,.3); }
+.dial .ringS svg { position: relative; }
+.dial b { font-size: 14px; display: block; }
+.dial small { font-family: var(--mono); font-size: 12px; color: var(--sl-on-kiln-2); }
+.dial.gem { flex: 0 0 auto; }
+.cabinet .glassB { flex: 1; display: grid; place-items: center; border-radius: 10px; background: #0B0907; box-shadow: 0 0 0 1.5px var(--v3-brass), inset 0 4px 10px rgba(0,0,0,.7); padding: 8px; }
+.cabinet .glassB img { height: calc(100vh - 330px); max-width: 100%; width: auto; object-fit: contain; border-radius: 4px; }
+.starsline { display: flex; justify-content: center; gap: 16px; padding: 10px 0 2px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--sl-on-kiln-2); }
+.starsline span { display: inline-flex; gap: 5px; align-items: center; }
+.dock { display: flex; align-items: center; gap: 8px; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
+.verb { display: inline-flex; align-items: center; gap: 8px; height: 56px; padding: 0 16px 0 10px; border-radius: 16px; border: 0; font: 700 16px var(--display); color: var(--sl-ink); background: linear-gradient(180deg, #FFF8EA, #EEE1C8); box-shadow: inset 0 0 0 2px var(--v3-walnut), 0 2px 0 #1C120A; }
+.dock .ib { width: 48px; height: 48px; }
+.dock .ib.off { opacity: .45; }
+.go { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 56px; padding: 0 24px 0 20px; border-radius: 16px; border: 0; font: 700 19px var(--display); color: #fff; background: linear-gradient(180deg, #E8772F, var(--sl-ember) 55%, #A9430B); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 0 var(--sl-ember-edge), 0 14px 18px -10px rgba(142,58,8,.8); }
+.side { display: none; }
+@media (min-width: 1024px) {
+  .play { display: grid; grid-template-columns: 1fr 380px; grid-template-rows: auto 1fr auto; height: 100vh; }
+  .topbar { padding: 16px 32px 10px; grid-template-columns: 48px 1fr 48px 48px; }
+  .topbar h1 { font-size: 26px; }
+  .cabinet { margin: 0 auto; width: 660px; }
+  .cabinet .glassB img { height: calc(100vh - 340px); }
+  .dock { justify-content: center; } .dock .go { margin-left: 24px; }
+  .side { display: block; position: fixed; top: 0; right: 0; bottom: 0; width: 380px; padding: 28px; color: var(--sl-on-kiln); background: repeating-linear-gradient(92deg, rgba(255,255,255,.025) 0 1px, transparent 1px 6px), linear-gradient(180deg, #3A2618, #24160D); }
+  .side .lbl { color: var(--v3-brass-hi); }
+  .side h3 { margin: 22px 0 8px; font-size: 18px; }
+  .side p { color: var(--sl-on-kiln-2); line-height: 1.55; }
+  .side ul { list-style: none; margin: 0; padding: 0; }
+  .side li { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(243,213,140,.15); color: var(--sl-on-kiln); }
+}
+
+/* ---------- 결과 시트: 표본 명찰 ---------- */
+.dim { position: fixed; inset: 0; background: rgba(20,12,6,.6); }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; border-radius: 26px 26px 0 0; overflow: hidden; background: #F8F0E0; box-shadow: 0 -20px 40px -20px rgba(0,0,0,.6); }
+.sheet .band { position: relative; padding: 18px 18px 20px; text-align: center; color: var(--sl-on-kiln); background: radial-gradient(70% 90% at 50% 100%, rgba(242,180,65,.35), transparent 70%), repeating-linear-gradient(92deg, rgba(255,255,255,.03) 0 1px, transparent 1px 6px), linear-gradient(180deg, #4A2F1C, #26170D); }
+.sheet .band .lbl { color: var(--v3-brass-hi); }
+.sheet .band h2 { margin: 4px 0 12px; font-size: 26px; letter-spacing: -.02em; }
+.sheet .trio { display: flex; justify-content: center; align-items: flex-end; gap: 10px; }
+.sheet .trio span { display: grid; place-items: center; width: 82px; height: 82px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #2E1D10, #170D06); box-shadow: inset 0 0 0 2px var(--v3-brass), inset 0 4px 10px rgba(0,0,0,.6), 0 2px 0 #1C120A; }
+.sheet .trio span:nth-child(2) { width: 100px; height: 100px; }
+.seal { position: absolute; right: 16px; top: 16px; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; transform: rotate(-14deg); background: radial-gradient(circle at 35% 30%, #E8772F, #A9430B 70%); box-shadow: inset 0 0 0 3px rgba(255,255,255,.25), inset 0 0 0 6px #A9430B, 0 3px 0 #6E2A05; color: #fff; font-family: var(--mono); font-size: 9px; letter-spacing: .1em; text-align: center; line-height: 1.2; text-transform: uppercase; }
+.ledger { padding: 14px 20px 4px; }
+.ledger div { display: flex; align-items: baseline; gap: 8px; padding: 9px 0; font-size: 16px; }
+.ledger div::after { content: ''; order: 1; flex: 1; border-bottom: 2px dotted #CDBE9F; }
+.ledger .k { order: 0; color: var(--sl-ink-2); display: inline-flex; gap: 8px; align-items: center; }
+.ledger .v { order: 2; font-weight: 700; }
+.ledger .p { order: 3; font-family: var(--mono); font-size: 12px; color: #2E6B45; display: inline-flex; gap: 4px; align-items: center; }
+.acts { padding: 8px 18px calc(18px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.acts .main { grid-column: 1 / -1; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #fff; font-weight: 700; font-size: 18px; text-decoration: none; background: linear-gradient(180deg, #E8772F, var(--sl-ember) 55%, #A9430B); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 0 var(--sl-ember-edge); }
+.acts button { height: 48px; border-radius: 12px; border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 700 14px var(--display); color: var(--sl-ink); background: linear-gradient(180deg, #FFFBF2, #EDE1CA); box-shadow: inset 0 1px 0 #fff, 0 2px 0 #C8B79A; }
+@media (min-width: 1024px) { .sheet { left: 50%; right: auto; bottom: 50%; width: 500px; transform: translate(-50%, 50%); border-radius: 26px; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="shared.js"></script>
+<script>
+const { worlds, next, thumb, star, lock, gem, pot, hourglass, icon, shovel, pour, screen } = V3
+const app = document.getElementById('app')
+const stars3 = (n, s, dark) => [0, 1, 2].map((i) => star(i < n, s, { dark })).join('')
+function select() {
+  const desk = innerWidth >= 1024
+  let h = `<header class="site"><span class="logo">SANDLAB<b>.</b></span><nav><span>Pour</span><span>Solve</span><span>Browse</span><span>Learn</span></nav><span class="daily">Daily · 19:02</span></header>
+  <main class="page"><section class="hero"><div class="lbl">Solve</div><h1>Sandlab Spill</h1><p>Dig, then pour. Each room is one idea about how things fall.</p></section>
+  <nav class="chapters" aria-label="Worlds">${worlds.map((w, i) => `<a class="chap ${i ? '' : 'on'}" href="#w${w.n}"><span class="no">${w.n}</span>${w.name} <span><small>${w.lock ? '' : `${w.got}/${w.total}`}</small>${w.lock ? lock(22) : ''}</span></a>`).join('')}</nav>`
+  for (const w of worlds) {
+    const pct = Math.round((w.got / w.total) * 100)
+    h += `<section class="room" id="w${w.n}"><div class="placard ${w.lock ? 'locked' : ''}"><div><div class="lbl">World ${w.n} · ${w.levels.length} rooms</div><h2>${w.name}</h2><p>${w.blurb}</p>
+      ${w.lock ? `<span class="unlock">${lock(24)} ${w.lock} <span class="tube"><i></i></span> 17/20</span>` : ''}</div>
+      ${w.lock ? '' : `<div class="ring" style="--p:${pct}"><span class="in">${star(true, 18)}<b>${w.got}</b>of ${w.total}</span></div><div class="pips">${w.levels.map((l) => `<i data-s="${l.stars}"></i>`).join('')}</div>`}
+    </div><ol class="shelf">`
+    for (const l of w.levels) {
+      const st = !l.open ? 'locked' : l.id === next ? 'next' : l.stars === 3 ? 'done' : ''
+      h += `<li><a class="cell ${st}" href="#" aria-label="${l.id} ${l.name}${l.open ? `, ${l.stars} of 3 stars` : ', locked'}">
+        ${st === 'done' ? '<span class="ribbon">Mastered</span>' : ''}
+        <span class="case"><span class="corner c1"></span><span class="corner c2"></span>
+          <span class="glass"><img class="px" src="${thumb(l.id)}" width="160" height="240" alt="" loading="lazy">${l.open ? '' : lock(desk ? 46 : 42)}</span>
+          <span class="plinth">${l.open ? stars3(l.stars, desk ? 22 : 24, true) : `<span class="lbl" style="color:var(--sl-on-kiln-2);line-height:24px">Locked</span>`}</span></span>
+        ${st === 'next' ? `<span class="playbtn">${pour(18)} Play</span>` : ''}
+        <span class="tag"><span class="id">${l.id}</span>${l.name}</span></a></li>`
+    }
+    for (let i = 0; i < (w.soon || 0); i++) h += `<li><div class="cell soon"><span class="case"><span class="glass">${hourglass(32)}</span></span><span class="tag"><span class="id">Soon</span>More rooms</span></div></li>`
+    h += '</ol></section>'
+  }
+  app.innerHTML = h + '</main>'
+}
+function hud(done) {
+  app.innerHTML = `<main class="play">
+    <div class="topbar"><button class="ib" aria-label="Back">${icon('back')}</button><h1>First Drop <span class="id">1-1</span></h1><button class="ib" aria-label="Sound">${icon('sound', 20)}</button><button class="ib" aria-label="Menu">${icon('menu', 20)}</button></div>
+    <div class="cabinet">
+      <div class="dials"><div class="dial"><span class="ringS" style="--p:${done ? 100 : 0}">${pot(done ? 1 : 0, 30)}</span><span><b>Fill the pot</b><small>${done ? 300 : 0} / 300 water</small></span></div>
+        <div class="dial gem"><span class="ringS" style="--p:${done ? 100 : 0}">${gem(22, done)}</span><span><b>Gem</b><small>${done ? 1 : 0} / 1</small></span></div></div>
+      <div class="glassB"><img class="px" src="${thumb('1-1')}" width="160" height="240" alt="Level board"></div>
+      <div class="starsline"><span>${star(true, 14)} Clear</span><span>${star(true, 14)} Gem</span><span>${star(true, 14)} Par 1 · 4.7s</span></div>
+    </div>
+    <div class="dock"><button class="verb">${shovel(30)} Dig</button><button class="ib off" aria-label="Undo">${icon('undo', 20)}</button><button class="ib" aria-label="Retry">${icon('retry', 20)}</button><button class="ib" aria-label="Speed" style="font-family:var(--mono)">1×</button><button class="go">${pour(24)} Run</button></div>
+    <aside class="side"><div class="lbl">Room notes</div><h3>How to win</h3><ul><li>${pot(0, 28)} Fill the pot with 300 cells of water</li><li>${gem(22)} Pick up the gem on the way</li><li>${icon('clock', 22)} Par: 1 move in 4.7s</li></ul><h3>How to play</h3><p>Drag a straight line through dirt to dig, up to 4 tiles. Press Run and watch it fall. Undo is free before you run.</p></aside>
+  </main>`
+  if (!done) return
+  app.insertAdjacentHTML('beforeend', `<div class="dim"></div><section class="sheet" role="dialog" aria-label="Room cleared">
+    <div class="band"><div class="lbl">1-1 · World 1</div><h2>First Drop, solved</h2>
+      <div class="trio"><span>${star(true, 56)}</span><span>${star(true, 72)}</span><span>${star(true, 56)}</span></div>
+      <div class="seal">Best<br>run</div></div>
+    <div class="ledger"><div><span class="k">${icon('hand', 18)} Moves</span><span class="v">1</span><span class="p">${icon('check', 13)} par 1</span></div>
+      <div><span class="k">${icon('clock', 18)} Time</span><span class="v">4.1s</span><span class="p">${icon('check', 13)} par 4.7s</span></div>
+      <div><span class="k">${gem(18)} Gem</span><span class="v">1 / 1</span><span class="p">${icon('check', 13)} found</span></div></div>
+    <div class="acts"><a class="main" href="#">Next room · 1-2 Detour ${icon('next', 20)}</a><button>${icon('share', 18)} Share</button><button>${icon('copy', 18)} Copy</button><button>${icon('retry', 18)} Replay</button></div>
+  </section>`)
+}
+screen === 'select' ? select() : hud(screen === 'result')
+</script>
+</body>
+</html>

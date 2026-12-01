@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play UI v3 — A Dune Trail</title>
+<!-- 카드 #159 방향 A「모래 길(Dune Trail)」: 월드 = 지층 단면 위 길, 레벨 = 사암 액자에 끼운 보드. 제품 코드 아님. -->
+<link rel="stylesheet" href="base.css">
+<style>
+/* ---------- 재질: 사암 액자(보드 썸네일·플레이 보드 공용) ---------- */
+.frame {
+  display: block; position: relative; border-radius: 14px; padding: 7px;
+  background:
+    radial-gradient(120% 60% at 30% 0%, rgba(255,255,255,.55), transparent 60%),
+    repeating-linear-gradient(176deg, rgba(140,98,50,.10) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, var(--v3-sand-hi), var(--v3-sand) 45%, var(--v3-sand-lo));
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.8), inset 0 -2px 0 rgba(108,70,30,.45), 0 1px 0 #8C6232, 0 10px 18px -10px rgba(60,36,12,.65);
+}
+.frame .well {
+  display: block; position: relative; border-radius: 8px; overflow: hidden; background: var(--sl-kiln);
+  box-shadow: inset 0 0 0 1.5px #5E3F1C, inset 0 3px 6px rgba(0,0,0,.6);
+}
+.frame .well img { width: 100%; height: auto; }
+/* 유리 반사 한 줄(블러 없이 그라데이션) */
+.frame .well::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, rgba(255,255,255,.16) 0 18%, transparent 18.5% 60%, rgba(255,255,255,.05) 60.5% 66%, transparent 66.5%);
+}
+
+/* ---------- 레벨 선택 ---------- */
+.page { max-width: 1120px; margin: 0 auto; padding: 0 16px 64px; }
+.hero { padding: 8px 0 0; }
+.hero h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.05; letter-spacing: -.03em; }
+.hero p { margin: 6px 0 0; color: var(--sl-ink-2); font-size: 16px; }
+
+/* 이어하기 카드: 다음 방 썸네일 + 주 행동 */
+.resume {
+  color: inherit; text-decoration: none;
+  margin-top: 18px; display: grid; grid-template-columns: 76px 1fr; gap: 14px; align-items: center;
+  padding: 12px; border-radius: 18px; background: linear-gradient(180deg, #FBF5EA, var(--sl-bone-2));
+  box-shadow: inset 0 1px 0 #fff, 0 1px 0 var(--sl-bone-line), 0 14px 24px -18px rgba(60,36,12,.6);
+}
+.resume .frame { padding: 4px; border-radius: 10px; }
+.resume .frame .well { border-radius: 6px; }
+.resume .meta .lbl { color: var(--sl-ember-edge); }
+.resume h2 { margin: 2px 0 10px; font-size: 21px; letter-spacing: -.02em; }
+.cta {
+  display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px 0 16px; border-radius: 12px;
+  background: linear-gradient(180deg, #E0702A, var(--sl-ember) 55%, #B0470C); color: #fff; font-weight: 700; font-size: 17px; text-decoration: none;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 var(--sl-ember-edge), 0 10px 16px -10px rgba(142,58,8,.8);
+}
+
+/* 월드 머리: 지층 단면 간판 */
+.world { margin-top: 28px; }
+.wbanner {
+  position: relative; overflow: hidden; border-radius: 20px; padding: 18px 18px 16px; color: #2A1A0A; min-height: 132px;
+  background: linear-gradient(180deg, #F9E9C6 0%, #F2D9A6 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 1px 0 #B98C4E, 0 16px 28px -20px rgba(60,36,12,.7);
+}
+.wbanner svg.strata { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 70px; }
+.wbanner .num {
+  position: absolute; right: 14px; top: -14px; font-size: 128px; font-weight: 700; line-height: 1; letter-spacing: -.06em;
+  color: transparent; -webkit-text-stroke: 1.5px rgba(124,82,23,.35);
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(185,140,78,.25)); -webkit-background-clip: text; background-clip: text;
+}
+.wbanner .lbl { color: #7C5217; }
+.wbanner h2 { position: relative; margin: 4px 0 2px; font-size: 30px; letter-spacing: -.03em; }
+.wbanner p { position: relative; margin: 0; font-size: 14px; color: #5E4020; max-width: 22em; }
+.wprog { position: relative; margin-top: 14px; display: flex; align-items: center; gap: 10px; }
+.wprog .tube {
+  flex: 1; max-width: 260px; height: 14px; border-radius: 999px; background: rgba(42,26,10,.18);
+  box-shadow: inset 0 2px 3px rgba(42,26,10,.35), 0 1px 0 rgba(255,255,255,.6); overflow: hidden;
+}
+.wprog .tube i {
+  display: block; height: 100%; border-radius: 999px;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.25) 0 2px, transparent 2px 5px), linear-gradient(180deg, #FFD976, #E09A2A 60%, #B86F14);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6);
+}
+.wprog b { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+.wbanner.locked { background: linear-gradient(180deg, #E9E1D2, #D8CCB6); color: #3E352B; }
+.wbanner.locked .unlock { position: relative; display: inline-flex; gap: 8px; align-items: center; margin-top: 12px; padding: 6px 12px 6px 6px; border-radius: 999px; background: rgba(255,255,255,.55); font-weight: 700; font-size: 14px; }
+
+/* 길(지도) */
+.trail { position: relative; margin-top: 8px; }
+.trail svg.path { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.node { position: absolute; width: 108px; transform: translate(-50%, -50%); text-decoration: none; color: inherit; text-align: center; }
+.node .crown { display: flex; justify-content: center; align-items: flex-end; gap: 1px; height: 30px; margin-bottom: 2px; }
+.node .crown .v3-star:nth-child(2) { transform: translateY(-6px); }
+.node .frame { width: 84px; margin: 0 auto; padding: 5px; border-radius: 12px; }
+.node .frame .well { border-radius: 7px; }
+.node .plate {
+  display: inline-flex; align-items: baseline; gap: 6px; margin-top: 8px; padding: 4px 10px; border-radius: 8px; max-width: 120px;
+  background: linear-gradient(180deg, #FBF5EA, #EADFCB); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #C8B79A, 0 4px 8px -6px rgba(60,36,12,.6);
+  font-weight: 700; font-size: 13px; white-space: nowrap;
+}
+.node .plate .id { font-family: var(--mono); font-weight: 500; font-size: 11px; color: var(--sl-ink-2); }
+.node.done .frame { background: radial-gradient(120% 60% at 30% 0%, rgba(255,255,255,.6), transparent 60%), linear-gradient(180deg, #FFE9A8, #E8B652 50%, #B07A22); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.8), inset 0 -2px 0 rgba(108,70,30,.5), 0 1px 0 #7C5217, 0 10px 18px -10px rgba(60,36,12,.7); }
+.node.next .frame { transform: scale(1.12); box-shadow: 0 0 0 3px var(--sl-bone), 0 0 0 6px var(--sl-ember), 0 0 26px 6px rgba(224,112,42,.45), 0 12px 20px -10px rgba(60,36,12,.7); animation: breathe 2.4s ease-in-out infinite; }
+.node.next .flag {
+  position: absolute; left: 50%; top: -6px; transform: translateX(-50%); z-index: 2; white-space: nowrap;
+  padding: 4px 10px 5px; border-radius: 8px; background: var(--sl-ember); color: #fff; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  box-shadow: 0 2px 0 var(--sl-ember-edge);
+}
+.node.next .flag::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--sl-ember); }
+.node.next .crown { visibility: hidden; }
+.node.locked .frame { background: linear-gradient(180deg, #E6DDCD, #C9BBA2); }
+.node.locked .well img { filter: grayscale(1) brightness(.55) contrast(.8) blur(1.2px); }
+.node.locked .v3-lock { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; filter: drop-shadow(0 3px 2px rgba(0,0,0,.4)); }
+.node.locked .plate { color: var(--sl-ink-2); }
+.node.soon .frame { background: repeating-linear-gradient(135deg, #EFE6D4 0 8px, #E6DAC4 8px 16px); box-shadow: inset 0 0 0 1.5px #CDBE9F; }
+.node.soon .well { background: transparent; box-shadow: none; aspect-ratio: 2/3; display: grid; place-items: center; }
+.node.soon .well::after { display: none; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 3px var(--sl-bone), 0 0 0 6px var(--sl-ember), 0 0 34px 10px rgba(224,112,42,.55), 0 12px 20px -10px rgba(60,36,12,.7); } }
+@media (prefers-reduced-motion: reduce) { .node.next .frame { animation: none; } }
+
+@media (min-width: 1024px) {
+  .page { padding: 0 32px 80px; }
+  .hero { display: grid; grid-template-columns: 1fr 440px; gap: 32px; align-items: end; padding-top: 24px; }
+  .hero h1 { font-size: 56px; }
+  .hero p { font-size: 18px; }
+  .resume { margin-top: 0; }
+  .world { margin-top: 40px; }
+  .wbanner { padding: 26px 32px 22px; min-height: 150px; }
+  .wbanner h2 { font-size: 40px; }
+  .wbanner .num { font-size: 180px; top: -26px; right: 40px; }
+  .node { width: 140px; }
+  .node .frame { width: 104px; }
+  .node .plate { font-size: 14px; max-width: 150px; }
+}
+
+/* ---------- 플레이 HUD ---------- */
+.play { min-height: 100vh; display: flex; flex-direction: column; }
+.ph { display: grid; grid-template-columns: 44px 1fr 44px 44px; align-items: center; gap: 6px; padding: 10px 12px 6px; }
+.stone {
+  width: 44px; height: 44px; border-radius: 14px; border: 0; display: grid; place-items: center; color: var(--sl-ink);
+  background: linear-gradient(180deg, #FBF5EA, #E6D9C1); box-shadow: inset 0 1px 0 #fff, 0 2px 0 #C8B79A, 0 6px 10px -8px rgba(60,36,12,.6);
+}
+.ph .title { text-align: center; }
+.ph .title .lbl { font-size: 10px; }
+.ph .title h1 { margin: 0; font-size: 20px; letter-spacing: -.02em; line-height: 1.1; }
+.goals { display: flex; gap: 8px; padding: 6px 12px 10px; }
+.gauge {
+  flex: 1; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 16px;
+  background: linear-gradient(180deg, #FBF5EA, var(--sl-bone-2)); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #CDBE9F, 0 8px 14px -12px rgba(60,36,12,.6);
+}
+.gauge .txt { flex: 1; min-width: 0; }
+.gauge .txt b { display: block; font-size: 14px; line-height: 1.1; }
+.gauge .bar { margin-top: 5px; height: 8px; border-radius: 99px; background: rgba(42,26,10,.14); box-shadow: inset 0 1px 2px rgba(42,26,10,.3); overflow: hidden; }
+.gauge .bar i { display: block; height: 100%; width: 0; background: linear-gradient(180deg, #9ED8FF, #2E6FD9); }
+.gauge .num { font-family: var(--mono); font-size: 13px; color: var(--sl-ink-2); }
+.gauge.small { flex: 0 0 auto; padding-right: 14px; }
+.par { display: flex; justify-content: center; gap: 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; color: var(--sl-ink-2); text-transform: uppercase; padding-bottom: 8px; }
+.par span { display: inline-flex; align-items: center; gap: 6px; }
+.par .v3-star { vertical-align: middle; }
+.boardwrap { flex: 1; display: grid; place-items: center; padding: 4px 16px 12px; }
+.boardwrap .frame { width: min(100%, calc((100vh - 290px) * 2 / 3)); padding: 10px; border-radius: 22px; }
+.boardwrap .frame .well { border-radius: 12px; }
+.boardwrap .frame .well::after { display: none; } /* 플레이 보드는 반사 없음(보드 가림 0) */
+.tray {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #E9D8B6, #D9C095); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 -1px 0 #B98C4E, 0 -12px 24px -18px rgba(60,36,12,.6);
+  border-radius: 22px 22px 0 0;
+}
+.tool {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 64px; height: 60px; border-radius: 16px; border: 0;
+  background: linear-gradient(180deg, #FFF8EA, #EBDDC4); color: var(--sl-ink); font: 700 12px var(--display);
+  box-shadow: inset 0 0 0 2px var(--sl-ember), inset 0 3px 4px rgba(60,36,12,.18), 0 1px 0 #fff;
+}
+.tray .stone { width: 48px; height: 48px; border-radius: 50%; }
+.tray .stone.off { opacity: .45; }
+.speed { font-family: var(--mono); font-size: 13px; }
+.run {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 26px 0 22px; border-radius: 18px; border: 0;
+  background: linear-gradient(180deg, #E8772F, var(--sl-ember) 55%, #A9430B); color: #fff; font: 700 20px var(--display);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 0 var(--sl-ember-edge), 0 14px 18px -10px rgba(142,58,8,.8);
+}
+.aside { display: none; }
+@media (min-width: 1024px) {
+  .play { display: grid; grid-template-columns: 1fr 380px; grid-template-rows: auto auto 1fr auto; height: 100vh; }
+  .ph, .goals, .par, .boardwrap, .tray { grid-column: 1; }
+  .ph { padding: 16px 32px 6px; grid-template-columns: 48px 1fr 48px 48px; }
+  .ph .title h1 { font-size: 26px; }
+  .goals { justify-content: center; }
+  .goals .gauge { flex: 0 0 300px; } .goals .gauge.small { flex: 0 0 auto; }
+  .boardwrap .frame { width: calc((100vh - 300px) * 2 / 3); }
+  .tray { justify-content: center; border-radius: 22px; margin: 0 auto 18px; width: 640px; }
+  .aside { display: block; position: fixed; top: 0; right: 0; bottom: 0; width: 380px; padding: 28px 28px; background: linear-gradient(180deg, #EFE3CC, #E6D6B8); box-shadow: inset 1px 0 0 #D2C09F; overflow: auto; }
+  .aside h3 { margin: 22px 0 8px; font-size: 18px; }
+  .aside p, .aside li { color: var(--sl-ink-2); font-size: 15px; line-height: 1.55; }
+  .aside ul { padding-left: 0; list-style: none; margin: 0; }
+  .aside li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed #CDBE9F; }
+}
+
+/* ---------- 결과 시트 ---------- */
+.dim { position: fixed; inset: 0; background: rgba(26,16,6,.55); }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; padding: 0 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; text-align: center;
+  background: radial-gradient(120% 50% at 50% 0%, #FFF8E8, transparent 70%), linear-gradient(180deg, #F8EEDC, #EADBBE);
+  box-shadow: inset 0 1px 0 #fff, 0 -20px 40px -20px rgba(0,0,0,.6);
+}
+.sheet .grab { width: 44px; height: 5px; border-radius: 9px; background: #CDBE9F; margin: 10px auto 0; }
+.burst { position: relative; height: 128px; margin-top: 4px; }
+.burst::before {
+  content: ''; position: absolute; left: 50%; top: 56%; width: 300px; height: 300px; transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, rgba(242,180,65,.28) 0 6deg, transparent 6deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 62%); mask: radial-gradient(circle, #000 18%, transparent 62%);
+}
+.burst .s { position: absolute; top: 34px; filter: drop-shadow(0 6px 6px rgba(107,58,12,.35)); }
+.burst .s1 { left: calc(50% - 118px); top: 46px; transform: rotate(-12deg); }
+.burst .s2 { left: calc(50% - 46px); top: 4px; }
+.burst .s3 { left: calc(50% + 46px); top: 46px; transform: rotate(12deg); }
+.ribbon {
+  position: relative; display: inline-block; margin-top: -6px; padding: 8px 34px 10px; color: #fff; font-weight: 700; font-size: 22px; letter-spacing: -.01em;
+  background: linear-gradient(180deg, #E8772F, var(--sl-ember) 60%, #A9430B);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%, 14px 50%);
+}
+.sheet .sub { margin: 8px 0 0; color: var(--sl-ink-2); font-size: 15px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 14px; }
+.stat {
+  padding: 10px 6px 9px; border-radius: 14px; background: linear-gradient(180deg, #FFFBF2, #F1E6D0);
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px #DCCDB0, 0 6px 10px -8px rgba(60,36,12,.5);
+}
+.stat .k { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--sl-ink-2); }
+.stat .v { font-size: 22px; font-weight: 700; margin-top: 2px; display: flex; justify-content: center; align-items: center; gap: 6px; }
+.stat .p { font-family: var(--mono); font-size: 11px; color: #2E6B45; margin-top: 2px; }
+.sheet .cta { width: 100%; justify-content: center; height: 56px; font-size: 18px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+.btn2 {
+  height: 48px; border-radius: 12px; border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--sl-ink); font: 700 14px var(--display);
+  background: linear-gradient(180deg, #FFFBF2, #EDE1CA); box-shadow: inset 0 1px 0 #fff, 0 2px 0 #C8B79A;
+}
+@media (min-width: 1024px) {
+  .sheet { left: 50%; right: auto; bottom: 50%; width: 500px; transform: translate(-50%, 50%); border-radius: 28px; padding-bottom: 22px; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="shared.js"></script>
+<script>
+const { worlds, next, thumb, star, lock, gem, pot, hourglass, icon, shovel, pour, screen } = V3
+const app = document.getElementById('app')
+const stars3 = (n, s = 22, dark) => [0, 1, 2].map((i) => star(i < n, s, { dark })).join('')
+const strata = `<svg class="strata" viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M0 26 C60 14 110 34 170 22 S300 8 400 24 V70 H0z" fill="#E9C788"/>
+  <path d="M0 38 C70 28 130 46 200 36 S320 26 400 38 V70 H0z" fill="#D9AC66"/>
+  <path d="M0 50 C80 42 150 58 230 48 S340 42 400 52 V70 H0z" fill="#C08C48"/>
+  <path d="M0 60 C90 55 170 66 250 60 S350 56 400 62 V70 H0z" fill="#9C6A31"/>
+  <g fill="#7C5217" opacity=".35"><circle cx="40" cy="58" r="1.4"/><circle cx="120" cy="50" r="1"/><circle cx="210" cy="62" r="1.3"/><circle cx="300" cy="47" r="1"/><circle cx="360" cy="60" r="1.5"/></g>
+</svg>`
+
+function selectScreen() {
+  const nx = worlds[0].levels.find((l) => l.id === next)
+  const desk = innerWidth >= 1024
+  let html = `<header class="site"><span class="logo">SANDLAB<b>.</b></span><nav><span>Pour</span><span>Solve</span><span>Browse</span><span>Learn</span></nav><span class="daily">Daily · 19:02</span></header>
+  <main class="page">
+    <section class="hero"><div><div class="lbl">Solve</div><h1>Sandlab Spill</h1><p>Dig, then pour. Each room is one idea about how things fall.</p></div>
+      <a class="resume" href="#"><span class="frame"><span class="well"><img class="px" src="${thumb(nx.id)}" width="160" height="240" alt=""></span></span>
+        <span class="meta"><span class="lbl">Next room · ${nx.id}</span><h2>${nx.name}</h2><span class="cta">Continue ${icon('next', 20)}</span></span></a>
+    </section>`
+  for (const w of worlds) {
+    const locked = !!w.lock && w.levels.filter((l) => l.open).length <= 1
+    html += `<section class="world"><div class="wbanner ${w.lock ? 'locked' : ''}"><span class="num" aria-hidden="true">${w.n}</span>${strata}
+      <div class="lbl">World ${w.n}</div><h2>${w.name}</h2><p>${w.blurb}</p>
+      ${w.lock ? `<span class="unlock">${lock(26)} ${w.lock} · 17 of 20</span>` : `<div class="wprog">${star(true, 22)}<span class="tube"><i style="width:${(w.got / w.total) * 100}%"></i></span><b>${w.got} / ${w.total}</b></div>`}
+    </div><div class="trail" data-w="${w.n}"></div></section>`
+  }
+  app.innerHTML = html + '</main>'
+  // 길 배치: 390 = 3열 지그재그(좌·중·우·중), 1440 = 5열 뱀(끝에서 U턴)
+  for (const t of app.querySelectorAll('.trail')) {
+    const w = worlds[+t.dataset.w - 1]
+    const items = [...w.levels.map((l) => ({ ...l, kind: 'lvl' })), ...Array.from({ length: w.soon || 0 }, () => ({ kind: 'soon' }))]
+    const W = t.clientWidth
+    const cols = desk ? 5 : 3
+    const rowH = desk ? 290 : 0
+    const pts = items.map((_, i) => {
+      if (desk) { const r = Math.floor(i / cols), c = i % cols; const cc = r % 2 ? cols - 1 - c : c; return [W * (0.1 + 0.8 * cc / (cols - 1)), 140 + r * rowH + (cc % 2 ? 26 : 0)] }
+      return [W * (i % 2 ? 0.72 : 0.28), 120 + i * 128]
+    })
+    t.style.height = `${pts[pts.length - 1][1] + 130}px`
+    // 부드러운 곡선(캐트멀-롬 → 베지어)
+    const d = pts.map((p, i) => {
+      if (!i) return `M${p[0]} ${p[1]}`
+      const p0 = pts[i - 2] || pts[i - 1], p1 = pts[i - 1], p3 = pts[i + 1] || p
+      return `C${p1[0] + (p[0] - p0[0]) / 6} ${p1[1] + (p[1] - p0[1]) / 6} ${p[0] - (p3[0] - p1[0]) / 6} ${p[1] - (p3[1] - p1[1]) / 6} ${p[0]} ${p[1]}`
+    })
+    const doneUpTo = w.levels.findIndex((l) => l.stars === 0)
+    const cut = doneUpTo < 0 ? d.length : doneUpTo + 1
+    const done = d.slice(0, cut).join(' '), rest = 'M' + pts[cut - 1].join(' ') + ' ' + d.slice(cut).join(' ')
+    let s = `<svg class="path" aria-hidden="true">
+      <path d="${d.join(' ')}" fill="none" stroke="rgba(140,98,50,.18)" stroke-width="22" stroke-linecap="round"/>
+      <path d="${d.join(' ')}" fill="none" stroke="#EBD7AE" stroke-width="14" stroke-linecap="round"/>
+      ${w.lock ? '' : `<path d="${done}" fill="none" stroke="#E0A23A" stroke-width="5" stroke-linecap="round"/>`}
+      <path d="${w.lock ? d.join(' ') : rest}" fill="none" stroke="#B98C4E" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/></svg>`
+    items.forEach((l, i) => {
+      const [x, y] = pts[i]
+      const pos = `style="left:${x}px;top:${y}px"`
+      if (l.kind === 'soon') { s += `<div class="node soon" ${pos}><div class="crown"></div><span class="frame"><span class="well">${hourglass(30)}</span></span><span class="plate"><span class="id">Soon</span>More rooms</span></div>`; return }
+      const st = !l.open ? 'locked' : l.id === next ? 'next' : l.stars === 3 ? 'done' : ''
+      s += `<a class="node ${st}" href="#" ${pos} aria-label="${l.id} ${l.name}${l.open ? `, ${l.stars} of 3 stars` : ', locked'}">
+        ${st === 'next' ? '<span class="flag">Next</span>' : ''}
+        <div class="crown">${l.open ? stars3(l.stars, desk ? 26 : 24) : ''}</div>
+        <span class="frame"><span class="well"><img class="px" src="${thumb(l.id)}" width="160" height="240" alt="" loading="lazy">${l.open ? '' : lock(desk ? 40 : 34)}</span></span>
+        <span class="plate"><span class="id">${l.id}</span>${l.name}</span></a>`
+    })
+    t.innerHTML = s
+  }
+}
+
+function hud(withSheet) {
+  app.innerHTML = `<main class="play">
+    <div class="ph"><button class="stone" aria-label="Back">${icon('back')}</button><div class="title"><div class="lbl">World 1 · Room 1</div><h1>First Drop</h1></div><button class="stone" aria-label="Sound">${icon('sound', 20)}</button><button class="stone" aria-label="Menu">${icon('menu', 20)}</button></div>
+    <div class="goals"><div class="gauge">${pot(withSheet ? 1 : 0, 40)}<span class="txt"><b>Fill the pot</b><span class="bar"><i style="width:${withSheet ? 100 : 0}%"></i></span></span><span class="num">${withSheet ? 300 : 0}/300</span></div>
+      <div class="gauge small">${gem(26, withSheet)}<span class="num">${withSheet ? 1 : 0}/1</span></div></div>
+    <div class="par"><span>${star(true, 14)} Clear</span><span>${star(true, 14)} Gem</span><span>${star(true, 14)} Par 1 move · 4.7s</span></div>
+    <div class="boardwrap"><span class="frame"><span class="well"><img class="px" src="${thumb('1-1')}" width="160" height="240" alt="Level board"></span></span></div>
+    <div class="tray"><button class="tool">${shovel(30)}Dig</button><button class="stone off" aria-label="Undo">${icon('undo', 20)}</button><button class="stone" aria-label="Retry">${icon('retry', 20)}</button><button class="stone speed" aria-label="Speed">1×</button><button class="run">${pour(24)} Run</button></div>
+    <aside class="aside"><div class="lbl">Field notes</div><h3>How to win</h3><ul><li>${pot(.0, 28)} Fill the pot with 300 cells of water</li><li>${gem(22)} Pick up the gem on the way</li><li>${icon('clock', 22)} Par: 1 move in 4.7s</li></ul><h3>How to play</h3><p>Drag a straight line through dirt to dig, up to 4 tiles. Press Run and watch it fall. Undo is free before you run.</p></aside>
+  </main>`
+  if (!withSheet) return
+  app.insertAdjacentHTML('beforeend', `<div class="dim"></div><section class="sheet" role="dialog" aria-label="Room cleared">
+    <div class="grab"></div>
+    <div class="burst"><span class="s s1">${star(true, 72)}</span><span class="s s2">${star(true, 92)}</span><span class="s s3">${star(true, 72)}</span></div>
+    <div class="ribbon">Room cleared</div>
+    <p class="sub">1-1 First Drop · 3 of 3 stars</p>
+    <div class="stats"><div class="stat"><div class="k">Moves</div><div class="v">1</div><div class="p">Par 1 ${icon('check', 13)}</div></div>
+      <div class="stat"><div class="k">Time</div><div class="v">4.1s</div><div class="p">Par 4.7s ${icon('check', 13)}</div></div>
+      <div class="stat"><div class="k">Gem</div><div class="v">${gem(20)} 1/1</div><div class="p">Found ${icon('check', 13)}</div></div></div>
+    <a class="cta" href="#">Next room · 1-2 Detour ${icon('next', 20)}</a>
+    <div class="row2"><button class="btn2">${icon('share', 18)} Share</button><button class="btn2">${icon('copy', 18)} Copy</button><button class="btn2">${icon('retry', 18)} Replay</button></div>
+  </section>`)
+}
+screen === 'select' ? selectScreen() : hud(screen === 'result')
+</script>
+</body>
+</html>
