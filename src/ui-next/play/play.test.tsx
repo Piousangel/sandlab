@@ -7,6 +7,8 @@ import { levelHash } from '@/lib/spill/level/hash'
 import { ordered } from '@/lib/spill/client/catalog'
 import { M } from '@/lib/spill/sim/materials'
 import { SOON_MAX, WORLD_SIZE, galleryWorlds, primaryAction } from './galleryModel'
+import { WorldsView } from './PlayWorlds'
+import { trailSegments } from './trail'
 import { THUMB_H, THUMB_W, thumbPixels } from './thumbPixels'
 import { LEVEL_READ_ONLY_NOTE, LevelAside } from './LevelAside'
 import { LEVEL_NOTES, levelNoteFor } from '@/content/level-notes'
@@ -45,7 +47,11 @@ describe('전시실 모델', () => {
   })
   it('주 행동: 기록 없음 -> 첫 레벨, 진행 중 -> 3별 아닌 첫 열린 칸, 전부 3별 -> 데일리', () => {
     expect(primaryAction(galleryWorlds(levels, starsMap({})))).toEqual({ href: '/play/1-1', label: 'Start with 1-1 First Drop' })
-    expect(primaryAction(galleryWorlds(levels, starsMap({ '1-1': 3, '1-2': 1 }))).href).toBe('/play/1-2')
+    // v3(#161): '다음 방' = 열린 칸 중 아직 안 깬 첫 방(앞쪽 1~2별 방은 별 더 따기 — 진행 방향이 아니다)
+    expect(primaryAction(galleryWorlds(levels, starsMap({ '1-1': 3, '1-2': 1 }))).href).toBe('/play/1-3')
+    // 열린 칸을 다 깼으면(별 < 3 남음) 그 첫 칸
+    const w1 = Object.fromEntries(levels.filter((l) => l.world === 1).map((l) => [l.id, 1]))
+    expect(primaryAction(galleryWorlds(levels, starsMap({ ...w1, '2-1': 1 }))).href).toBe('/play/1-1')
     expect(primaryAction(galleryWorlds(levels, starsMap(all(3)))).href).toBe('/daily')
   })
 })
@@ -82,7 +88,8 @@ describe('PlayWorlds 정적 HTML(기록 없음 상태)', () => {
       expect(html).toContain(`aria-label="${c.id} ${c.name}, locked.`)
     }
     expect(cells.length).toBe(levels.length)
-    expect(html.match(/<img /g)?.length).toBe(levels.length)
+    // 칸마다 하나 + 맨 위 '다음 방' 카드 썸네일 하나(v3 #161)
+    expect(html.match(/<img /g)?.length).toBe(levels.length + 1)
     expect(html).toContain('width="160"')
     expect(html).not.toContain('<canvas')
   })
@@ -131,5 +138,101 @@ describe('LevelAside(/play/[id] 새 셸 패널)', () => {
     const css = readFileSync(`${root}src/ui-next/spill/spill.css`, 'utf8')
     expect(css).not.toMatch(/a\[style\]/)
     expect(css).not.toMatch(/p\[style\*=/)
+  })
+})
+
+// ---------- 오답 검사(#161 v3 레벨 선택): 상태 4단이 색이 아니라 DOM 구조·aria로 갈린다 ----------
+describe('v3 레벨 선택 — 상태 4단(17/30 진행)', () => {
+  // 1-1~1-3·1-5 = 3별, 1-4 = 2, 1-6 = 1, 1-7 = 2 -> 17/30
+  const PROG = { '1-1': 3, '1-2': 3, '1-3': 3, '1-4': 2, '1-5': 3, '1-6': 1, '1-7': 2 }
+  const ws = galleryWorlds(levels, starsMap(PROG))
+  const cells = ws.flatMap((w) => w.cells)
+  const st = (id: string) => cells.find((c) => c.id === id)!.state
+  it('모델: next는 정확히 1개(1-8), 1-9·1-10 = open, 1-1~1-7 = clear, 2-1 = open, 2-2~ = locked', () => {
+    expect(cells.filter((c) => c.state === 'next').map((c) => c.id)).toEqual(['1-8'])
+    for (const id of ['1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7']) expect(st(id)).toBe('clear')
+    expect([st('1-9'), st('1-10'), st('2-1')]).toEqual(['open', 'open', 'open'])
+    for (const c of cells.filter((x) => x.id.startsWith('2-') && x.id !== '2-1')) expect(c.state).toBe('locked')
+    expect(primaryAction(ws).href).toBe('/play/1-8')
+    expect(ws[1].sealed).toEqual({ need: 20, have: 17 })
+  })
+  it('모델: 기록 없음 -> next = 1-1 하나, 전부 3별 -> next 없음', () => {
+    expect(galleryWorlds(levels, () => 0).flatMap((w) => w.cells).filter((c) => c.state === 'next').map((c) => c.id)).toEqual(['1-1'])
+    expect(galleryWorlds(levels, () => 3).flatMap((w) => w.cells).some((c) => c.state === 'next')).toBe(false)
+  })
+
+  const html = renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} />)
+  /** 칸 하나의 마크업(data-id 칸 시작 ~ 다음 칸 시작) */
+  const cellHtml = (id: string) => {
+    const i = html.indexOf(`data-id="${id}"`)
+    expect(i, id).toBeGreaterThan(-1)
+    const j = html.indexOf('data-id="', i + 10)
+    return html.slice(i, j === -1 ? undefined : j)
+  }
+  it('지금 방(1-8)만 깃발·aria-current, 1-9·1-10은 깃발 없음 + 음각 빈 별 3개', () => {
+    expect(html.match(/sl-pg-flag/g)?.length).toBe(1)
+    expect(html.match(/aria-current="step"/g)?.length).toBe(1)
+    expect(cellHtml('1-8')).toContain('sl-pg-flag')
+    expect(cellHtml('1-8')).toContain('aria-current="step"')
+    expect(cellHtml('1-8')).toMatch(/aria-label="1-8 Cascade, next room/)
+    for (const id of ['1-9', '1-10']) {
+      expect(cellHtml(id)).not.toContain('sl-pg-flag')
+      expect(cellHtml(id).match(/sl-pg-star is-empty/g)?.length).toBe(3)
+      expect(cellHtml(id)).toMatch(/not played yet/)
+    }
+  })
+  it('클리어 칸은 채운 별 수 = 기록, 3별만 금빛 액자(data-stars=3)', () => {
+    expect(cellHtml('1-1').match(/sl-pg-star is-full/g)?.length).toBe(3)
+    expect(cellHtml('1-6').match(/sl-pg-star is-full/g)?.length).toBe(1)
+    expect(cellHtml('1-6')).toMatch(/aria-label="1-6 [^"]*, cleared, 1 of 3 stars/)
+  })
+  it('잠긴 칸(2-2~)은 링크 없는 버튼 + 놋쇠 걸쇠 + locked aria, 별 없음', () => {
+    for (const c of cells.filter((x) => x.state === 'locked')) {
+      const h = cellHtml(c.id)
+      expect(h).toContain('sl-pg-latch')
+      expect(h).not.toContain('sl-pg-star')
+      expect(html).not.toContain(`href="/play/${c.id}"`)
+      expect(html).toContain(`aria-label="${c.id} ${c.name}, locked.`)
+    }
+  })
+  it('네 상태의 마크업 지문이 서로 다르다(색 클래스 제외: 요소 구성만 비교)', () => {
+    const shape = (id: string) =>
+      [/sl-pg-flag/, /sl-pg-latch/, /sl-pg-star is-full/, /sl-pg-star is-empty/, /<button/, /aria-current/].map((r) => (r.test(cellHtml(id)) ? 1 : 0)).join('')
+    const shapes = new Set(['1-1', '1-8', '1-9', '2-2'].map(shape))
+    expect(shapes.size).toBe(4)
+  })
+  it('열린 칸 링크 = /play/<id> 그대로, 칸 수 = 레벨 수, 이모지 0', () => {
+    for (const c of cells.filter((x) => x.state !== 'locked')) expect(html).toContain(`href="/play/${c.id}"`)
+    expect(html.match(/data-id="/g)?.length).toBe(levels.length)
+    expect(html).not.toMatch(/[★☆🔒▶⚑]/u) // lint-ui-allow: 기호가 없는지 검사
+  })
+})
+
+describe('v3 모래 길 경로(trailSegments)', () => {
+  const box = (cx: number, cy: number, state: 'clear' | 'next' | 'open' | 'locked' = 'clear') => ({ cx, cy, top: cy - 120, bottom: cy + 120, state })
+  it('같은 행은 왼->오 곡선, 행이 바뀌면 행 사이 틈(가운데 y)에서 돌아오고 x는 칸 중심 범위 밖으로 안 나간다', () => {
+    const segs = trailSegments([box(80, 200), box(260, 200), box(80, 500, 'next'), box(260, 500, 'open')])
+    expect(segs.map((s) => s.kind)).toEqual(['worn', 'worn', 'plain'])
+    const xs = segs.flatMap((s) => [...s.d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => +m[1]))
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(80)
+    expect(Math.max(...xs)).toBeLessThanOrEqual(260)
+    expect(segs[1].d).toContain(' 350') // 행 사이 틈 y = (320 + 380) / 2
+  })
+  it('잠긴 방으로 가는 길은 점선', () => {
+    expect(trailSegments([box(0, 0, 'open'), box(100, 0, 'locked')])[0].kind).toBe('dotted')
+  })
+})
+
+describe('v3 다음 방 카드(첫 화면)', () => {
+  it('정적 HTML: 다음 방 카드가 첫 월드보다 먼저, 썸네일·이름·Continue 한 링크', () => {
+    const html = renderToStaticMarkup(<PlayWorlds levels={levels} />)
+    const card = html.indexOf('data-sl-pg-cta')
+    expect(card).toBeGreaterThan(-1)
+    expect(card).toBeLessThan(html.indexOf('sl-pg-world'))
+    const a = html.slice(html.lastIndexOf('<a', card), html.indexOf('</a>', card))
+    expect(a).toContain('href="/play/1-1"')
+    expect(a).toContain('src="/ui-next/levels/1-1.png"')
+    expect(a).toContain('First Drop')
+    expect(a).toContain('Start')
   })
 })

@@ -11,6 +11,12 @@ export const WORLD_SIZE = 10
 /** '곧 공개' 칸 수 상한 — 실제 레벨이 아닌 칸을 늘어놓지 않는다(가짜 레벨 금지, 줄 하나를 채우는 정도). */
 export const SOON_MAX = 2
 
+/**
+ * 칸 상태 4단(play-ui-v3 #161) — 화면은 색이 아니라 형태로 가른다:
+ * clear = 깬 방(채운 별, 3별이면 금빛 액자) · next = 지금 방(하나뿐, 들림+깃발) · open = 열렸지만 안 깬 방(음각 빈 별) · locked = 걸쇠.
+ */
+export type CellState = 'clear' | 'next' | 'open' | 'locked'
+
 export interface GalleryCell {
   id: string
   name: string
@@ -19,6 +25,7 @@ export interface GalleryCell {
   stars: number
   open: boolean
   guide: boolean
+  state: CellState
 }
 
 export interface GalleryWorld {
@@ -30,6 +37,8 @@ export interface GalleryWorld {
   soon: number
   /** 잠긴 칸을 눌렀을 때 안내 */
   lock: string
+  /** 월드가 잠겼으면(첫 칸만 맛보기로 열림) 해금 조건 — 화면은 접힌 한 줄로 그린다 */
+  sealed: { need: number; have: number } | null
 }
 
 /** 잠긴 칸 안내 — 조건은 catalog.worldUnlocked와 같다(앞 월드 레벨당 2별). */
@@ -45,24 +54,42 @@ export function clampStars(n: number | undefined): number {
 export function galleryWorlds(levels: readonly PlayGalleryLevel[], starsOf: (id: string) => number): GalleryWorld[] {
   const of = (id: string) => clampStars(starsOf(id))
   const groups = groupByWorld(levels)
-  return groups.map((g, gi) => {
+  const worlds = groups.map((g, gi) => {
     const open = worldUnlocked(g.world, levels, of)
     const last = gi === groups.length - 1
+    const prev = levels.filter((l) => l.world === g.world - 1)
     return {
       world: g.world,
       name: g.name,
       got: g.levels.reduce((n, l) => n + of(l.id), 0),
       total: g.levels.length * 3,
-      cells: g.levels.map((l, i) => ({ id: l.id, name: l.name, n: i + 1, stars: of(l.id), open: levelOpen(open, i), guide: l.guide })),
+      cells: g.levels.map((l, i): GalleryCell => {
+        const o = levelOpen(open, i)
+        const stars = of(l.id)
+        return { id: l.id, name: l.name, n: i + 1, stars, open: o, guide: l.guide, state: !o ? 'locked' : stars > 0 ? 'clear' : 'open' }
+      }),
       soon: last && g.world > 1 ? Math.min(SOON_MAX, Math.max(0, WORLD_SIZE - g.levels.length)) : 0,
       lock: lockText(g.world, levels),
+      sealed: open ? null : { need: prev.length * 2, have: prev.reduce((n, l) => n + of(l.id), 0) },
     }
   })
+  const nx = nextRoom(worlds)
+  if (nx) nx.state = 'next'
+  return worlds
+}
+
+/**
+ * '지금 방' 하나: 열린 칸 중 아직 안 깬 첫 방 → 없으면 3별 아닌 첫 열린 방 → 없으면 null(전부 3별).
+ * 앞쪽 1~2별 방은 '별 더 따기'라 진행 방향이 아니다(v3 #161 — 17/30 진행이면 1-4가 아니라 1-8).
+ */
+export function nextRoom(worlds: readonly { cells: GalleryCell[] }[]): GalleryCell | null {
+  const cells = worlds.flatMap((w) => w.cells)
+  return cells.find((c) => c.open && c.stars === 0) ?? cells.find((c) => c.open && c.stars < 3) ?? null
 }
 
 /**
  * 화면의 주 행동 하나(높이 고정 — 진행 상태가 읽힌 뒤 문구만 바뀐다, CLS 0).
- * 기록 없음 → 첫 레벨, 진행 중 → 열린 칸 중 3별 아닌 첫 레벨, 전부 3별 → 오늘의 데일리.
+ * 기록 없음 → 첫 레벨, 진행 중 → '지금 방'(nextRoom), 전부 3별 → 오늘의 데일리.
  */
 export function primaryAction(worlds: readonly GalleryWorld[]): { href: string; label: string } {
   const cells = worlds.flatMap((w) => w.cells)
@@ -70,7 +97,7 @@ export function primaryAction(worlds: readonly GalleryWorld[]): { href: string; 
   const any = cells.some((c) => c.stars > 0)
   const first = cells[0]
   if (!any) return { href: `/play/${first.id}`, label: `Start with ${first.id} ${first.name}` }
-  const next = cells.find((c) => c.open && c.stars < 3)
+  const next = nextRoom(worlds)
   if (!next) return { href: '/daily', label: "Every room solved. Play today's daily" }
   return { href: `/play/${next.id}`, label: `Continue with ${next.id} ${next.name}` }
 }
