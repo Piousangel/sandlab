@@ -20,7 +20,7 @@ import { MenuSheet } from '../shell/ShellHeader'
 import type { SpillFrameProps, SpillHudKit } from '../shell/spillTypes'
 import { hudDims, spillChrome } from './chrome'
 import { JarGauge, StarMark } from './HudArt'
-import { jarFill, starConds, worldRoom, type StarCond } from './hudModel'
+import { hudConds, jarFill, worldRoom, type StarCond } from './hudModel'
 
 /** Retry 길게 누르기 = 전부 지우기(지금 HUD의 FloatButtons와 같은 600ms). */
 export const LONG_PRESS_MS = 600
@@ -131,16 +131,19 @@ export function GoalStrip({ goals, gems, named }: { goals: DockRow[]; gems: { go
   )
 }
 
-/** 별 조건 칩(Clear·Gem·Par) — 상시 표시, 달성하면 별 모양이 채워지고 칩이 눌린 판으로(색만 바꾸지 않는다). */
+/**
+ * 별 조건 칩(Clear·Gem·Par) — 상시 표시, 달성하면 별 모양이 채워지고 칩이 눌린 판으로(색만 바꾸지 않는다).
+ * 기준값(Par 1/4.7s)은 390에서도 보인다(카드 #168): 좁은 칩은 [별 + Par] 한 줄 위, 기준값 한 줄 아래.
+ */
 export function StarConds({ conds, wide }: { conds: StarCond[]; wide: boolean }) {
   return (
     <ul className="sl-sp-stars" aria-label="Stars">
       {conds.map((c) => (
-        <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} aria-label={c.aria}>
-          <StarMark state={c.state} size={wide ? 18 : 20} />
+        <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} data-detail={c.detail ? '1' : undefined} aria-label={c.aria}>
+          <StarMark state={c.state} size={wide ? 18 : c.detail ? 15 : 20} />
           <span className="sl-sp-star-l">
             {c.label}
-            {wide && c.detail && <span className="sl-sp-star-d"> {c.detail}</span>}
+            {c.detail && <span className="sl-sp-star-d"> {c.detail}</span>}
           </span>
         </li>
       ))}
@@ -212,7 +215,7 @@ export function Frame(p: SpillFrameProps) {
   // 같은 입력(vw·vh·dpr·safeBottom)으로 chrome.ts가 고른 단을 다시 고른다 — 그린 높이 = 예산
   const d = hudDims(l.vw, l.vh, l.cssPerCell > 0 ? l.devicePerCell / l.cssPerCell : 1, l.safeBottom)
   const face = runFace(p.run.action, p.run.watching)
-  const conds = starConds(p.stars)
+  const conds = hudConds(p.stars)
   // 좁은 화면 + 동사 2개 이상이면 동사를 아이콘 칸으로 접는다(라벨·남은 수는 접근 이름에) — 도구 줄이 한 줄에 들어가게
   const compactVerbs = p.verbs.length > 1 && l.stageW < 420
   const frameW = l.cssW + d.frameH * 2
@@ -255,7 +258,8 @@ export function Frame(p: SpillFrameProps) {
         <div className="sl-sp-tray" style={{ height: Math.max(0, l.trayH - d.frameV) + l.safeBottom, paddingBottom: d.padBottom + l.safeBottom }}>
           <div className="sl-sp-line" style={{ height: d.line, width: desk ? frameW : undefined }}>
             <div className="sl-sp-lt">
-              {p.progress && (
+              {/* 결과가 뜨면(도구 숨김) 진행 줄은 그리지 않는다 — 시트 기록 칸과 같은 정보가 두 번(카드 #173) */}
+              {p.progress && !p.toolsHidden && (
                 <span className="sl-sp-prog" data-testid="hud-moves" data-over={p.progress.over ? '1' : undefined}>
                   {hudLine(p.progress.moves, p.progress.par)}
                 </span>

@@ -1,6 +1,7 @@
 /**
  * 플레이 HUD v3 일러스트(카드 #163) — 항아리 게이지·찍어 만든 모래 별. 이모지·글리프 없이 SVG만.
- * 별은 상태마다 '모양'이 다르다(색만 바꾸지 않는다): open = 윤곽만, got = 채운 면 + 아랫면 그늘 + 윗면 빛선, lost = 점선 윤곽 + 금.
+ * 별은 상태마다 '모양'이 다르다(색만 바꾸지 않는다): open = 윤곽만, got = 채운 면 + 아랫면 그늘 + 깎은 윗면(밝은 면, 광택 획 없음 — 카드 #168),
+ * lost = 돌에 새긴 음각 윤곽(밝은 아랫선 + 어두운 선) + 곧은 빗금 하나(카드 #168 — 점선·금 낙서는 '로딩 아이콘'처럼 보였다).
  */
 import { useId } from 'react'
 import type { StarState } from './hudModel'
@@ -50,15 +51,17 @@ export function StarMark({ state, size = 20 }: { state: StarState; size?: number
           <path d={STAR} className="sl-sp-star-face" />
           {/* 아랫면 그늘(찍어 만든 모래 별의 1단 어두운 면) — 별 안으로만 */}
           <rect x="0" y="10.4" width="20" height="10" className="sl-sp-star-shade" clipPath={`url(#s${id})`} />
+          {/* 깎은 윗면: 별 왼쪽 위 두 면을 한 단 밝게(찍어 만든 모래 별의 각) — 빛선 획 대신 면 */}
+          <path d="M10 1.6L10 9.6L1.7 7.6L7.5 6.9z" className="sl-sp-star-facet" />
           <path d={STAR} className="sl-sp-star-edge" />
-          <path d="M7 7.4l3-5 2.2 4.6" className="sl-sp-star-hi" />
         </>
       )}
       {state === 'open' && <path d={STAR} className="sl-sp-star-open" />}
       {state === 'lost' && (
         <>
+          <path d={STAR} className="sl-sp-star-lost-lo" transform="translate(0 0.9)" />
           <path d={STAR} className="sl-sp-star-lost" />
-          <path d="M11.2 2.8l-2 5 2.4 2.2-2.6 5.6" className="sl-sp-star-crack" />
+          <path d="M4.2 15.6L15.8 4.4" className="sl-sp-star-crack" />
         </>
       )}
     </svg>

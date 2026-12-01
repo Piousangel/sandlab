@@ -315,7 +315,7 @@
   align-items: center;
   gap: 6px;
   padding: 0 10px 0 7px;
-  border-radius: 12px;
+  border-radius: 7px;
   background: var(--sp-plate);
   box-shadow: var(--sp-plate-lift);
   font-size: 14px;
@@ -438,19 +438,18 @@
   align-items: center;
   justify-content: center;
   gap: 1px;
-  border-radius: 10px;
+  border-radius: 7px;
   background: var(--sp-plate);
   box-shadow: var(--sp-plate-lift);
   white-space: nowrap;
 }
 .sl-spill[data-desk] .sl-sp-star {
-  height: 32px;
+  /* 옆 목표 칩과 같은 사암 판(카드 #168) — 위계는 한 단 낮은 높이로만 */
+  height: 36px;
   flex-direction: row;
   gap: 5px;
   padding: 0 10px 0 7px;
-  border-radius: 10px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(140, 98, 50, 0.4);
+  border-radius: 7px;
 }
 .sl-spill[data-desk] .sl-sp-stars {
   padding-left: 12px;
@@ -472,14 +471,13 @@
   background: linear-gradient(180deg, #f1d395, #e8c27a);
   box-shadow: inset 0 2px 3px rgba(110, 74, 34, 0.4), inset 0 -1px 0 rgba(255, 255, 255, 0.5);
 }
-/* 놓침: 판이 납작해지고 글자에 줄(별은 점선 + 금) */
+/* 놓침: 같은 사암 판이 납작하게 꺼진다(솟음 없음) + 별은 점선 + 금. 글자 취소선 없음(카드 #168) */
 .sl-sp-star[data-state='lost'] {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(110, 74, 34, 0.35);
+  background: #ead7ae;
+  box-shadow: inset 0 1px 2px rgba(60, 36, 12, 0.22), inset 0 0 0 1px rgba(110, 74, 34, 0.22);
 }
 .sl-sp-star[data-state='lost'] .sl-sp-star-l {
-  text-decoration: line-through;
-  text-decoration-thickness: 1.5px;
+  color: var(--sl-ink-2);
 }
 .sl-sp-starmark {
   display: block;
@@ -497,12 +495,9 @@
   stroke-width: 1.1;
   stroke-linejoin: round;
 }
-.sl-sp-star-hi {
-  fill: none;
-  stroke: #fde9b5;
-  stroke-width: 1.1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.sl-sp-star-facet {
+  /* 깎은 윗면 — 광택 획이 아니라 한 단 밝은 면 */
+  fill: #f0bd5a;
 }
 .sl-sp-star-open {
   fill: none;
@@ -511,10 +506,16 @@
   stroke-linejoin: round;
 }
 .sl-sp-star-lost {
-  fill: none;
+  /* 음각: 어두운 윤곽 + 아래로 비친 밝은 선(새긴 홈). 점선 없음 */
+  fill: rgba(110, 74, 34, 0.1);
   stroke: var(--sl-ink-2);
-  stroke-width: 1.3;
-  stroke-dasharray: 2.2 1.8;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.sl-sp-star-lost-lo {
+  fill: none;
+  stroke: rgba(255, 246, 224, 0.9);
+  stroke-width: 1.2;
   stroke-linejoin: round;
 }
 .sl-sp-star-crack {
@@ -562,10 +563,55 @@
     min-width: 0;
     padding: 3px 4px 2px;
   }
+  /* Par 칩: [별 + Par] 위 줄, 기준값 아래 줄(카드 #168 — 진행 줄을 숨기는 1-1·1-2도 기준값이 보인다) */
+  .sl-sp-star[data-detail] {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    justify-content: center;
+    column-gap: 2px;
+    row-gap: 1px;
+    padding: 3px 5px 2px;
+  }
+  .sl-sp-star[data-detail] .sl-sp-star-l {
+    display: contents;
+  }
+  .sl-sp-star[data-detail] .sl-sp-starmark {
+    align-self: center;
+  }
+  .sl-sp-star[data-detail] .sl-sp-star-d {
+    grid-column: 1 / -1;
+    text-align: center;
+    letter-spacing: -0.03em;
+    line-height: 15px;
+  }
 }
 @media (max-width: 419px) {
   .sl-sp-goal-m {
     display: none;
+  }
+  /* 390: 항아리 2개 + 보석 + 별 칩 3개(Par 기준값 포함, 카드 #168)가 가로 스크롤 없이 한 줄 — '300/300'일 때도 */
+  .sl-sp-strip,
+  .sl-sp-goals {
+    gap: 3px;
+  }
+  .sl-sp-strip {
+    padding: 0 5px;
+  }
+  .sl-sp-goals {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .sl-sp-goal,
+  .sl-sp-gem {
+    gap: 3px;
+    padding: 0 5px 0 4px;
+  }
+  .sl-sp-goal-v {
+    letter-spacing: -0.04em;
+  }
+  .sl-sp-stars {
+    gap: 3px;
   }
 }
 
@@ -639,8 +685,8 @@
   font-size: var(--sl-fs-label-tap);
   line-height: 14px;
   font-weight: 500;
-  letter-spacing: var(--sl-ls-label);
-  text-transform: uppercase;
+  /* 소문자 그대로(카드 #168) — Par 칩 '1/4.7s'·결과 기록 'par 4.7s'와 같은 표기 */
+  letter-spacing: 0.04em;
   white-space: nowrap;
   color: var(--sl-ink);
   font-variant-numeric: tabular-nums;
@@ -1082,8 +1128,8 @@
   box-shadow: var(--sl-focus);
 }
 
-/* 1440 목표 2개 이상: 재료 이름은 접근 이름에만(헤더 한 줄에 보석 칸이 잘리지 않게 — 1-3 실측) */
-.sl-spill[data-desk] .sl-sp-goals:not([data-n='1']) .sl-sp-goal-m {
+/* 1440도 재료 이름은 접근 이름에만(카드 #168 — 390과 같은 'Pot 300/300', 재료는 항아리 물색으로) */
+.sl-spill[data-desk] .sl-sp-goal-m {
   display: none;
 }
 .sl-spill[data-desk] .sl-sp-goals {
