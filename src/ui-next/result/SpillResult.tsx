@@ -6,7 +6,7 @@
  * 390: 아래 사암 석판 시트(≤ 화면 48%), 보드 액자는 남은 위쪽 칸으로 transform만으로 옮겨 줄인다(캔버스 해상도·레이아웃 그대로, CLS 0).
  * 1440: 오른쪽 옆 패널(Field notes 자리) — 보드는 그대로.
  * 별 판 = 사암 판의 오목 홈 3개(Clear·Gem·Par, HUD 별 조건 칩과 같은 순서·같은 별 모양 StarMark, 가운데 큼). 빛살·리본·광택 메달 없음.
- * 기록 3칸(수·시간·보석, par 대비 표식). 주 행동 = 'Next room · <id> <이름>'(Ember 하나, 마지막 방이면 데일리). 보조 = Share·Copy·Replay(사암 돌).
+ * 기록 3칸(수·시간·보석, par 대비 표식). 주 행동 = 'Next room · <id> <이름>'(Ember 하나, 마지막 방이면 데일리). 보조 = Share·Copy·Retry(깎은 사암 블록, 이름은 별 수·화면 폭과 상관없이 Retry 하나 — 카드 #173).
  * 공유 이미지·텍스트는 그대로(종료 보드를 처음 그려질 때 한 번 숨은 캔버스에 복사 → shareImage). reduced-motion이면 처음부터 최종.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -272,7 +272,7 @@ export function SpillResult(p: SpillResultProps) {
   const replay = (
     <button type="button" className="sl-rs-btn" onClick={p.onPractice} aria-label={practiceLabel(!!daily, p.stars.count)}>
       <Icon name="retry" size={18} />
-      <span>{daily ? 'Practice' : p.stars.count >= 3 ? 'Replay' : 'Retry'}</span>
+      <span>{daily ? 'Practice' : 'Retry'}</span>
     </button>
   )
 
@@ -307,9 +307,11 @@ export function SpillResult(p: SpillResultProps) {
           <ul className="sl-rs-plate" aria-label={`Stars: ${cap.parts.map((x) => `${x.label} ${x.got ? 'earned' : 'missed'}`).join(', ')}`}>
             {states.map((st, i) => {
               const open = i >= shown
+              // 가운데 큰 홈은 얻은 별일 때만 — 놓친 Gem이 화면에서 제일 큰 것이 되지 않게(카드 #173)
+              const big = i === 1 && st === 'got'
               return (
-                <li key={STAR_KEYS[i]} className="sl-rs-hole" data-rs-star={STAR_KEYS[i]} data-state={st} data-big={i === 1 ? '1' : undefined} data-open={open ? '1' : undefined}>
-                  <span className="sl-rs-socket">{!open && <StarMark key={`${i}-${st}`} state={st} size={desk ? (i === 1 ? 52 : 38) : i === 1 ? 40 : 30} />}</span>
+                <li key={STAR_KEYS[i]} className="sl-rs-hole" data-rs-star={STAR_KEYS[i]} data-state={st} data-big={big ? '1' : undefined} data-open={open ? '1' : undefined}>
+                  <span className="sl-rs-socket">{!open && <StarMark key={`${i}-${st}`} state={st} size={desk ? (big ? 62 : 46) : big ? 40 : 30} />}</span>
                   <span className="sl-rs-hole-l">{STAR_LABEL[i]}</span>
                 </li>
               )

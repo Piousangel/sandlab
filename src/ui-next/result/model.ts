@@ -90,7 +90,7 @@ export function standingLine(s: DailyStanding | null | undefined): string | null
 /** 보조 행동 문구. S4: 데일리 재도전은 연습(공식 기록 = 그날 첫 클리어). */
 export function practiceLabel(daily: boolean, stars: number): string {
   if (daily) return stars >= 3 ? 'Practice again' : 'Practice for 3 stars'
-  return stars >= 3 ? 'Play again' : 'Retry for 3 stars'
+  return stars >= 3 ? 'Retry this room' : 'Retry for 3 stars'
 }
 
 /** 데일리 아래 한 줄(S4를 문구로 명시). 레벨 모드는 null. */

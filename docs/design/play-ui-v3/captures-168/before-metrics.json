@@ -1,0 +1,288 @@
+{
+ "390-1-1-preclear": {
+  "name": "390-1-1-preclear",
+  "hashStart": "22218:AAAABklEQVQDABMYaaiKyZrjAAAAAElFTkSuQmCC",
+  "hashPlanned": "22202:AAAGSURBVAMAXss4qM/Y/X8AAAAASUVORK5CYII=",
+  "gauge": 0.47,
+  "hudChips": "clear:open gem:got par:open",
+  "hudChipText": "Clear | Gem | Par",
+  "gemSocket": true,
+  "sheetStars": "",
+  "focus": {
+   "el": "sl-sp-run",
+   "text": "Pause",
+   "outline": "none 3px",
+   "shadow": "rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(140, 98, 50, 0.28) 0px -2px 0px 0px inset, rgb(180, 138, 82) 0px 2p",
+   "fv": false
+  },
+  "sheet": null,
+  "board": {
+   "x": 35,
+   "y": 120,
+   "w": 320,
+   "h": 480,
+   "b": 600,
+   "r": 355
+  },
+  "prog": {
+   "x": 0,
+   "y": 728,
+   "w": 390,
+   "h": 44,
+   "b": 772,
+   "r": 390
+  },
+  "plate": null,
+  "vw": 390,
+  "minHit": 44,
+  "small": [],
+  "scrollX": false,
+  "errs": []
+ },
+ "390-2-4-planned": {
+  "name": "390-2-4-planned",
+  "hashStart": "60398:AAAGSURBVAMAd85DN7hS8cgAAAAASUVORK5CYII=",
+  "hashPlanned": "61638:AAAGSURBVAMAMqFxN7pjgasAAAAASUVORK5CYII=",
+  "hudChips": "clear:open gem:open par:open",
+  "hudChipText": "Clear | Gem | Par",
+  "gemSocket": false,
+  "sheetStars": "",
+  "focus": null,
+  "sheet": null,
+  "board": {
+   "x": 35,
+   "y": 120,
+   "w": 320,
+   "h": 480,
+   "b": 600,
+   "r": 355
+  },
+  "prog": {
+   "x": 0,
+   "y": 728,
+   "w": 390,
+   "h": 44,
+   "b": 772,
+   "r": 390
+  },
+  "plate": null,
+  "vw": 390,
+  "minHit": 44,
+  "small": [],
+  "scrollX": false,
+  "errs": []
+ },
+ "390-2-4-running": {
+  "name": "390-2-4-running",
+  "hashStart": "60398:AAAGSURBVAMAd85DN7hS8cgAAAAASUVORK5CYII=",
+  "hashPlanned": "61638:AAAGSURBVAMAMqFxN7pjgasAAAAASUVORK5CYII=",
+  "hudChips": "clear:open gem:open par:open",
+  "hudChipText": "Clear | Gem | Par",
+  "gemSocket": false,
+  "sheetStars": "",
+  "focus": {
+   "el": "sl-sp-run",
+   "text": "Pause",
+   "outline": "none 3px",
+   "shadow": "rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(140, 98, 50, 0.28) 0px -2px 0px 0px inset, rgb(180, 138, 82) 0px 2p",
+   "fv": false
+  },
+  "sheet": null,
+  "board": {
+   "x": 35,
+   "y": 120,
+   "w": 320,
+   "h": 480,
+   "b": 600,
+   "r": 355
+  },
+  "prog": {
+   "x": 0,
+   "y": 728,
+   "w": 390,
+   "h": 44,
+   "b": 772,
+   "r": 390
+  },
+  "plate": null,
+  "vw": 390,
+  "minHit": 44,
+  "small": [],
+  "scrollX": false,
+  "errs": []
+ },
+ "390-daily-hud": {
+  "name": "390-daily-hud",
+  "hudChips": "clear:open gem:open par:open",
+  "hudChipText": "Clear | Gem | Par",
+  "gemSocket": false,
+  "sheetStars": "",
+  "focus": null,
+  "sheet": null,
+  "board": {
+   "x": 35,
+   "y": 120,
+   "w": 320,
+   "h": 480,
+   "b": 600,
+   "r": 355
+  },
+  "prog": {
+   "x": 0,
+   "y": 728,
+   "w": 390,
+   "h": 44,
+   "b": 772,
+   "r": 390
+  },
+  "plate": null,
+  "vw": 390,
+  "minHit": 44,
+  "small": [],
+  "scrollX": false,
+  "errs": []
+ },
+ "1440-1-1-preclear": {
+  "name": "1440-1-1-preclear",
+  "hashStart": "22218:AAAABklEQVQDABMYaaiKyZrjAAAAAElFTkSuQmCC",
+  "hashPlanned": "22202:AAAGSURBVAMAXss4qM/Y/X8AAAAASUVORK5CYII=",
+  "gauge": 0.47,
+  "hudChips": "clear:open gem:got par:open",
+  "hudChipText": "Clear | Gem | Par 1 · 4.7s",
+  "gemSocket": true,
+  "sheetStars": "",
+  "focus": {
+   "el": "sl-sp-run",
+   "text": "Pause",
+   "outline": "none 3px",
+   "shadow": "rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(140, 98, 50, 0.28) 0px -2px 0px 0px inset, rgb(180, 138, 82) 0px 2p",
+   "fv": false
+  },
+  "sheet": null,
+  "board": {
+   "x": 320,
+   "y": 72,
+   "w": 480,
+   "h": 720,
+   "b": 792,
+   "r": 800
+  },
+  "prog": {
+   "x": 300,
+   "y": 816,
+   "w": 520,
+   "h": 24,
+   "b": 840,
+   "r": 820
+  },
+  "plate": null,
+  "vw": 1440,
+  "minHit": 44,
+  "small": [],
+  "scrollX": false,
+  "errs": []
+ },
+ "1440-2-4-planned": {
+  "name": "1440-2-4-planned",
+  "hashStart": "60398:AAAGSURBVAMAd85DN7hS8cgAAAAASUVORK5CYII=",
+  "hashPlanned": "61638:AAAGSURBVAMAMqFxN7pjgasAAAAASUVORK5CYII=",
+  "hudChips": "clear:open gem:open par:open",
+  "hudChipText": "Clear | Gem | Par 1 · 8.3s",
+  "gemSocket": false,
+  "sheetStars": "",
+  "focus": null,
+  "sheet": null,
+  "board": {
+   "x": 320,
+   "y": 72,
+   "w": 480,
+   "h": 720,
+   "b": 792,
+   "r": 800
+  },
+  "prog": {
+   "x": 300,
+   "y": 816,
+   "w": 520,
+   "h": 24,
+   "b": 840,
+   "r": 820
+  },
+  "plate": null,
+  "vw": 1440,
+  "minHit": 44,
+  "small": [],
+  "scrollX": false,
+  "errs": []
+ },
+ "1440-2-4-running": {
+  "name": "1440-2-4-running",
+  "hashStart": "60398:AAAGSURBVAMAd85DN7hS8cgAAAAASUVORK5CYII=",
+  "hashPlanned": "61638:AAAGSURBVAMAMqFxN7pjgasAAAAASUVORK5CYII=",
+  "hudChips": "clear:open gem:open par:open",
+  "hudChipText": "Clear | Gem | Par 1 · 8.3s",
+  "gemSocket": false,
+  "sheetStars": "",
+  "focus": {
+   "el": "sl-sp-run",
+   "text": "Pause",
+   "outline": "none 3px",
+   "shadow": "rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(140, 98, 50, 0.28) 0px -2px 0px 0px inset, rgb(180, 138, 82) 0px 2p",
+   "fv": false
+  },
+  "sheet": null,
+  "board": {
+   "x": 320,
+   "y": 72,
+   "w": 480,
+   "h": 720,
+   "b": 792,
+   "r": 800
+  },
+  "prog": {
+   "x": 300,
+   "y": 816,
+   "w": 520,
+   "h": 24,
+   "b": 840,
+   "r": 820
+  },
+  "plate": null,
+  "vw": 1440,
+  "minHit": 44,
+  "small": [],
+  "scrollX": false,
+  "errs": []
+ },
+ "1440-daily-hud": {
+  "name": "1440-daily-hud",
+  "hudChips": "clear:open gem:open par:open",
+  "hudChipText": "Clear | Gem | Par 1 · 7.2s",
+  "gemSocket": false,
+  "sheetStars": "",
+  "focus": null,
+  "sheet": null,
+  "board": {
+   "x": 320,
+   "y": 72,
+   "w": 480,
+   "h": 720,
+   "b": 792,
+   "r": 800
+  },
+  "prog": {
+   "x": 300,
+   "y": 816,
+   "w": 520,
+   "h": 24,
+   "b": 840,
+   "r": 820
+  },
+  "plate": null,
+  "vw": 1440,
+  "minHit": 44,
+  "small": [],
+  "scrollX": false,
+  "errs": []
+ }
+}

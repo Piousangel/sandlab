@@ -12,7 +12,7 @@ export interface StarCond {
   key: 'clear' | 'gem' | 'par'
   /** 칩 글자(≥13px). */
   label: string
-  /** 넓은 화면에서 붙이는 조건(Par 1 · 4.7s). 없으면 null. */
+  /** 칩에 붙이는 기준값(Par 1/4.7s — 390·1440 같은 꼴). 없으면 null. */
   detail: string | null
   state: StarState
   /** 접근 이름(상태 포함). */
@@ -48,7 +48,8 @@ export function starConds(i: StarInput): StarCond[] {
     const o = overPar(i.moves, i.ticks, i.par)
     const over = o.moves || o.time
     par = over ? 'lost' : cleared ? 'got' : 'open'
-    detail = `${i.par.moves} · ${i.par.secs.toFixed(1)}s`
+    // 390·1440·진행 줄과 같은 꼴 '1/4.7s'(카드 #168)
+    detail = `${i.par.moves}/${i.par.secs.toFixed(1)}s`
   }
   const gemWord = i.gemTotal > 1 ? `Collect all ${i.gemTotal} gems` : i.gemTotal === 1 ? 'Collect the gem' : 'No gems here'
   const parWord = i.par ? `Par: ${i.par.moves} ${i.par.moves === 1 ? 'move' : 'moves'} in ${i.par.secs.toFixed(1)}s` : 'No par for this level'
@@ -57,6 +58,15 @@ export function starConds(i: StarInput): StarCond[] {
     { key: 'gem', label: 'Gem', detail: null, state: gem, aria: `Star: ${gemWord}, ${STATE_WORD[gem]}` },
     { key: 'par', label: 'Par', detail, state: par, aria: `Star: ${parWord}, ${STATE_WORD[par]}` },
   ]
+}
+
+/**
+ * HUD에 실제로 그리는 칩(카드 #168): 보석 없는 레벨(데일리·2-4 등)은 Gem 칩을 뺀다 — 모을 것이 없는데 '아직'으로 뜨지 않게.
+ * 상태 규칙은 starConds 그대로(결과 시트는 보석 없는 방의 Gem 별을 'None · free star'로 따로 설명한다).
+ */
+export function hudConds(i: StarInput): StarCond[] {
+  const all = starConds(i)
+  return i.gemTotal > 0 ? all : all.filter((c) => c.key !== 'gem')
 }
 
 /** 레벨 배지 '1-3' → 'World 1 · Room 3'. 데일리(No.N) 등 다른 배지는 그대로. */

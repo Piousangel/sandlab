@@ -86,7 +86,7 @@ describe('② 별 조건 상태 to 별 모양', () => {
     const html = renderToStaticMarkup(<StarConds conds={conds} wide={false} />)
     expect(html).toMatch(/data-star="clear" data-state="got"[\s\S]*?sl-sp-star-face/)
   })
-  it('모양이 다르다: open = 윤곽 1개, got = 채운 면 + 그늘 + 빛선, lost = 점선 윤곽 + 금(색만 바꾸기 금지)', () => {
+  it('모양이 다르다: open = 윤곽 1개, got = 채운 면 + 그늘 + 깎은 윗면(#168), lost = 음각 윤곽 + 빗금(#168, 색만 바꾸기 금지)', () => {
     const o = renderToStaticMarkup(<StarMark state="open" />)
     const g = renderToStaticMarkup(<StarMark state="got" />)
     const l = renderToStaticMarkup(<StarMark state="lost" />)
@@ -94,18 +94,20 @@ describe('② 별 조건 상태 to 별 모양', () => {
     expect(o).not.toContain('sl-sp-star-face')
     expect(g).toContain('sl-sp-star-face')
     expect(g).toContain('sl-sp-star-shade')
-    expect(g).toContain('sl-sp-star-hi')
+    expect(g).toContain('sl-sp-star-facet')
     expect(l).toContain('sl-sp-star-crack')
     // 세 모양의 SVG 요소 수가 서로 다르다(같은 도형에 색만 다른 오답을 떨어뜨림)
     const n = (h: string) => (h.match(/<(path|rect)\b/g) ?? []).length
     expect(new Set([n(o), n(g), n(l)]).size).toBe(3)
     const css = readFileSync('src/ui-next/spill/spill.css', 'utf8')
-    expect(css).toMatch(/\.sl-sp-star-lost \{[^}]*stroke-dasharray/)
+    // lost는 open과 같은 윤곽에 색만 바꾼 것이 아니다: 음각 아랫선 + 빗금이 따로 있다
+    expect(l).toContain('sl-sp-star-lost-lo')
+    expect(css).toMatch(/\.sl-sp-star-lost-lo \{[^}]*stroke:/)
   })
   it('칩에 상태 이름이 접근 이름으로(색·모양을 못 보는 사람)', () => {
     const html = renderToStaticMarkup(<StarConds conds={starConds({ ...base, phase: 'run', moves: 3 })} wide />)
     expect(html).toContain('Par: 1 move in 4.7s, missed this run')
-    expect(html).toContain('Par<span class="sl-sp-star-d"> 1 · 4.7s</span>')
+    expect(html).toContain('Par<span class="sl-sp-star-d"> 1/4.7s</span>')
   })
 })
 
