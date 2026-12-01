@@ -63,29 +63,98 @@ export function BrassLatch({ size }: { size: number }) {
   )
 }
 
-/** 꽂힌 천 깃발 — 나무 막대 + 접힌 천(명암 2면) + 바닥 모래 둔덕. '지금 방' 칸에만 하나. */
+/**
+ * 꽂힌 천 깃발(#170 — 플랫 클립아트 지적): 바람에 휜 제비꼬리 천(접힘 3면 + 박음질 선 + 해진 끝), 끈으로 묶은 나무 막대(결 2줄),
+ * 바닥에 박힌 자리의 모래 둔덕과 그림자. 단색 면을 겹쳐 명암을 낸다(그라데이션 id 없음 — 칸마다 찍어도 충돌 없음).
+ */
 export function Pennant() {
   return (
     <svg className="sl-pg-flag" width="44" height="64" viewBox="0 0 44 64" aria-hidden>
-      <ellipse cx="9" cy="60" rx="9" ry="3" fill="#B98C4E" opacity=".7" />
-      <rect x="7.5" y="4" width="3" height="56" rx="1.5" fill="#7A4E22" />
-      <rect x="8" y="4" width="1" height="56" fill="#C79A62" />
-      <path d="M10.5 6C22 4 30 10 41 8l-6 9 6 9c-11 2-19-4-30.5-2z" fill="#C9581A" />
-      <path d="M10.5 15C22 13 30 19 38 17l3 9c-11 2-19-4-30.5-2z" fill="#8E3A08" opacity=".5" />
-      <path d="M12 8c8-1 14 2 21 2" stroke="#F4A86E" strokeWidth="1.1" fill="none" opacity=".8" />
-      <circle cx="9" cy="4" r="2.6" fill="#E9C27A" stroke="#7A4E22" />
+      <ellipse cx="10" cy="61" rx="10" ry="2.6" fill="#3E2608" opacity=".22" />
+      <path d="M1.5 61c2-3.2 5-4.6 8.5-4.6s6.6 1.4 8.6 4.6z" fill="#C99A58" />
+      <path d="M4 59.4c1.8-1.6 3.8-2.3 6-2.3" stroke="#F2D9A6" strokeWidth=".9" fill="none" strokeLinecap="round" />
+      <path d="M8.4 3.6h3.2l-.3 55.8h-2.6z" fill="#6A4019" />
+      <path d="M9 4v55" stroke="#B88A55" strokeWidth=".9" />
+      <path d="M10.6 9v46" stroke="#4E2E10" strokeWidth=".5" opacity=".6" />
+      {/* 천: 몸 · 접혀 그늘진 아래 면 · 바람에 밝은 윗면 */}
+      <path d="M11.2 6.4c6.2-1.8 11.4 1.4 17 .4 4.2-.7 7.8-1.6 13.4-.6l-5.4 8.1 6.4 8.4c-6-.9-9.6.4-13.8 1.2-5.8 1-11-2.4-17.6-.6z" fill="#B84C17" />
+      <path d="M11.2 16.2c6.4-1.6 11.4 1.8 17.2.8 4-.7 6.8-1.6 13.8-1.1l.8 6.1c-6-.9-9.6.4-13.8 1.2-5.8 1-11-2.4-17.6-.6z" fill="#7E300B" opacity=".55" />
+      <path d="M19.5 5.6c2.6 3.4 2.4 11.2.4 18.2" stroke="#8E3A0E" strokeWidth="1.6" fill="none" opacity=".45" strokeLinecap="round" />
+      <path d="M12.2 8.6c5.6-1.3 10.2 1.2 15.6.5 3.4-.4 6.4-1.3 10.6-.9" stroke="#EE9A5C" strokeWidth="1.1" fill="none" opacity=".85" strokeLinecap="round" />
+      <path d="M12.4 21.6c5.6-1.2 10 1.8 15.4.9 3.2-.5 6-1.4 10-1.1" stroke="#F4C79A" strokeWidth=".6" strokeDasharray="1.4 1.6" fill="none" opacity=".7" />
+      <path d="M36.2 14.3l1.6-.9M37.3 16l1.7.2" stroke="#7E300B" strokeWidth=".8" strokeLinecap="round" />
+      {/* 끈 매듭 두 곳 */}
+      <path d="M8 7.2h4.6M8 22.4h4.6" stroke="#E2C48C" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M8 7.2h4.6M8 22.4h4.6" stroke="#7A5A2E" strokeWidth=".5" strokeDasharray="1 1" />
+      <circle cx="10" cy="3.4" r="2.4" fill="#D9B26C" stroke="#5A3A14" strokeWidth=".8" />
+      <circle cx="9.3" cy="2.7" r=".8" fill="#FFF0C8" opacity=".8" />
     </svg>
   )
 }
 
-/** 깬 방 명판의 눌린 점토 도장 — 원판에 별을 음각. 깬 방(clear)에만 붙는다(열린 방과 형태로 갈리는 두 번째 표지). */
+/**
+ * 깬 방 밀랍 인장(#170 — 작고 탁해 얼룩처럼 보이던 지적): 불규칙한 가장자리의 녹은 밀랍 + 눌린 원판 테 + 양각 별.
+ * 액자 왼쪽 아래, 명판 옆에 비스듬히(-12°) 찍힌다. 3별 방만 금박 별, 1~2별 방은 밀랍 별.
+ */
 export function ClearStamp() {
   return (
-    <svg className="sl-pg-stamp" width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-      <circle cx="8" cy="8.6" r="7" fill="#6B3F0E" opacity=".45" />
-      <circle cx="8" cy="8" r="7" fill="#B4762A" stroke="#6E4512" strokeWidth=".8" />
-      <path d="M8 3.4l1.3 2.8 3 .36-2.2 2.06.58 2.98L8 10.1l-2.68 1.5.58-2.98L3.7 6.56l3-.36z" fill="#7A4A12" />
-      <path d="M2.6 6.2a6 6 0 0 1 5.4-4" fill="none" stroke="#F2CF8A" strokeWidth=".8" strokeLinecap="round" />
+    <svg className="sl-pg-stamp" width="28" height="28" viewBox="0 0 28 28" aria-hidden>
+      <path d="M14 2.6c2 .2 2.6 1.6 4.4 1.7 1.9.1 3.4 1 3.9 2.7.5 1.6 2.3 2.3 2.4 4.3.1 1.7-.9 2.5-.6 4.2.3 1.9-.6 3.4-2.1 4.2-1.5.8-1.6 2.7-3.5 3.3-1.6.5-2.7-.2-4.4.4-1.9.6-3.5.2-4.6-1.2-1-1.3-2.9-1.2-3.8-2.9-.8-1.5-.2-2.7-.9-4.3-.8-1.8-.4-3.3.8-4.5 1.1-1.1.8-3 2.4-4.2 1.4-1 2.6-.6 4-1.5.6-.4 1.3-2.3 2-2.2z" transform="translate(0 1.4)" fill="#3E1606" opacity=".35" />
+      <path d="M14 2.6c2 .2 2.6 1.6 4.4 1.7 1.9.1 3.4 1 3.9 2.7.5 1.6 2.3 2.3 2.4 4.3.1 1.7-.9 2.5-.6 4.2.3 1.9-.6 3.4-2.1 4.2-1.5.8-1.6 2.7-3.5 3.3-1.6.5-2.7-.2-4.4.4-1.9.6-3.5.2-4.6-1.2-1-1.3-2.9-1.2-3.8-2.9-.8-1.5-.2-2.7-.9-4.3-.8-1.8-.4-3.3.8-4.5 1.1-1.1.8-3 2.4-4.2 1.4-1 2.6-.6 4-1.5.6-.4 1.3-2.3 2-2.2z" fill="#9A3A18" />
+      <circle cx="14" cy="13.6" r="7.6" fill="#7E2C10" />
+      <circle cx="14" cy="13.6" r="7.6" fill="none" stroke="#C2603A" strokeWidth=".9" strokeDasharray="0 0" opacity=".9" transform="translate(0 .6)" />
+      <circle cx="14" cy="13.6" r="6.2" fill="#A8441E" />
+      <path className="sl-pg-stamp-star" d="M14 9l1.35 2.85 3.1.38-2.28 2.13.6 3.07L14 15.9l-2.77 1.53.6-3.07-2.28-2.13 3.1-.38z" fill="#5E1E08" />
+      <path className="sl-pg-stamp-hi" d="M12.9 9.6l.9-.6.9 1.9" stroke="#F0A57C" strokeWidth=".8" fill="none" strokeLinecap="round" />
+      <path d="M7.2 8.4c1.4-2 3.6-3.2 6.2-3.3" stroke="#E8946A" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity=".75" />
+      <circle cx="20.6" cy="20.4" r=".9" fill="#E8946A" opacity=".6" />
+    </svg>
+  )
+}
+
+/**
+ * 잠긴 월드 간판의 깨진 모서리(#175 — 걸쇠 간판이 열린 간판과 같은 실루엣이던 지적): 오른쪽 위가 떨어져 나간 판의
+ * 깨진 단면(밝은 날 + 그늘 단면) + 거기서 번진 금 두 줄. 판 모양 자체는 CSS clip-path가 자른다. 자물쇠는 잠긴 방에만 —
+ * 간판 전체를 잠그면 바로 아래 맛보기 방(Try it)과 반대 말을 한다(1회차 혹평).
+ */
+export function SealCrack() {
+  return (
+    <svg className="sl-pg-crack" width="120" height="96" viewBox="0 0 120 96" aria-hidden>
+      <path d="M52 0l6 5-3 4 8 6 5-2 9 10 6-1 6 8 4 2 7 9 5 1L120 50V60l-8-3-8-9-5-1-7-9-6 1-9-10-5 2-8-6 3-4-8-7z" fill="#a89676" opacity=".55" />
+      <path d="M52 0l6 5-3 4 8 6 5-2 9 10 6-1 6 8 4 2 7 9 5 1L120 50" fill="none" stroke="#fff8e6" strokeWidth="1.4" opacity=".8" />
+      <path d="M78 22l-6 12 3 7-8 14 2 8M96 40l-9 9 1 9-6 8" fill="none" stroke="#6e5a3e" strokeWidth="1.2" strokeLinecap="round" opacity=".55" />
+      <path d="M79 23l-6 12 3 7-8 14" fill="none" stroke="#fff8e6" strokeWidth=".7" opacity=".6" transform="translate(1.2 .6)" />
+    </svg>
+  )
+}
+
+/**
+ * '곧 공개' = 길 끝의 파는 중 표지(#175 — Soon 빈 칸 두 장이 로딩 칸처럼 보이던 지적): 파헤친 모래 둔덕 + 꽂힌 삽 + 말뚝과 줄.
+ */
+export function DigSite() {
+  return (
+    <svg className="sl-pg-dig-art" width="72" height="64" viewBox="0 0 72 64" aria-hidden>
+      <ellipse cx="36" cy="58" rx="32" ry="4" fill="#3E2608" opacity=".14" />
+      {/* 말뚝과 줄 */}
+      <path d="M8 58V30M64 58V26" stroke="#7A4E22" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M8 31c18 8 38 6 56-4" stroke="#C49A5E" strokeWidth="1.3" fill="none" />
+      <path d="M8 31c18 8 38 6 56-4" stroke="#7A5A2E" strokeWidth=".5" strokeDasharray="1.2 1.2" fill="none" />
+      <path d="M30 34.6l3 5 3-4.6M46 34.4l2.6 4.6 3-4.8" fill="#C9581A" opacity=".9" />
+      {/* 파헤친 둔덕 */}
+      <path d="M10 58c4-12 12-19 24-19 13 0 22 8 28 19z" fill="#D8B272" />
+      <path d="M10 58c4-12 12-19 24-19 4 0 7 .8 10 2.4-9 1-16 7-19 16.6z" fill="#EBCB8E" />
+      <path d="M40 46c6 1 10 5 13 11" stroke="#A97B3E" strokeWidth="1.4" fill="none" opacity=".6" strokeLinecap="round" />
+      <g fill="#8C6232" opacity=".5">
+        <circle cx="24" cy="51" r=".9" />
+        <circle cx="33" cy="47" r=".8" />
+        <circle cx="44" cy="53" r=".9" />
+        <circle cx="52" cy="55" r=".7" />
+      </g>
+      {/* 꽂힌 삽 */}
+      <path d="M38.6 10.4l2.8.8-6 24.4-2.8-.8z" fill="#7A4E22" />
+      <path d="M36.2 8.2h7.2" stroke="#5A3A14" strokeWidth="2.4" strokeLinecap="round" transform="rotate(14 40 9)" />
+      <path d="M31.4 33.4l7.2 1.9-1.6 7.6c-.4 1.7-2.2 2.6-3.8 2.1l-1.2-.3c-1.6-.5-2.5-2.2-2-3.8z" fill="#8F9090" stroke="#4A4A48" strokeWidth=".8" />
+      <path d="M32.6 35.4l1.2 5.6" stroke="#E4E4E0" strokeWidth=".8" opacity=".8" strokeLinecap="round" />
     </svg>
   )
 }

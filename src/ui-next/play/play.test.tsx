@@ -6,7 +6,7 @@ import { LEVELS } from '@/lib/spill/levels'
 import { levelHash } from '@/lib/spill/level/hash'
 import { ordered, worldUnlocked } from '@/lib/spill/client/catalog'
 import { M } from '@/lib/spill/sim/materials'
-import { SOON_MAX, WORLD_SIZE, galleryWorlds, primaryAction, sealText } from './galleryModel'
+import { SOON_MAX, WORLD_SIZE, galleryWorlds, primaryAction, sealKicker, sealText } from './galleryModel'
 import { WorldsView, foldScript } from './PlayWorlds'
 import { loadRecord } from '@/lib/spill/play/progress'
 import { trailSegments } from './trail'
@@ -97,7 +97,8 @@ describe('PlayWorlds 정적 HTML(기록 없음 상태)', () => {
   it('곧 공개 칸은 링크·이미지 없이 lock + Soon', () => {
     expect(html).toContain('coming soon')
     expect(html).toContain('sl-pg-msg')
-    expect(html.match(/sl-pg-soon"/g)?.length).toBe(galleryWorlds(levels, () => 0).reduce((n, w) => n + w.soon, 0))
+    // '곧 공개'는 빈 칸 여러 장이 아니라 월드마다 파는 중 표지 하나(#175 — 로딩 빈 칸처럼 보이던 지적)
+    expect(html.match(/sl-pg-soon"/g)?.length).toBe(galleryWorlds(levels, () => 0).filter((w) => w.soon > 0).length)
   })
   it('이모지·별 기호 없음(아이콘은 스프라이트)', () => {
     expect(html).not.toMatch(/[★☆🔒▶]/u) // lint-ui-allow: 기호가 없는지 검사
@@ -273,12 +274,31 @@ describe('v3 월드 간판 — 별 0 / 17 / 20 / 30', () => {
     expect(ws[1].sealed).toBeNull()
     expect(renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} />)).toContain('href="/play/2-2"')
   })
-  it('잠김 문장: 모자란 별 수와 별을 더 딸 수 있는 방(3별 아닌 W1 방)을 말한다', () => {
+  it('잠김 문장: 잠긴 방 범위·모자란 별 수·별을 더 딸 수 있는 방(3별 아닌 W1 방)을 말한다', () => {
+    const shut = w2ids.slice(1)
+    const range = `Rooms ${shut[0]} to ${shut[shut.length - 1]}`
     expect(sealText(galleryWorlds(levels, starsMap(STATES.s17))[1])).toBe(
-      'Opens at 20 stars in World 1. You have 17: 3 more from 1-4, 1-6 or 1-7.',
+      `${range} open at 20 stars from World 1: 3 more from 1-4, 1-6 or 1-7.`,
     )
-    // 별 0이면 방 목록 대신 '세계 1을 깨라'
-    expect(sealText(galleryWorlds(levels, starsMap({}))[1])).toBe('Opens at 20 stars in World 1. You have 0.')
+    // 별 0이면 방 목록 없이
+    expect(sealText(galleryWorlds(levels, starsMap({}))[1])).toBe(`${range} open at 20 stars from World 1.`)
+    expect(sealKicker(galleryWorlds(levels, starsMap(STATES.s17))[1])).toBe('World 2 · 3 stars to open')
+  })
+  it('잠긴 월드(#175): SEALED·"open to try" 모순 문구 없음, 맛보기 방은 큰 액자 + Try 표지, 잠긴 방과 함께 길 위에', () => {
+    const ws = galleryWorlds(levels, starsMap(STATES.s17))
+    const html = renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} />)
+    const w2 = html.slice(html.indexOf('id="sl-pg-sign-2"'))
+    const text = w2.replace(/<[^>]+>/g, ' ')
+    expect(text.toLowerCase()).not.toContain('sealed')
+    expect(text).not.toContain('open to try')
+    // 간판은 깨진 모서리(형태), 해금 관은 앞 월드 별이라고 글로 밝힌다
+    expect(w2).toContain('sl-pg-crack')
+    expect(w2).toContain('World 1 stars')
+    expect(w2).toContain('class="sl-pg-trail is-seal"')
+    // 맛보기 방(첫 방)은 작은 칸이 아니고 Try 표지, 잠긴 방은 작은 칸
+    expect(w2).toMatch(new RegExp(`class="sl-pg-cell is-taste" data-id="${w2ids[0]}"`))
+    expect(w2).toContain('sl-pg-try')
+    for (const id of w2ids.slice(1)) expect(w2).toMatch(new RegExp(`class="sl-pg-cell is-mini" data-id="${id}" data-state="locked"`))
   })
   it('다 깬 월드(전부 3별)만 접힘: 간판 + 요약 한 줄 + 펼치기 버튼, 방 링크는 DOM에 그대로', () => {
     const ws = galleryWorlds(levels, starsMap(STATES.s30))

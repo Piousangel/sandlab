@@ -7,7 +7,7 @@
 import type { CellState } from './galleryModel'
 
 export interface TrailBox {
-  /** 액자 중심 */
+  /** 길이 지나는 점: x = 액자 가운데, y = 명판 바로 위(액자 아래쪽, #170 — 칸 사이로 드러나는 길을 길게) */
   cx: number
   cy: number
   /** 액자 폭 — 행이 바뀔 때 별 왕관을 비켜 칸 옆으로 내려가는 데 쓴다 */

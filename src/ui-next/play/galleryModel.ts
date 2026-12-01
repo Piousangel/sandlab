@@ -8,7 +8,7 @@ import type { PlayGalleryLevel } from '../shell/playTypes'
 
 /** 마지막 월드가 이 수보다 적으면 '곧 공개' 칸을 붙인다(월드 1 = 10칸 기준). */
 export const WORLD_SIZE = 10
-/** '곧 공개' 칸 수 상한 — 실제 레벨이 아닌 칸을 늘어놓지 않는다(가짜 레벨 금지, 줄 하나를 채우는 정도). */
+/** '곧 공개' 수 상한 — 화면은 이제 수와 상관없이 길 끝 '파는 중' 표지 하나만 그린다(#175). 0이면 표지 없음. */
 export const SOON_MAX = 2
 
 /**
@@ -60,17 +60,27 @@ export function lockText(world: number, levels: readonly { world: number }[]): s
 }
 
 /**
- * 잠긴 월드 간판 문장(lockText 확장, #162) — 몇 별에서 열리는지 + 지금 몇 별인지 + 어느 방에서 더 딸 수 있는지.
+ * 잠긴 월드 간판 문장(lockText 확장, #162·#175) — 어느 방이 몇 별에서 열리는지 + 지금 몇 별인지 + 어느 방에서 더 딸 수 있는지.
+ * 맛보기로 열린 첫 방은 문장에서 빼고 잠긴 방 범위만 말한다('SEALED'와 '2-1 is open'이 모순으로 읽히던 지적, #175).
  * 조건 수치는 galleryWorlds가 worldUnlocked와 같은 규칙(앞 월드 레벨당 2별)으로 채운 sealed에서만 읽는다.
  */
-export function sealText(w: Pick<GalleryWorld, 'world' | 'sealed'>): string {
+export function sealText(w: Pick<GalleryWorld, 'world' | 'sealed' | 'cells'>): string {
   if (!w.sealed) return ''
   const { need, have, from } = w.sealed
-  const head = `Opens at ${need} stars in World ${w.world - 1}. You have ${have}`
+  const shut = w.cells.filter((c) => !c.open)
+  const what = shut.length === 0 ? 'The rest' : shut.length === 1 ? shut[0].id : `Rooms ${shut[0].id} to ${shut[shut.length - 1].id}`
+  const head = `${what} open${shut.length === 1 ? 's' : ''} at ${need} stars from World ${w.world - 1}`
   if (have >= need) return `${head}. Open World ${w.world - 1} first.`
   if (have === 0 || from.length === 0) return `${head}.`
   const rooms = from.length === 1 ? from[0] : `${from.slice(0, -1).join(', ')} or ${from[from.length - 1]}`
   return `${head}: ${need - have} more from ${rooms}.`
+}
+
+/** 잠긴 월드 간판 머리 라벨(#175) — 'SEALED' 대신 열리기까지 남은 별(맛보기 방과 모순 없음). */
+export function sealKicker(w: Pick<GalleryWorld, 'world' | 'sealed'>): string {
+  if (!w.sealed) return `World ${w.world}`
+  const left = w.sealed.need - w.sealed.have
+  return left > 0 ? `World ${w.world} · ${left} ${left === 1 ? 'star' : 'stars'} to open` : `World ${w.world} · not open yet`
 }
 
 export function clampStars(n: number | undefined): number {

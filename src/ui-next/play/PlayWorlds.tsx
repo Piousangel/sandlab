@@ -17,8 +17,8 @@ import { KEY_PREFIX, loadRecord } from '@/lib/spill/play/progress'
 import { starCount } from '@/lib/spill/play/score'
 import { Icon } from '../icons/Icon'
 import type { PlayGalleryLevel } from '../shell/playTypes'
-import { galleryWorlds, nextRoom, sealText, type GalleryCell, type GalleryWorld } from './galleryModel'
-import { BrassLatch, ClearStamp, Pennant, SandStar, Strata } from './SelectArt'
+import { galleryWorlds, nextRoom, sealKicker, sealText, type GalleryCell, type GalleryWorld } from './galleryModel'
+import { BrassLatch, ClearStamp, DigSite, Pennant, SandStar, SealCrack, Strata } from './SelectArt'
 import { trailSegments, type TrailBox, type TrailSeg } from './trail'
 
 /** 첫 화면(390에서 첫 두 줄 4칸)만 즉시 로드, 나머지는 lazy. */
@@ -139,26 +139,25 @@ export function WorldsView({
           <Cell
             key={c.id}
             c={c}
-            mini={!!w.sealed}
+            // 잠긴 월드: 맛보기로 열린 방은 월드 1과 같은 큰 액자(Try 표지), 잠긴 방은 모래에 묻힌 작은 칸 — 같은 길 위(#175)
+            mini={!!w.sealed && !c.open}
+            taste={!!w.sealed && c.open}
             lock={w.lock}
             eager={order++ < EAGER}
             onLocked={() => onLocked(w.world, w.lock)}
           />
         ))
-        const soon = Array.from({ length: w.soon }, (_, i) => (
-          <li key={`soon-${i}`} className="sl-pg-soon">
-            {/* 잠긴 칸과 다른 형태 — '별을 모으면 열린다'가 아니라 '아직 파는 중'(모래에 반쯤 묻힌 액자) */}
-            <span className="sl-pg-buried is-mini" aria-hidden>
-              <span className="sl-pg-frame">
-                <span className="sl-pg-well" />
+        // '곧 공개' = 빈 칸 여러 장이 아니라 길 끝의 '파는 중' 표지 하나(#175 — 1440 Soon 두 칸이 로딩 빈 칸처럼 보이던 지적)
+        const soon =
+          w.soon > 0 ? (
+            <li key="soon" className="sl-pg-soon">
+              <span className="sl-pg-dig" aria-hidden>
+                <DigSite />
+                <span className="sl-pg-dig-t">Being dug</span>
               </span>
-              <span className="sl-pg-plate">
-                <span className="sl-pg-n">Soon</span>
-              </span>
-            </span>
-            <span className="sl-pg-vh">More World {w.world} rooms are coming soon</span>
-          </li>
-        ))
+              <span className="sl-pg-vh">More World {w.world} rooms are coming soon</span>
+            </li>
+          ) : null
         const folded = w.done && !expanded[w.world]
         const cls = ['sl-pg-world', folded && 'is-folded', w.done && 'is-done', w.sealed && 'is-sealed'].filter(Boolean).join(' ')
         const mapId = `sl-pg-map-${w.world}`
@@ -168,20 +167,18 @@ export function WorldsView({
             {!w.sealed && <script dangerouslySetInnerHTML={{ __html: foldScript(w.cells.map((c) => c.id)) }} />}
             <WorldSign w={w} folded={folded} mapId={mapId} onToggle={() => onToggle?.(w.world)} />
             {w.sealed ? (
-              <div className="sl-pg-seal">
-                <ol className="sl-pg-seal-row">
+              <div className="sl-pg-map is-seal">
+                <Trail world={w} seal>
                   {cells}
                   {soon}
-                </ol>
+                </Trail>
               </div>
             ) : (
-              <>
-                <div className="sl-pg-map" id={mapId}>
-                  <Trail world={w}>{cells}</Trail>
-                  {/* 열린 월드의 '곧 공개'는 길 밖 작은 줄 — 고아 행·빈 큰 칸을 만들지 않는다 */}
-                  {w.soon > 0 && <ol className="sl-pg-seal-row is-soon">{soon}</ol>}
-                </div>
-              </>
+              <div className="sl-pg-map" id={mapId}>
+                <Trail world={w}>{cells}</Trail>
+                {/* 열린 월드의 '곧 공개'는 길 끝 표지 하나 — 고아 행·빈 큰 칸을 만들지 않는다 */}
+                {soon && <ol className="sl-pg-seal-row is-soon">{soon}</ol>}
+              </div>
             )}
             {/* 잠긴 칸 안내는 그 월드 바로 아래(높이 예약) */}
             <p className="sl-pg-msg" role="status" aria-live="polite">
@@ -207,13 +204,17 @@ function WorldSign({ w, folded, mapId, onToggle }: { w: GalleryWorld; folded: bo
   return (
     <header className={`sl-pg-sign${s ? ' is-sealed' : ''}`} id={`sl-pg-sign-${w.world}`}>
       <Strata world={w.world} />
-      <span className="sl-pg-sign-num" aria-hidden>
-        {w.world}
-      </span>
+      {/* 잠긴 간판은 부조 번호 대신 오른쪽 위가 깨져 떨어진 판 — 열린 간판과 실루엣이 다르다(#175) */}
+      {s ? (
+        <SealCrack />
+      ) : (
+        <span className="sl-pg-sign-num" aria-hidden>
+          {w.world}
+        </span>
+      )}
       <h2 id={`sl-pg-w${w.world}`} className="sl-pg-sign-h">
         <span className="sl-pg-lbl">
-          World {w.world}
-          {s ? ' · sealed' : ''}
+          {sealKicker(w)}
         </span>
         <span className="sl-pg-vh"> · </span>
         <span className="sl-pg-sign-name">{w.name}</span>
@@ -226,13 +227,13 @@ function WorldSign({ w, folded, mapId, onToggle }: { w: GalleryWorld; folded: bo
         </span>
         <b className="sl-pg-sign-count">
           {have} / {of}
-          <span className="sl-pg-vh">{s ? ` stars in World ${w.world - 1}` : ' stars'}</span>
+          {/* 잠긴 간판의 관은 이 월드가 아니라 앞 월드 별 — 출처를 글로 보인다(1회차 혹평: 월드 2 진행도로 오독) */}
+          {s ? <span className="sl-pg-tube-src"> World {w.world - 1} stars</span> : <span className="sl-pg-vh"> stars</span>}
         </b>
       </div>
       {s && (
         <p className="sl-pg-sign-note">
-          {sealText(w)} {w.cells[0]?.id} is open to try.
-          {w.soon > 0 && <span className="sl-pg-soonline"> More rooms are being dug.</span>}
+          {sealText(w)}
         </p>
       )}
       {/* 다 깬 월드: 간판 안 요약 한 줄 + 펼치기(접힘은 CSS — 방 링크는 DOM에 그대로). 다 깨지 않은 월드는 CSS로 숨김 */}
@@ -250,7 +251,7 @@ function WorldSign({ w, folded, mapId, onToggle }: { w: GalleryWorld; folded: bo
 }
 
 /** 길: 칸 격자 + 그 뒤 SVG. 격자는 CSS(2·3·5열), 길은 칸 실측 좌표로 다시 그린다(폭이 바뀌면 ResizeObserver). */
-function Trail({ world, children }: { world: GalleryWorld; children: React.ReactNode }) {
+function Trail({ world, seal = false, children }: { world: GalleryWorld; seal?: boolean; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const [road, setRoad] = useState<{ w: number; h: number; segs: TrailSeg[] } | null>(null)
   const key = world.cells.map((c) => c.state).join()
@@ -264,7 +265,9 @@ function Trail({ world, children }: { world: GalleryWorld; children: React.React
       // 행 = 레이아웃 위치(offsetTop, 엇갈림 translate 무시)
       const tops: number[] = []
       for (const li of el.querySelectorAll<HTMLElement>('li[data-id]')) {
-        if (!tops.includes(li.offsetTop)) tops.push(li.offsetTop)
+        // 잠긴 월드의 맛보기 칸은 두 행에 걸치고 세로 가운데라 offsetTop이 옆 칸과 다르다 → 첫 행으로 묶는다(리뷰: 길이 꺾여 꼬임)
+        const taste = li.classList.contains('is-taste')
+        if (!taste && !tops.includes(li.offsetTop)) tops.push(li.offsetTop)
         const f = li.querySelector('.sl-pg-frame')
         if (!f) continue
         const fr = f.getBoundingClientRect()
@@ -272,11 +275,12 @@ function Trail({ world, children }: { world: GalleryWorld; children: React.React
         boxes.push({
           w: fr.width,
           cx: fr.left + fr.width / 2 - o.left,
-          cy: fr.top + fr.height / 2 - o.top,
+          // 길은 액자 가운데가 아니라 명판 바로 위(아래쪽)를 지난다 — 칸 사이로 드러나는 길이 길어져 토막처럼 안 보인다(#170)
+          cy: fr.bottom - Math.min(40, fr.height * 0.22) - o.top,
           top: lr.top - o.top,
           bottom: lr.bottom - o.top,
           state: (li.dataset.state as TrailBox['state']) ?? 'open',
-          row: tops.indexOf(li.offsetTop),
+          row: taste ? 0 : tops.indexOf(li.offsetTop),
         })
       }
       setRoad({ w: Math.round(o.width), h: Math.round(o.height), segs: trailSegments(boxes) })
@@ -288,7 +292,7 @@ function Trail({ world, children }: { world: GalleryWorld; children: React.React
   }, [key])
 
   return (
-    <div className="sl-pg-trail" ref={box}>
+    <div className={seal ? 'sl-pg-trail is-seal' : 'sl-pg-trail'} ref={box}>
       {road && (
         <svg className="sl-pg-road" width={road.w} height={road.h} viewBox={`0 0 ${road.w} ${road.h}`} aria-hidden>
           {/* 모래 길: 가장자리를 노이즈로 흩뜨리고(직선 관처럼 안 보이게) 알갱이 점을 흩뿌린다 */}
@@ -296,28 +300,43 @@ function Trail({ world, children }: { world: GalleryWorld; children: React.React
             <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed={world.world * 7} result="n" />
             <feDisplacementMap in="SourceGraphic" in2="n" scale="5" />
           </filter>
+          {/* 모래 바닥(가장자리·바닥)만 흩뜨리고, 길 표시(다져진 띠·발자국·점)는 또렷하게 — 흩뜨린 점선이 얼룩·개미 행렬로 보이던 지적(#170) */}
           <g filter={`url(#sl-pg-sand-${world.world})`}>
             {road.segs.map((s, i) => (
-              <path key={`e${i}`} d={s.d} className="sl-pg-road-edge" />
+              <path key={`e${i}`} d={s.d} className={`sl-pg-road-edge is-${s.kind}`} />
             ))}
             {road.segs.map((s, i) => (
-              <path key={`b${i}`} d={s.d} className="sl-pg-road-bed" />
-            ))}
-            {road.segs.map((s, i) => (
-              <path key={`k${i}`} d={s.d} className={`sl-pg-road-${s.kind}`} />
-            ))}
-            {road.segs.map((s, i) => (
-              <path key={`g${i}`} d={s.d} className="sl-pg-road-grain" />
+              <path key={`b${i}`} d={s.d} className={`sl-pg-road-bed is-${s.kind}`} />
             ))}
           </g>
+          {road.segs.map((s, i) => (
+            <path key={`k${i}`} d={s.d} className={`sl-pg-road-${s.kind}`} />
+          ))}
+          {road.segs.map((s, i) => (
+            <path key={`g${i}`} d={s.d} className="sl-pg-road-grain" />
+          ))}
         </svg>
       )}
-      <ol className="sl-pg-grid">{children}</ol>
+      <ol className={seal ? 'sl-pg-grid is-seal' : 'sl-pg-grid'}>{children}</ol>
     </div>
   )
 }
 
-function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolean; lock: string; eager: boolean; onLocked(): void }) {
+function Cell({
+  c,
+  mini,
+  taste = false,
+  lock,
+  eager,
+  onLocked,
+}: {
+  c: GalleryCell
+  mini: boolean
+  taste?: boolean
+  lock: string
+  eager: boolean
+  onLocked(): void
+}) {
   const locked = c.state === 'locked'
   const next = c.state === 'next'
   const starSize = mini ? 18 : 22
@@ -332,7 +351,7 @@ function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolea
     <>
       {!mini && crown}
       <span className="sl-pg-frame">
-        {c.state === 'clear' && !mini && <ClearStamp />}
+        {c.state === 'clear' && <ClearStamp />}
         {next && <span className="sl-pg-glow" aria-hidden />}
         {next && <Pennant />}
         <span className="sl-pg-well">
@@ -347,10 +366,14 @@ function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolea
           />
           {locked && <BrassLatch size={mini ? 26 : 34} />}
         </span>
+        {taste && (
+          <span className="sl-pg-try" aria-hidden>
+            Try it
+          </span>
+        )}
       </span>
       {mini && crown}
       <span className="sl-pg-plate">
-        {c.state === 'clear' && mini && <ClearStamp />}
         <span className="sl-pg-n">{c.id}</span> <span className="sl-pg-pn">{c.name}</span>
       </span>
     </>
@@ -362,7 +385,7 @@ function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolea
         ? `cleared, ${c.stars} of 3 stars`
         : 'not played yet'
   return (
-    <li className={`sl-pg-cell${mini ? ' is-mini' : ''}`} data-id={c.id} data-state={c.state} data-stars={c.stars}>
+    <li className={`sl-pg-cell${mini ? ' is-mini' : taste ? ' is-taste' : ''}`} data-id={c.id} data-state={c.state} data-stars={c.stars}>
       {locked ? (
         <button type="button" className="sl-pg-card is-locked" aria-label={`${c.id} ${c.name}, locked. ${lock}`} onClick={onLocked}>
           {body}
@@ -371,7 +394,7 @@ function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolea
         <a
           className="sl-pg-card"
           href={`/play/${c.id}`}
-          aria-label={`${c.id} ${c.name}, ${status}`}
+          aria-label={`${c.id} ${c.name}, ${status}${taste ? ', open to try before this world opens' : ''}`}
           aria-current={next ? 'step' : undefined}
           data-stars={c.stars}
         >
