@@ -63,29 +63,44 @@ export function BrassLatch({ size }: { size: number }) {
   )
 }
 
-/** 꽂힌 천 깃발 — 나무 막대 + 접힌 천(명암 2면) + 바닥 모래 둔덕. '지금 방' 칸에만 하나. */
+/**
+ * 꽂힌 천 깃발(#170) — 결 있는 나무 장대 + 밧줄 매듭 + 주름 3단(밝음·중간·그늘) 천 + 장대 쪽 박음질 + 바닥 모래 둔덕.
+ * 액자 오른쪽 위 테두리에 꽂힌다(썸네일·별 왕관을 가리지 않음). '지금 방' 칸에만 하나.
+ */
 export function Pennant() {
   return (
-    <svg className="sl-pg-flag" width="44" height="64" viewBox="0 0 44 64" aria-hidden>
-      <ellipse cx="9" cy="60" rx="9" ry="3" fill="#B98C4E" opacity=".7" />
-      <rect x="7.5" y="4" width="3" height="56" rx="1.5" fill="#7A4E22" />
-      <rect x="8" y="4" width="1" height="56" fill="#C79A62" />
-      <path d="M10.5 6C22 4 30 10 41 8l-6 9 6 9c-11 2-19-4-30.5-2z" fill="#C9581A" />
-      <path d="M10.5 15C22 13 30 19 38 17l3 9c-11 2-19-4-30.5-2z" fill="#8E3A08" opacity=".5" />
-      <path d="M12 8c8-1 14 2 21 2" stroke="#F4A86E" strokeWidth="1.1" fill="none" opacity=".8" />
-      <circle cx="9" cy="4" r="2.6" fill="#E9C27A" stroke="#7A4E22" />
+    <svg className="sl-pg-flag" width="46" height="66" viewBox="0 0 46 66" aria-hidden>
+      <path d="M1 63c3-4 13-4 16 0z" fill="#C99D5C" />
+      <g fill="#8C6232" opacity=".45">
+        <circle cx="5" cy="62" r=".6" />
+        <circle cx="12" cy="61.6" r=".6" />
+      </g>
+      <rect x="7.6" y="5" width="3" height="58" rx="1.4" fill="#6E4318" />
+      <path d="M8.4 7v54M9.6 12v40" stroke="#B8894E" strokeWidth=".6" opacity=".8" />
+      <path d="M10.6 8.5C17 6 22 10.5 28 9s9-3 15-.5c-2.6 3.4-2.8 6-.4 9.6-6-2.2-9 .4-15 1.6s-11-2.6-17-.2z" fill="#C4531A" />
+      <path d="M28 9c5-1.4 9-3 15-.5-2.6 3.4-2.8 6-.4 9.6-6-2.2-9 .4-15 1.6z" fill="#A8410F" />
+      <path d="M10.6 14.5c6-2 11 1.6 17 .4v4.6c-6 1.2-11-2.6-17-.2z" fill="#8E3409" opacity=".55" />
+      <path d="M12.4 10.2v8.4" stroke="#F3B489" strokeWidth=".7" strokeDasharray="1.2 1.2" opacity=".85" />
+      <path d="M14 9.4c4-1.2 8 .8 12 .2" stroke="#F0A46A" strokeWidth=".9" fill="none" opacity=".75" />
+      <path d="M7 9.2h4.6M7 11.2h4.6" stroke="#E2C48E" strokeWidth="1.1" strokeLinecap="round" />
+      <circle cx="9.1" cy="4.4" r="2.4" fill="#D9B06A" stroke="#6E4318" strokeWidth=".8" />
     </svg>
   )
 }
 
-/** 깬 방 명판의 눌린 점토 도장 — 원판에 별을 음각. 깬 방(clear)에만 붙는다(열린 방과 형태로 갈리는 두 번째 표지). */
+/**
+ * 깬 방 밀랍 인장(#170) — 흘러 굳은 가장자리(물결 윤곽) + 눌린 원판 + 음각 별 + 윗면 빛 한 줄.
+ * 깬 방(clear)에만 붙는다(열린 방과 형태로 갈리는 두 번째 표지). 이름은 예전 그대로(ClearStamp).
+ */
 export function ClearStamp() {
   return (
-    <svg className="sl-pg-stamp" width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-      <circle cx="8" cy="8.6" r="7" fill="#6B3F0E" opacity=".45" />
-      <circle cx="8" cy="8" r="7" fill="#B4762A" stroke="#6E4512" strokeWidth=".8" />
-      <path d="M8 3.4l1.3 2.8 3 .36-2.2 2.06.58 2.98L8 10.1l-2.68 1.5.58-2.98L3.7 6.56l3-.36z" fill="#7A4A12" />
-      <path d="M2.6 6.2a6 6 0 0 1 5.4-4" fill="none" stroke="#F2CF8A" strokeWidth=".8" strokeLinecap="round" />
+    <svg className="sl-pg-stamp" width="24" height="24" viewBox="0 0 24 24" aria-hidden>
+      <path d="M12 1.6c1.6 0 2.2 1.2 3.6 1.4s2.8-.4 3.8.8.4 2.4 1 3.6 1.8 1.8 1.8 3.4-1.2 2.2-1.4 3.6.4 2.8-.8 3.8-2.4.4-3.6 1-1.8 1.8-3.4 1.8-2.2-1.2-3.6-1.4-2.8.4-3.8-.8-.4-2.4-1-3.6S1.8 13.4 1.8 11.8 3 9.6 3.2 8.2 2.8 5.4 4 4.4s2.4-.4 3.6-1S10.4 1.6 12 1.6z" transform="translate(0 1)" fill="#4A1206" opacity=".5" />
+      <path d="M12 1.6c1.6 0 2.2 1.2 3.6 1.4s2.8-.4 3.8.8.4 2.4 1 3.6 1.8 1.8 1.8 3.4-1.2 2.2-1.4 3.6.4 2.8-.8 3.8-2.4.4-3.6 1-1.8 1.8-3.4 1.8-2.2-1.2-3.6-1.4-2.8.4-3.8-.8-.4-2.4-1-3.6S1.8 13.4 1.8 11.8 3 9.6 3.2 8.2 2.8 5.4 4 4.4s2.4-.4 3.6-1S10.4 1.6 12 1.6z" fill="#9A2E14" />
+      <circle cx="12" cy="12" r="6.6" fill="#7E2410" />
+      <circle cx="12" cy="12" r="6.6" fill="none" stroke="#C2553A" strokeWidth=".7" opacity=".8" />
+      <path d="M12 7.2l1.4 3 3.2.4-2.4 2.2.6 3.2L12 14.4l-2.8 1.6.6-3.2-2.4-2.2 3.2-.4z" fill="#5C180A" />
+      <path d="M4.4 8.2c1.2-2.6 3.6-4.4 6.4-4.8" fill="none" stroke="#E59A7C" strokeWidth="1" strokeLinecap="round" opacity=".8" />
     </svg>
   )
 }
