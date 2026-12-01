@@ -8,6 +8,7 @@ import { ordered, worldUnlocked } from '@/lib/spill/client/catalog'
 import { M } from '@/lib/spill/sim/materials'
 import { SOON_MAX, WORLD_SIZE, galleryWorlds, primaryAction, sealText } from './galleryModel'
 import { WorldsView, foldScript } from './PlayWorlds'
+import { loadRecord } from '@/lib/spill/play/progress'
 import { trailSegments } from './trail'
 import { THUMB_H, THUMB_W, thumbPixels } from './thumbPixels'
 import { LEVEL_READ_ONLY_NOTE, LevelAside } from './LevelAside'
@@ -304,5 +305,13 @@ describe('v3 월드 간판 — 별 0 / 17 / 20 / 30', () => {
     expect(run(store)).toBe(true)
     expect(run({ ...store, 'spill.v1.lvl.1-10': JSON.stringify({ v: 1, stars: 3, best: null, clears: 1 }) })).toBe(false)
     expect(run({})).toBe(false)
+    // loadRecord(validRecord)가 null로 버리는 값이면 접지 않는다(#174 리뷰 ②)
+    const bad = [{ v: 1, stars: 15, best: null, clears: 1 }, { v: 1, stars: '7', best: null, clears: 1 }, { v: 1, stars: 7.5, best: null, clears: 1 },
+      { v: 1, stars: 7, best: null }, { v: 1, stars: 7, best: {}, clears: 1 }, [7]]
+    for (const b of bad) {
+      expect(loadRecord('1-10', { getItem: () => JSON.stringify(b), setItem: () => {} })).toBeNull()
+      expect(run({ ...store, 'spill.v1.lvl.1-10': JSON.stringify(b) })).toBe(false)
+    }
+    expect(run({ ...store, 'spill.v1.lvl.1-10': JSON.stringify({ v: 1, stars: 7, best: { moves: 1, ticks: 300, dug: 2 }, clears: 3 }) })).toBe(true)
   })
 })

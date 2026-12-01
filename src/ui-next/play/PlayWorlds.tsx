@@ -110,10 +110,11 @@ function NextCard({ worlds }: { worlds: GalleryWorld[] }) {
 /**
  * 다 깬 월드 첫 칠 접기(#162): 정적 HTML은 '기록 없음'이라 펼친 채로 그려진다. 마운트 뒤에 접으면 아래 월드가
  * 화면 안에서 튀어 오른다(CLS) → 섹션 바로 안의 작은 인라인 스크립트가 HTML 파싱 중에 기록을 읽어 is-folded를 먼저 붙인다.
- * 저장 키(spill.v1.lvl.*)는 읽기만, 값 규칙은 progress.loadRecord·score.starCount와 같다(stars 비트 3개 = 3별).
+ * 저장 키(spill.v1.lvl.*)는 읽기만, 값 판정은 progress.validRecord와 같다(stars===7 정수·clears·best 형식까지) — loadRecord가 null로
+ * 버리는 값으로 접으면 hydration 뒤에도 is-folded가 남아 지도가 갇힌다(#174 리뷰 ②).
  */
 export function foldScript(ids: readonly string[]): string {
-  return `(function(){try{var k=${JSON.stringify(ids)};for(var i=0;i<k.length;i++){var r=JSON.parse(localStorage.getItem(${JSON.stringify(KEY_PREFIX)}+k[i])||'null');if(!r||r.v!==1||(r.stars&7)!==7)return}document.currentScript.parentElement.classList.add('is-folded','is-done')}catch(e){}})()`
+  return `(function(){function c(n){return typeof n==='number'&&n>=0&&n%1===0}try{var k=${JSON.stringify(ids)};for(var i=0;i<k.length;i++){var r=JSON.parse(localStorage.getItem(${JSON.stringify(KEY_PREFIX)}+k[i])||'null');if(!r||typeof r!=='object'||Array.isArray(r)||r.v!==1||r.stars!==7||!c(r.clears)||!(r.best===null||(r.best&&typeof r.best==='object'&&c(r.best.moves)&&c(r.best.ticks)&&c(r.best.dug))))return}document.currentScript.parentElement.classList.add('is-folded','is-done')}catch(e){}})()`
 }
 
 /** 월드들(정적 렌더·테스트용으로 상태를 받아 그리기만). expanded = 다 깬 월드 중 사용자가 펼친 것(저장하지 않음). */
