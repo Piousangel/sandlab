@@ -4,7 +4,7 @@
  * 새 Spill 플레이 HUD(리디자인 P4, S1 = A 라이트). 프리뷰 빌드(NEXT_PUBLIC_UI=next)에서만 shell/next.ts를 거쳐 들어온다.
  *
  * 크롬은 Bone 한 면, 보드 안쪽만 어두운 유리(kiln 테두리). 보드 위에는 아무것도 얹지 않는다 — 목표·보석은 위 목표 줄,
- * 도구(동사·Undo·Retry·속도·RUN)는 아래 트레이, 메시지·Hint는 진행 줄(보드 가림 0). 해답 재생(Solution)은 헤더 — Hint와 다른 자리·모양·확인 1탭(#187).
+ * 도구(동사·Undo·Retry·속도·RUN)는 아래 트레이, 메시지·Hint는 진행 줄(보드 가림 0). 해답 재생(Solution)은 헤더(데스크톱은 옆 패널 맨 위) — Hint와 다른 자리·모양·확인 1탭(#187).
  * Ember는 화면당 주 행동 하나(RUN 버튼). 누르는 것은 전부 44×44 이상, 아이콘은 <Icon>만(이모지·기호 0).
  * 세로 예산은 chrome.ts(HUD)와 같다 — 여기 높이를 바꾸면 chrome.ts도 바꾼다.
  */
@@ -278,7 +278,8 @@ export function Frame(p: SpillFrameProps) {
           backLabel={p.title.backLabel}
           sound={p.sound}
           onSound={p.onSound}
-          action={p.onWatch ? <WatchSolution onWatch={p.onWatch} /> : null}
+          // 모바일은 헤더, 데스크톱은 옆 패널 맨 위(헤더 줄은 목표·별 칩으로 가득 — 1366에서 겹쳤다, 리뷰)
+          action={p.onWatch && !desk ? <WatchSolution onWatch={p.onWatch} /> : null}
         >
           {desk && (
             <div className="sl-sp-strip">
@@ -364,6 +365,11 @@ export function Frame(p: SpillFrameProps) {
         {p.overlay}
       </div>
       <aside className="sl-sp-aside">
+        {desk && p.onWatch && (
+          <div className="sl-sp-solve-row">
+            <WatchSolution onWatch={p.onWatch} />
+          </div>
+        )}
         {desk && <p className="sl-sp-notes-h">Field notes</p>}
         {p.aside}
       </aside>

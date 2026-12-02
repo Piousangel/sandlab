@@ -122,9 +122,10 @@ describe('① Watch(해답 재생) — Hint와 다른 자리·모양·확인 1�
       run: { action: 'run', watching: false }, onRun: () => {}, runHighlight: false, toolsHidden: false, board: null, overlay: null, aside: null,
       onPointer: () => {}, onWatch, onHint: { stage: 2, onOpen: () => {} },
     }) as unknown as SpillFrameProps
-  it.each([[false], [true]])('desk=%s: Solution은 헤더 안, 진행 줄 밖, Hint와 다른 class, 바로 재생 대신 시트를 연다', (desk) => {
+  it.each([[false], [true]])('desk=%s: Solution은 헤더(데스크톱은 옆 패널) 안, 진행 줄 밖, Hint와 다른 class, 바로 재생 대신 시트를 연다', (desk) => {
     const html = renderToStaticMarkup(<SpillHud.Frame {...frame(() => {}, desk)} />)
-    const hdr = html.slice(html.indexOf('<header'), html.indexOf('</header>'))
+    // 모바일은 헤더, 데스크톱은 옆 패널 맨 위(헤더 칩 줄과 겹치지 않게)
+    const hdr = desk ? html.slice(html.indexOf('<aside'), html.indexOf('</aside>')) : html.slice(html.indexOf('<header'), html.indexOf('</header>'))
     const line = html.slice(html.indexOf('class="sl-sp-line"'), html.indexOf('class="sl-sp-tools"'))
     expect(hdr).toMatch(/<button[^>]*class="sl-sp-solve"[^>]*aria-haspopup="dialog"/)
     expect(line).not.toMatch(/Watch|Solution/)

@@ -794,6 +794,9 @@
   font-weight: 700;
   cursor: pointer;
 }
+.sl-sp-solve-row {
+  margin: 0 0 12px;
+}
 .sl-sp-solve:active {
   transform: translateY(var(--sl-press-y));
 }
