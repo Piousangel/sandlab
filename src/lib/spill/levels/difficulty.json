@@ -1,0 +1,584 @@
+{
+  "about": "pnpm spill:difficulty 출력(D-1202-03). 손으로 고치지 않는다. 키 = lh + sim(SIM_VERSION). 기준: src/lib/spill/difficulty/rules.ts",
+  "sim": 1,
+  "levels": {
+    "1-1": {
+      "id": "1-1",
+      "lh": "a7e7a141",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 1,
+      "gemTotal": 1,
+      "shorter": {
+        "tried": 1,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 206,
+        "clears": 58,
+        "exhaustive": true
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 1,
+      "order": "n/a",
+      "neighbor": {
+        "n": 8,
+        "clears": 8
+      },
+      "ablation": {
+        "n": 1,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 217
+    },
+    "1-2": {
+      "id": "1-2",
+      "lh": "6c764415",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 1,
+      "gemTotal": 1,
+      "shorter": {
+        "tried": 1,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 118,
+        "clears": 34,
+        "exhaustive": true
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 1,
+      "order": "n/a",
+      "neighbor": {
+        "n": 5,
+        "clears": 5
+      },
+      "ablation": {
+        "n": 1,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 129
+    },
+    "1-3": {
+      "id": "1-3",
+      "lh": "a7147cb9",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 2,
+      "gemTotal": 1,
+      "shorter": {
+        "tried": 51,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 964,
+        "clears": 45,
+        "exhaustive": false
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 1,
+      "order": "n/a",
+      "neighbor": {
+        "n": 13,
+        "clears": 11
+      },
+      "ablation": {
+        "n": 2,
+        "clears": 0
+      },
+      "threeStar": false,
+      "sims": 1070
+    },
+    "1-4": {
+      "id": "1-4",
+      "lh": "4af40444",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 2,
+      "gemTotal": 1,
+      "shorter": {
+        "tried": 319,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 988,
+        "clears": 49,
+        "exhaustive": false
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 20,
+      "order": "n/a",
+      "neighbor": {
+        "n": 16,
+        "clears": 16
+      },
+      "ablation": {
+        "n": 2,
+        "clears": 0
+      },
+      "threeStar": false,
+      "sims": 1338
+    },
+    "1-5": {
+      "id": "1-5",
+      "lh": "f090065f",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 2,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 130,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 237,
+        "clears": 110,
+        "exhaustive": true
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 1,
+      "order": "n/a",
+      "neighbor": {
+        "n": 2,
+        "clears": 2
+      },
+      "ablation": {
+        "n": 2,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 882
+    },
+    "1-6": {
+      "id": "1-6",
+      "lh": "dd94f8ce",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 1,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 1,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 26,
+        "clears": 24,
+        "exhaustive": true
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 1,
+      "order": "n/a",
+      "neighbor": {
+        "n": 2,
+        "clears": 2
+      },
+      "ablation": {
+        "n": 1,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 37
+    },
+    "1-7": {
+      "id": "1-7",
+      "lh": "a67032fb",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 2,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 243,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 391,
+        "clears": 239,
+        "exhaustive": false
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 1,
+      "order": "dependent",
+      "neighbor": {
+        "n": 0,
+        "clears": 0
+      },
+      "ablation": {
+        "n": 2,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 1247
+    },
+    "1-8": {
+      "id": "1-8",
+      "lh": "93c0af82",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 4,
+      "gemTotal": 3,
+      "shorter": {
+        "tried": 6013,
+        "clears": 0,
+        "exhaustive": false,
+        "example": null
+      },
+      "random": {
+        "n": 400,
+        "clears": 83,
+        "exhaustive": false
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 45,
+      "order": "independent",
+      "neighbor": {
+        "n": 4,
+        "clears": 4
+      },
+      "ablation": {
+        "n": 4,
+        "clears": 0
+      },
+      "threeStar": false,
+      "sims": 7035
+    },
+    "1-9": {
+      "id": "1-9",
+      "lh": "a49039b4",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 1,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 1,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 74,
+        "clears": 29,
+        "exhaustive": true
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 1,
+      "order": "n/a",
+      "neighbor": {
+        "n": 2,
+        "clears": 2
+      },
+      "ablation": {
+        "n": 1,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 85
+    },
+    "1-10": {
+      "id": "1-10",
+      "lh": "b637e9dc",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 2,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 131,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 966,
+        "clears": 54,
+        "exhaustive": false
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 3,
+      "order": "n/a",
+      "neighbor": {
+        "n": 4,
+        "clears": 4
+      },
+      "ablation": {
+        "n": 2,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 1150
+    },
+    "2-1": {
+      "id": "2-1",
+      "lh": "6bd21363",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 1,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 1,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 1000,
+        "clears": 16,
+        "exhaustive": false
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 1,
+      "order": "n/a",
+      "neighbor": {
+        "n": 5,
+        "clears": 5
+      },
+      "ablation": {
+        "n": 1,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 1011
+    },
+    "2-2": {
+      "id": "2-2",
+      "lh": "636f4e00",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 2,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 4327,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 139,
+        "clears": 0,
+        "exhaustive": false
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 1,
+      "order": "n/a",
+      "neighbor": {
+        "n": 7,
+        "clears": 7
+      },
+      "ablation": {
+        "n": 2,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 5346
+    },
+    "2-3": {
+      "id": "2-3",
+      "lh": "722095ee",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 1,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 1,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 1000,
+        "clears": 2,
+        "exhaustive": false
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 2,
+      "order": "n/a",
+      "neighbor": {
+        "n": 3,
+        "clears": 2
+      },
+      "ablation": {
+        "n": 1,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 1011
+    },
+    "2-4": {
+      "id": "2-4",
+      "lh": "3752c7dc",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 1,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 1,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 314,
+        "clears": 12,
+        "exhaustive": true
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 3,
+      "order": "n/a",
+      "neighbor": {
+        "n": 1,
+        "clears": 1
+      },
+      "ablation": {
+        "n": 1,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 325
+    },
+    "2-5": {
+      "id": "2-5",
+      "lh": "c146ed59",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 1,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 1,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 348,
+        "clears": 7,
+        "exhaustive": true
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 1,
+      "order": "n/a",
+      "neighbor": {
+        "n": 2,
+        "clears": 2
+      },
+      "ablation": {
+        "n": 1,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 359
+    },
+    "2-6": {
+      "id": "2-6",
+      "lh": "40b6c90c",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 1,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 1,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 430,
+        "clears": 30,
+        "exhaustive": true
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 1,
+      "order": "n/a",
+      "neighbor": {
+        "n": 6,
+        "clears": 6
+      },
+      "ablation": {
+        "n": 1,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 441
+    },
+    "2-7": {
+      "id": "2-7",
+      "lh": "d131e760",
+      "sim": 1,
+      "tier": "intro",
+      "legacy": true,
+      "par": 1,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 1,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 310,
+        "clears": 27,
+        "exhaustive": true
+      },
+      "knower": null,
+      "decoys": [],
+      "clusters": 2,
+      "order": "n/a",
+      "neighbor": {
+        "n": 6,
+        "clears": 6
+      },
+      "ablation": {
+        "n": 1,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 321
+    }
+  }
+}

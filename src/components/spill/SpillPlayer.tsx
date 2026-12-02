@@ -24,6 +24,7 @@ import { postClear } from '@/lib/spill/client/api'
 import { getPid } from '@/lib/spill/client/pid'
 import { describeLevel } from '@/lib/spill/client/describe'
 import { trackEvent } from '@/lib/sand/gallery'
+import { failCode, stuckEventFor } from '@/lib/spill/client/stuck'
 import { currentUaClass } from '@/lib/sand/ua'
 import Hud from './Hud'
 import Tray, { RUN_CENTER_Y, TRAY_ROW } from './Tray'
@@ -217,6 +218,22 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     if (level.id === '1-1' && !rec?.clears) setOnboard(true)
   }, [audio, level.id])
 
+  // 막힘 계측(#185): 패널(서버 컴포넌트)의 힌트 <details>·공략 링크는 data-sl-track만 달고 여기서 위임으로 받는다.
+  // toggle은 버블링하지 않아 캡처 단계로 듣는다. 자동 재생(autoplay)은 세지 않는다.
+  useEffect(() => {
+    const on = (ev: Event) => {
+      if (modeRef.current === 'autoplay') return
+      const t = stuckEventFor(ev.type, ev.target instanceof Element ? ev.target : null, level.id)
+      if (t) trackEvent(t.event, t.ref, t.value)
+    }
+    document.addEventListener('toggle', on, true)
+    document.addEventListener('click', on, true)
+    return () => {
+      document.removeEventListener('toggle', on, true)
+      document.removeEventListener('click', on, true)
+    }
+  }, [level.id])
+
   useEffect(() => {
     const off = ctl.onEvent((e) => {
       const live = modeRef.current === 'play'
@@ -274,6 +291,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           break
         }
         case 'fail': {
+          if (live) trackEvent('challenge_fail', level.id, failCode(e.reason))
           fx.current.fail(fxOpts())
           audio.fail()
           haptic('fail')
