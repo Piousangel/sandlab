@@ -10,3 +10,8 @@ out/
 .claude/worktrees/
 *.log
 play-result.png
+
+# 로컬 시크릿 — 키 값이 커밋되지 않게(값은 오너 셸·Actions 시크릿에만, #177)
+.env
+.env.*
+.dev.vars
