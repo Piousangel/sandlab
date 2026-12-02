@@ -13,14 +13,18 @@ import { BURN, LIFETIME, M, MATS, MOVE, MV_GAS, MV_LIQUID, MV_STATIC } from '../
 import { hash32 } from '../sim/rng'
 import { GlowLayer } from './glow'
 import { BOARD_COLOR_V1, backdropTintHexV1, bakeBackdropV1, paintCellsV1, PLAIN_BACKDROP_V1, StaticBake } from './board'
+import { backdropBase, Terrain, union, type CellRegion, type PotSpec } from './terrain'
+import { paintCellsV2 } from './cells2'
 
 /**
- * 보드 안쪽 렌더 스타일(카드 #183, D-1202-02). 'v1' = 덩어리 셰이딩·따뜻한 배경(board.ts), 'classic' = 카드 #151 렌더.
- * 되돌리기: 빌드 환경 변수 `NEXT_PUBLIC_BOARD_STYLE=classic`(또는 아래 기본값을 'classic'으로) — 시뮬·격자·URL과 무관, 썸네일은
+ * 보드 안쪽 렌더 스타일(D-1202-02). 'v2' = 기기 해상도 정적 지형 층(terrain.ts) + 셀 층(cells2.ts) 겹침(카드 #184),
+ * 'v1' = 셀 해상도 덩어리 셰이딩·따뜻한 배경(board.ts, 카드 #183), 'classic' = 카드 #151 렌더.
+ * 되돌리기: 빌드 환경 변수 `NEXT_PUBLIC_BOARD_STYLE=v1`(1차) 또는 `=classic` — 시뮬·격자·URL과 무관, 썸네일은
  * `npx tsx scripts/gen-level-thumbs.mts`로 다시 굽는다(manifest `rv`가 스타일을 기록해 --check가 어긋남을 잡는다).
  */
-export type BoardStyle = 'v1' | 'classic'
-export const BOARD_STYLE: BoardStyle = process.env.NEXT_PUBLIC_BOARD_STYLE === 'classic' ? 'classic' : 'v1'
+export type BoardStyle = 'v2' | 'v1' | 'classic'
+const ENV_STYLE = process.env.NEXT_PUBLIC_BOARD_STYLE
+export const BOARD_STYLE: BoardStyle = ENV_STYLE === 'classic' ? 'classic' : ENV_STYLE === 'v1' ? 'v1' : 'v2'
 let style: BoardStyle = BOARD_STYLE
 /** 지금 렌더 스타일 */
 export const boardStyle = (): BoardStyle => style
@@ -55,17 +59,17 @@ export const BOARD_COLOR_CLASSIC: Partial<Record<number, string>> = {
   [M.water]: '#3C93F5',
 }
 /** 지금 스타일의 보드 표시색(setBoardStyle이 갈아 끼운다) */
-export const BOARD_COLOR: Partial<Record<number, string>> = { ...(style === 'v1' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC) }
+export const BOARD_COLOR: Partial<Record<number, string>> = { ...(style !== 'classic' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC) }
 /** 스타일 전환(테스트·캡처용). 표시색 표 BOARD_COLOR도 같이 바뀐다 */
 export function setBoardStyle(s: BoardStyle): void {
   style = s
   for (const k of Object.keys(BOARD_COLOR)) delete BOARD_COLOR[+k]
-  Object.assign(BOARD_COLOR, s === 'v1' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC)
+  Object.assign(BOARD_COLOR, s !== 'classic' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC)
 }
 /** 재료의 classic 보드 표시색 RGB — 덮은 값이 없으면 MATS.color */
 const boardRgb = (m: number): RGB => hexRgb(BOARD_COLOR_CLASSIC[m] ?? MATS[m].color)
 /** 지금 스타일의 표시색 RGB */
-const activeRgb = (m: number): RGB => hexRgb((style === 'v1' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC)[m] ?? MATS[m].color)
+const activeRgb = (m: number): RGB => hexRgb((style !== 'classic' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC)[m] ?? MATS[m].color)
 
 const noiseK = (v: number) => 1 + (v - 3.5) * 0.018 // ±6%
 
@@ -159,11 +163,11 @@ export function isBackdropTarget(t: { kind: string; mat: number }): boolean {
 }
 /** 목표 틴트 색(#hex) — 배경 위 재료 표시색 15% */
 export function backdropTintHex(mat: number): string {
-  if (style === 'v1') return backdropTintHexV1(mat)
+  if (style !== 'classic') return backdropTintHexV1(mat)
   return rgbHex(mix(BG, boardRgb(mat), BACKDROP_TINT))
 }
 
-export interface BackdropTarget { x: number; y: number; w: number; h: number; kind: string; mat: number }
+export interface BackdropTarget { x: number; y: number; w: number; h: number; kind: string; mat: number; need?: number }
 
 /**
  * 지금 구울 목표 — 채움이 끝난(latched) 목표는 뺀다(카드 #155). 완료 뒤에도 rect 윗부분의 남은 빈 칸이 틴트·윤곽으로 남으면
@@ -176,12 +180,26 @@ export function liveBackdropTargets<T extends BackdropTarget>(targets: readonly 
 /** 빈 셀 상수 1색 — setBackdrop을 부르지 않는 렌더러(에디터·벤치)는 이것을 그대로 쓴다 */
 export const PLAIN_BACKDROP: Uint32Array = new Uint32Array(W * H).fill(PALETTE[M.empty][0])
 
-/** 지금 스타일의 목표 없는 빈 셀 지도(v1 = 그라데이션 배경) */
-export const plainBackdrop = (): Uint32Array => (style === 'v1' ? PLAIN_BACKDROP_V1 : PLAIN_BACKDROP)
+/** v2 목표 없는 빈 셀 지도(scale 1 배경) */
+const PLAIN_BACKDROP_V2: Uint32Array = backdropBase(1)
+/** v2: bakeBackdrop이 돌려준 지도 → 냄비 목록(단일 캔버스 경로가 scale 1 지형에 냄비를 굽는다) */
+const POTS_OF = new WeakMap<Uint32Array, PotSpec[]>()
+export const potsOf = (t: readonly BackdropTarget[], latched?: readonly boolean[]): PotSpec[] =>
+  t.map((x, k) => ({ x, k })).filter(({ x }) => isBackdropTarget(x)).map(({ x, k }) => ({ x: x.x, y: x.y, w: x.w, h: x.h, need: x.need ?? 0, latched: !!latched?.[k] }))
+
+/** 지금 스타일의 목표 없는 빈 셀 지도(v1 = 그라데이션 배경, v2 = 지형 배경 scale 1) */
+export const plainBackdrop = (): Uint32Array => (style === 'v2' ? PLAIN_BACKDROP_V2 : style === 'v1' ? PLAIN_BACKDROP_V1 : PLAIN_BACKDROP)
 
 /** 목표 rect → 빈 셀 색 지도. 굽는 목표가 없으면 plainBackdrop()을 그대로 돌려준다 */
 export function bakeBackdrop(targets: readonly BackdropTarget[]): Uint32Array {
   const ts = targets.filter(isBackdropTarget)
+  if (style === 'v2') {
+    if (!ts.length) return PLAIN_BACKDROP_V2
+    const t = new Terrain(1, potsOf(ts))
+    t.bake(new Uint8Array(W * H))
+    POTS_OF.set(t.px, potsOf(ts))
+    return t.px
+  }
   if (style === 'v1') return bakeBackdropV1(ts)
   if (!ts.length) return PLAIN_BACKDROP
   const out = PLAIN_BACKDROP.slice()
@@ -227,8 +245,26 @@ const SPECK = (() => {
  * 격자 → 픽셀(Uint32 RGBA). tick은 깜빡임 위상용. v1은 board.ts(정적 재료 구움 표 조회 — `bake`를 안 넘기면 공용 표).
  */
 export function paintCells(g: Grid, out: Uint32Array, tick: number, backdrop?: Uint32Array, bake?: StaticBake): void {
+  if (style === 'v2') return paintCellsV2Flat(g, out, tick, backdrop ?? PLAIN_BACKDROP_V2, bake ?? SHARED_V2)
   if (style === 'v1') return paintCellsV1(g, out, tick, backdrop ?? PLAIN_BACKDROP_V1, bake)
   paintCellsClassic(g, out, tick, backdrop ?? PLAIN_BACKDROP)
+}
+
+const SHARED_V2 = new StaticBake()
+
+/** v2 단일 캔버스(scale 1 지형 + 셀 층 합성) — 썸네일·에디터·벤치·홈·데일리 미리보기. 지형은 bake 객체에 붙여 둔다 */
+function paintCellsV2Flat(g: Grid, out: Uint32Array, tick: number, backdrop: Uint32Array, bake: StaticBake): void {
+  let t = bake.terrain1
+  if (!t || bake.terrainFor !== backdrop) {
+    t = new Terrain(1, POTS_OF.get(backdrop) ?? [])
+    t.bake(g.mat)
+    bake.terrain1 = t
+    bake.terrainFor = backdrop
+  }
+  if (paintCellsV2(g, out, tick, t, t.px)) {
+    t.bake(g.mat, t.diff(g.mat))
+    paintCellsV2(g, out, tick, t, t.px)
+  }
 }
 
 function paintCellsClassic(g: Grid, out: Uint32Array, tick: number, backdrop: Uint32Array): void {
@@ -281,7 +317,14 @@ export function computeScale(availW: number, availH: number, dpr: number): Scale
   return { devicePerCell, cssPerCell, cssW: W * cssPerCell, cssH: H * cssPerCell }
 }
 
-/** 브라우저 전용: 160×240 캔버스에 본 레이어 + 발광 레이어를 그린다. */
+/** 정적 층 굽기 측정(카드 #184 수락 기준 — 전체 굽기·부분 재굽기 ms) */
+export interface BakeStat { full: number; partialLast: number; partialCount: number; partialMax: number }
+
+/**
+ * 브라우저 전용: 160×240 캔버스에 본 레이어 + 발광 레이어를 그린다.
+ * v2 + 정적 캔버스(staticCanvas)를 주면 **겹침 모드**(카드 #184): 정적 캔버스 = 기기 해상도 지형 층(레벨 로드·정적 변화 때만 굽고
+ * 바뀐 범위만 putImageData), 본 캔버스 = 셀 층(alpha, 빈 칸·정적 칸 투명). 브라우저가 두 캔버스를 합성하므로 프레임당 추가 칠하기 0.
+ */
 export class SpillRenderer {
   private ctx: CanvasRenderingContext2D
   private img: ImageData
@@ -289,18 +332,45 @@ export class SpillRenderer {
   private glow: GlowLayer
   private backdrop: Uint32Array = plainBackdrop()
   private bake = new StaticBake()
+  /** 겹침 모드 지형(기기 해상도) */
+  private terrain: Terrain | null = null
+  private sctx: CanvasRenderingContext2D | null = null
+  private simg: ImageData | null = null
+  private pots: PotSpec[] = []
+  private pending: CellRegion | null = null
+  readonly layered: boolean
+  readonly bakeStat: BakeStat = { full: 0, partialLast: 0, partialCount: 0, partialMax: 0 }
   glowOn = true
 
-  constructor(readonly canvas: HTMLCanvasElement) {
+  /** 겹침 모드 액체 층(물·산·기름) — 끈적 필터가 걸린 캔버스. 없으면 액체도 셀 층에 */
+  private lctx: CanvasRenderingContext2D | null = null
+  private limg: ImageData | null = null
+  private lpx: Uint32Array | null = null
+
+  constructor(readonly canvas: HTMLCanvasElement, readonly staticCanvas: HTMLCanvasElement | null = null, readonly liquidCanvas: HTMLCanvasElement | null = null) {
     canvas.width = W
     canvas.height = H
+    this.layered = style === 'v2' && !!staticCanvas
     canvas.style.imageRendering = 'pixelated'
-    const ctx = canvas.getContext('2d', { alpha: false })
+    const ctx = canvas.getContext('2d', { alpha: this.layered })
     if (!ctx) throw new Error('2d context unavailable')
     this.ctx = ctx
     this.img = ctx.createImageData(W, H)
     this.px = new Uint32Array(this.img.data.buffer)
     this.glow = new GlowLayer()
+    if (this.layered) {
+      this.sctx = staticCanvas!.getContext('2d', { alpha: false })
+      if (!this.sctx) throw new Error('2d context unavailable')
+      if (liquidCanvas) {
+        liquidCanvas.width = W
+        liquidCanvas.height = H
+        this.lctx = liquidCanvas.getContext('2d', { alpha: true })
+        if (this.lctx) {
+          this.limg = this.lctx.createImageData(W, H)
+          this.lpx = new Uint32Array(this.limg.data.buffer)
+        }
+      }
+    }
   }
 
   /** 목표 = 셀 영역을 켠다(레벨 로드 때 1회). 빈 배열이면 상수 배경으로 돌아간다 */
@@ -308,12 +378,91 @@ export class SpillRenderer {
     this.backdrop = bakeBackdrop(targets)
   }
 
+  /**
+   * 목표 전체 + 채움 완료 여부. 단일 캔버스는 완료되지 않은 목표만 셀 영역으로 굽고(liveBackdropTargets와 같다),
+   * 겹침 모드는 냄비를 늘 그리고 완료된 냄비만 채울 높이 선을 뺀다.
+   */
+  setTargets(targets: readonly BackdropTarget[], latched: readonly boolean[]): void {
+    this.backdrop = bakeBackdrop(targets.filter((_, k) => !latched[k]))
+    this.pots = potsOf(targets, latched)
+    if (this.terrain) {
+      const r = this.terrain.setPots(this.pots)
+      if (r) this.pending = this.pending ? union(this.pending, r) : r
+    }
+  }
+
   /** 목표 셀 영역이 구워졌나 — 덮개가 점선을 생략할지 정한다 */
   get hasBackdrop(): boolean {
+    if (this.layered) return this.pots.length > 0
     return this.backdrop !== plainBackdrop()
   }
 
+  /** 겹침 모드: 셀당 기기 픽셀 수가 바뀌면 지형 층을 새로 만든다(다음 draw에서 전체 굽기) */
+  resizeStatic(devicePerCell: number): void {
+    if (!this.layered) return
+    const s = Math.max(1, Math.round(devicePerCell))
+    if (this.terrain && this.terrain.s === s) return
+    this.terrain = new Terrain(s, this.pots)
+    const c = this.staticCanvas!
+    c.width = W * s
+    c.height = H * s
+    this.simg = new ImageData(new Uint8ClampedArray(this.terrain.px.buffer as ArrayBuffer), W * s, H * s)
+    this.pending = null
+  }
+
+  /** 결과 시트·공유 이미지용 160×240 그림(겹침 모드면 지형 층을 줄여 셀 층과 합성한다 — 투명 구멍 없음) */
+  flatten(): HTMLCanvasElement {
+    if (!this.layered || !this.staticCanvas) return this.canvas
+    const c = document.createElement('canvas')
+    c.width = W
+    c.height = H
+    const x = c.getContext('2d', { alpha: false })
+    if (!x) return this.canvas
+    x.imageSmoothingEnabled = true
+    x.imageSmoothingQuality = 'high'
+    x.drawImage(this.staticCanvas, 0, 0, W, H)
+    x.imageSmoothingEnabled = false
+    if (this.liquidCanvas && this.lctx) x.drawImage(this.liquidCanvas, 0, 0)
+    x.drawImage(this.canvas, 0, 0)
+    return c
+  }
+
+  /** 확대경이 그릴 층(아래 → 위) */
+  get layers(): CanvasImageSource[] {
+    if (!this.layered || !this.staticCanvas) return [this.canvas]
+    return this.liquidCanvas && this.lctx ? [this.staticCanvas, this.liquidCanvas, this.canvas] : [this.staticCanvas, this.canvas]
+  }
+
   draw(g: Grid, tick: number): void {
+    if (this.layered) {
+      if (!this.terrain) this.resizeStatic(1)
+      const t = this.terrain!
+      if (!t.valid) {
+        const t0 = performance.now()
+        t.bake(g.mat)
+        this.sctx!.putImageData(this.simg!, 0, 0)
+        this.bakeStat.full = performance.now() - t0
+        this.pending = null
+      }
+      const moved = paintCellsV2(g, this.px, tick, t, null, this.lpx)
+      if (moved || this.pending) {
+        const t0 = performance.now()
+        let r = moved ? t.diff(g.mat) : null
+        if (this.pending) r = r ? union(r, this.pending) : this.pending
+        this.pending = null
+        const rr = t.bake(g.mat, r)
+        const s = t.s
+        this.sctx!.putImageData(this.simg!, 0, 0, rr.x0 * s, rr.y0 * s, (rr.x1 - rr.x0) * s, (rr.y1 - rr.y0) * s)
+        const ms = performance.now() - t0
+        this.bakeStat.partialLast = ms
+        this.bakeStat.partialCount++
+        this.bakeStat.partialMax = Math.max(this.bakeStat.partialMax, ms)
+      }
+      this.ctx.putImageData(this.img, 0, 0)
+      if (this.lctx) this.lctx.putImageData(this.limg!, 0, 0)
+      if (this.glowOn) this.glow.compose(this.ctx, g, tick, true)
+      return
+    }
     paintCells(g, this.px, tick, this.backdrop, this.bake)
     this.ctx.putImageData(this.img, 0, 0)
     if (this.glowOn) this.glow.compose(this.ctx, g, tick)

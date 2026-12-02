@@ -410,10 +410,10 @@
   box-shadow: var(--sp-sunk);
   color: var(--sl-ink-2);
 }
+/* 다 모으면 루비가 크림 소켓 위로 솟는다 — 보드 보석과 같은 루비(카드 #184, 예전 청록 판은 보드 루비와 다른 물건으로 읽혔다) */
 .sl-sp-gem[data-state='done'] .sl-sp-gem-s {
-  background: linear-gradient(180deg, #d9f2ef, #8fd0c8);
-  box-shadow: inset 0 1px 0 #fff, 0 2px 0 #3f8c84, 0 4px 6px -4px rgba(60, 36, 12, 0.5);
-  color: #155e57;
+  background: linear-gradient(180deg, #fff6ee, #f0d9cf);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 0 #b85a68, 0 4px 6px -4px rgba(60, 36, 12, 0.5);
 }
 
 /* 별 조건(Clear·Gem·Par) — 글자 ≥13px, 상태는 별 모양 + 판 모양(솟음/눌림/금) */

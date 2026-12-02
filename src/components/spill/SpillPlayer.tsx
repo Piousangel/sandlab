@@ -10,7 +10,7 @@ import { starCount, starMask, stars as starsOf, type Stars } from '@/lib/spill/p
 import { loadRecord, recordResult } from '@/lib/spill/play/progress'
 import type { RunResult } from '@/lib/spill/play/attempt'
 import { Sim } from '@/lib/spill/sim/sim'
-import { SpillRenderer, liveBackdropTargets } from '@/lib/spill/render/canvas'
+import { SpillRenderer, boardStyle } from '@/lib/spill/render/canvas'
 import { OverlayRenderer, completeLook, type OverlayView } from '@/lib/spill/render/overlay'
 import { Fx, type FxOpts } from '@/lib/spill/render/fx'
 import { SpillAudio, loadSoundPref, saveSoundPref } from '@/lib/spill/render/audio'
@@ -144,6 +144,9 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const [onboard, setOnboard] = useState(false)
   const [mode, setMode] = useState<'play' | 'autoplay' | 'watch'>('play')
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const staticRef = useRef<HTMLCanvasElement>(null)
+  const liquidRef = useRef<HTMLCanvasElement>(null)
+  const rendererRef = useRef<SpillRenderer | null>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const probeRef = useRef<HTMLDivElement>(null)
@@ -317,8 +320,10 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     const canvas = canvasRef.current
     const overlayCanvas = overlayRef.current
     if (!canvas || !overlayCanvas) return
-    const renderer = new SpillRenderer(canvas)
-    renderer.setBackdrop(ctl.level.targets)
+    // v2(카드 #184): 지형 층 캔버스(기기 해상도) 위에 셀 층(투명 구멍)을 겹친다. v1·classic이면 지형 캔버스는 쓰지 않는다
+    const renderer = new SpillRenderer(canvas, staticRef.current, liquidRef.current)
+    rendererRef.current = renderer
+    renderer.setTargets(ctl.level.targets, ctl.level.targets.map(() => false))
     const overlay = new OverlayRenderer(overlayCanvas)
     let raf = 0
     let last = performance.now()
@@ -355,13 +360,14 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
       const sizeKey = `${l.cssW}|${l.cssH}|${dpr}`
       if (sizeKey !== sized) {
         overlay.resize(l.cssW, l.cssH, dpr)
+        renderer.resizeStatic(l.devicePerCell)
         sized = sizeKey
       }
       const sim = after ? after.sim : ctl.sim
       const s = ctl.getState()
       const latchKey = s.targets.map((t) => (t.latched ? '1' : '0')).join('')
       if (latchKey !== baked) {
-        renderer.setBackdrop(liveBackdropTargets(ctl.level.targets, s.targets))
+        renderer.setTargets(ctl.level.targets, s.targets.map((t) => t.latched))
         baked = latchKey
       }
       renderer.draw(sim.grid, sim.tick)
@@ -382,7 +388,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           legal: legalFor(s),
           backdrop: renderer.hasBackdrop,
           reduced: reducedRef.current,
-          loupe: loupeRef.current && ghostRef.current && (ghostRef.current.action.verb === 'dig' || ghostRef.current.action.verb === 'line') ? { ...loupeRef.current, src: canvas } : null,
+          loupe: loupeRef.current && ghostRef.current && (ghostRef.current.action.verb === 'dig' || ghostRef.current.action.verb === 'line') ? { ...loupeRef.current, src: renderer.layers } : null,
         },
         f,
       )
@@ -395,7 +401,10 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
       }
     }
     raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      cancelAnimationFrame(raf)
+      if (rendererRef.current === renderer) rendererRef.current = null
+    }
   }, [ctl])
 
   useEffect(() => {
@@ -579,15 +588,30 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const showHand = onboard && mode === 'play' && s.phase === 'setup' && !!firstDig
   const chrome = chromeBoxes(l)
 
-  // 보드 캔버스 2장(엔진·오버레이) — 지금 HUD와 새 HUD가 같은 것을 쓴다
+  // 보드 캔버스 2장(엔진·오버레이) — 지금 HUD와 새 HUD가 같은 것을 쓴다. v2는 그 아래 지형 층 1장 더(카드 #184)
+  const layered = boardStyle() === 'v2'
   const stack = (
     <div ref={wrapRef} style={{ position: 'absolute', inset: 0 }}>
+      {layered && <canvas ref={staticRef} aria-hidden="true" data-spill-terrain="" style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, background: C.bg }} />}
+      {layered && (
+        // 액체 층(카드 #184): 셀 해상도 물을 부드럽게 확대 + 끈적 필터(흐림 → 알파 문턱)로 흩어진 방울을 물줄기·물웅덩이 윤곽으로 잇는다.
+        // GPU 합성 — 프레임당 JS 비용은 160×240 putImageData 1회. 필터 정의는 아래 svg(크기 0)
+        <canvas ref={liquidRef} aria-hidden="true" data-spill-liquid="" style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, imageRendering: 'auto', filter: 'url(#sl-goo)' }} />
+      )}
+      {layered && (
+        <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
+          <filter id="sl-goo" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB">
+            <feGaussianBlur in="SourceGraphic" stdDeviation={Math.max(0.8, l.cssPerCell * 0.85)} result="b" />
+            <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 14 -5.5" />
+          </filter>
+        </svg>
+      )}
       <canvas
         ref={canvasRef}
         width={160}
         height={240}
         aria-label={`${level.id} ${level.name} puzzle canvas`}
-        style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, imageRendering: 'pixelated', background: C.bg }}
+        style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, imageRendering: 'pixelated', background: layered ? 'transparent' : C.bg }}
       />
       <canvas
         ref={overlayRef}
@@ -608,7 +632,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
       moves={card.result.moves}
       ticks={card.result.ticks}
       stars={card.stars}
-      board={() => canvasRef.current}
+      board={() => rendererRef.current?.flatten() ?? canvasRef.current}
       starGapMs={card.starGapMs}
       onStar={(i) => audio.star(i)}
       onSkip={() => fx.current.skip()}

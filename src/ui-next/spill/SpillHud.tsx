@@ -15,6 +15,7 @@ import type { RunAction, TrayVerb } from '@/lib/spill/client/view'
 import type { Verb } from '@/lib/spill/level/define'
 import { hudLine } from '@/lib/spill/play/score'
 import { Icon, IconSprite } from '../icons/Icon'
+import { GemRuby } from '../icons/GemRuby'
 import type { IconName } from '../icons/icons'
 import { MenuSheet } from '../shell/ShellHeader'
 import type { SpillFrameProps, SpillHudKit } from '../shell/spillTypes'
@@ -108,7 +109,7 @@ function GemSocket({ got, total }: { got: number; total: number }) {
   return (
     <li className="sl-sp-gem" data-state={got >= total ? 'done' : undefined} aria-label={`Gems ${got} of ${total}`}>
       <span className="sl-sp-gem-s">
-        <Icon name="gem" size={18} />
+        <GemRuby size={18} dim={got < total} />
       </span>
       <span className="sl-sp-goal-v">
         {got}/{total}

@@ -82,7 +82,8 @@ export class GlowLayer {
     this.img = ctx.createImageData(GLOW_W, GLOW_H)
   }
 
-  compose(dst: CanvasRenderingContext2D, g: Grid, tick: number): void {
+  /** alpha = true: 셀 층이 투명 구멍을 가진 겹침 모드(카드 #184) — 빛 없는 곳은 투명, 빛은 최대 채널을 알파로(비곱셈 RGBA) */
+  compose(dst: CanvasRenderingContext2D, g: Grid, tick: number, alpha = false): void {
     accumulateGlow(g, this.rgb)
     blur(this.rgb, this.tmp)
     blur(this.rgb, this.tmp)
@@ -90,9 +91,21 @@ export class GlowLayer {
     const gain = this.gain * (0.94 + 0.06 * Math.sin(tick * 0.35))
     const d = this.img.data
     for (let i = 0, j = 0; i < GLOW_W * GLOW_H; i++, j += 3) {
-      d[i * 4] = Math.min(255, this.rgb[j] * gain * 255)
-      d[i * 4 + 1] = Math.min(255, this.rgb[j + 1] * gain * 255)
-      d[i * 4 + 2] = Math.min(255, this.rgb[j + 2] * gain * 255)
+      const r = Math.min(255, this.rgb[j] * gain * 255)
+      const gg = Math.min(255, this.rgb[j + 1] * gain * 255)
+      const b = Math.min(255, this.rgb[j + 2] * gain * 255)
+      if (alpha) {
+        const a = Math.max(r, gg, b)
+        const k = a > 0 ? 255 / a : 0
+        d[i * 4] = r * k
+        d[i * 4 + 1] = gg * k
+        d[i * 4 + 2] = b * k
+        d[i * 4 + 3] = a
+        continue
+      }
+      d[i * 4] = r
+      d[i * 4 + 1] = gg
+      d[i * 4 + 2] = b
       d[i * 4 + 3] = 255
     }
     this.ctx.putImageData(this.img, 0, 0)
