@@ -178,7 +178,13 @@ async function failOnce(page) {
     const sp = page.locator('.sl-sp-speed')
     if (await sp.isEnabled().catch(() => false)) await sp.click().catch(() => {})
   }
-  await page.waitForFunction(() => document.querySelector('[data-spill-run]')?.innerText.trim() === 'Retry', null, { timeout: 90_000 })
+  try {
+    await page.waitForFunction(() => document.querySelector('[data-spill-run]')?.innerText.trim() === 'Retry', null, { timeout: 300_000 }) // 부하(load 40+)에서 시뮬이 느려 실패 판정이 늦다
+  } catch (e) {
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/timeout-${Date.now()}.png` })
+    console.log('timeout 상태:', await page.evaluate(() => [document.querySelector('[data-spill-run]')?.innerText, document.querySelector('.sl-sp-msg')?.innerText, document.querySelector('[data-testid=hud-moves]')?.innerText]))
+    throw e
+  }
   await run.click() // Retry → 준비 화면(놓은 수 유지)
   await page.waitForFunction(() => document.querySelector('[data-spill-run]')?.innerText.trim() === 'Run')
   await page.waitForTimeout(250)
@@ -249,11 +255,11 @@ if (FAILS || MID) {
       check(`${tag} Watch는 진행 줄(Hint 자리) 밖`, !watch.inLine)
       check(`${tag} Watch 모양 ≠ Hint 모양`, !/\bsl-sp-watch\b/.test(watch.cls) && !/\bsl-sp-stone\b/.test(watch.cls), watch.cls)
     }
-    const names = bs.map((b) => b.name).filter(Boolean)
+    // 같은 이름 '버튼'(링크는 같은 곳으로 가는 같은 이름이 정상 — 헤더 뒤로·패널 All levels)
+    const names = bs.filter((b) => b.tag === 'BUTTON').map((b) => b.name).filter(Boolean)
     const dup = names.filter((n, i) => names.indexOf(n) !== i)
     check(`${tag} 같은 이름 버튼 0`, dup.length === 0, [...new Set(dup)].join(', '))
     if (watch) {
-      await page.locator('button', { hasText: watch.name.length < 30 ? watch.name : undefined }).filter({ hasText: /./ }).first()
       await page.getByRole('button', { name: watch.name, exact: true }).click()
       await page.waitForTimeout(500)
       const replay = await page.evaluate(() => document.querySelector('.sl-sp-msg')?.innerText.includes('Solution replay') ?? false)

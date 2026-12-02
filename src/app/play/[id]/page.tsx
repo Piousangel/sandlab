@@ -8,6 +8,7 @@ import { guideFor } from '@/lib/spill/guide/guides'
 import { levelNoteFor } from '@/content/level-notes'
 // 리디자인 P8: 새 셸(프리뷰 빌드)은 설명 패널을 LevelAside로(인라인 색 없음, 목표 → 방법 순), classic(prod)은 null → 아래 지금 패널 그대로
 import { LevelAside } from '@ui-shell'
+import { HintDetails } from '@/components/spill/AsideGate'
 
 export const dynamicParams = false
 
@@ -76,10 +77,8 @@ export default async function Page({ params }: Props) {
           </>
         )}
         {level.hint && (
-          <details style={{ marginTop: 18 }} data-sl-track="hint">
-            <summary style={{ cursor: 'pointer' }}>Show a hint</summary>
-            <p>{level.hint}</p>
-          </details>
+          // mid 이상 판은 실패 문 뒤(#187 ②) — 서버 HTML에는 hidden으로 남는다(단어 수 그대로)
+          <HintDetails hint={level.hint} style={{ marginTop: 18 }} summaryStyle={{ cursor: 'pointer' }} />
         )}
         <p style={{ marginTop: 22, opacity: 0.75 }}>
           World {level.world}: {worldName(level.world)} · <a href="/play" style={a}>All levels</a>

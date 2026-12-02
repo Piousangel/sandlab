@@ -240,6 +240,10 @@
   text-transform: uppercase;
   color: var(--sl-ink-2);
   white-space: nowrap;
+  /* 헤더에 Solution이 들어와 제목 칸이 좁아져도 옆 버튼을 덮지 않게(#187) */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sl-sp-title {
   margin: 0;
@@ -753,7 +757,8 @@
     opacity: 1;
   }
 }
-.sl-sp-watch {
+/* 진행 줄 Hint(돌 버튼). 해답 재생은 여기 없다 — 헤더 .sl-sp-solve(#187 ①) */
+.sl-sp-hintbtn {
   flex-shrink: 0;
   min-height: var(--sl-hit);
   min-width: var(--sl-hit);
@@ -765,9 +770,89 @@
   font-weight: 700;
   cursor: pointer;
 }
-.sl-spill[data-desk] .sl-sp-watch {
+.sl-spill[data-desk] .sl-sp-hintbtn {
   min-height: 26px;
   height: 26px;
+}
+/* 해답 재생(Solution) — Hint와 다른 자리(헤더)·다른 모양(점선 테 빈 버튼)·확인 1탭(하단 시트). 모바일·데스크톱 모두 44×44 이상,
+   헤더(44 / 52) 안이라 세로 예산(chrome.ts)은 그대로다. */
+.sl-sp-solve {
+  flex-shrink: 0;
+  min-height: var(--sl-hit);
+  min-width: var(--sl-hit);
+  height: var(--sl-hit);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 0 10px;
+  border: 2px dashed var(--sl-ink-2);
+  border-radius: var(--sl-r-pill);
+  background: transparent;
+  color: var(--sl-ink);
+  font-family: var(--sl-font-display);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sl-sp-solve:active {
+  transform: translateY(var(--sl-press-y));
+}
+.sl-sp-solve-in {
+  padding: 8px 20px 20px;
+}
+.sl-sp-solve-in h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  line-height: 26px;
+}
+.sl-sp-solve-in p {
+  margin: 0 0 16px;
+  color: var(--sl-ink-2);
+  font-size: 16px;
+  line-height: 22px;
+}
+.sl-sp-solve-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.sl-sp-solve-go,
+.sl-sp-solve-no {
+  flex: 1 1 140px;
+  min-height: var(--sl-hit);
+  padding: 0 16px;
+  border-radius: 12px;
+  font-family: var(--sl-font-display);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sl-sp-solve-go {
+  border: 2px solid var(--sl-ink);
+  background: transparent;
+  color: var(--sl-ink);
+}
+/* 기본 선택은 '계속 풀기'(돌 버튼) — 해답은 한 번 더 생각하고 누르게. 시트는 body 포털이라 .sl-spill 변수(--sp-*)가 없다 → 값 그대로 */
+.sl-sp-solve-no {
+  border: 0;
+  background: linear-gradient(180deg, #fcf3df 0%, #ecd8ad 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 0 rgba(140, 98, 50, 0.28), 0 2px 0 #b48a52, 0 6px 8px -6px rgba(60, 36, 12, 0.55);
+  color: var(--sl-ink);
+}
+/* 시트는 body 포털(.sl-spill 밖) — 링은 공통 --sl-focus 하나 */
+.sl-sp-solve-go:focus-visible,
+.sl-sp-solve-no:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-focus);
+}
+/* 설명 패널 잠금 안내(#187 ② — /play·/daily 패널 공통) */
+.sl-la-lock {
+  display: flex;
+  align-items: center;
+  min-height: var(--sl-hit);
+  margin: 8px 0 0;
+  color: var(--sl-ink-2);
+  font-style: italic;
 }
 /* 받침(plinth) — 모래 석판 위에 도구가 놓인다. 1440은 폭 = 보드 액자 폭(인라인) */
 .sl-sp-tools {

@@ -4,8 +4,10 @@
  * - 패널 순서 = 목표 → 방법: SpillPlayer가 패널 머리에 "How to win"(목표)·"Stars"를 먼저 그리고, 이 컴포넌트는 바로 이어서
  *   "How to play"(방법)부터 그린다. prod는 그 사이에 "About this level"(요약 — 목표 문장을 또 말한다)이 끼어 있었다 → 뒤로.
  * - 인라인 색·opacity 없음 → spill.css의 `.sl-sp-aside a[style]`·`p[style*='opacity']` !important 덮어쓰기를 지웠다.
+ * - 힌트·'If you are stuck'은 mid 이상 판에서 실패 문 뒤(#187 ②, AsideGate) — 닫힌 동안 hidden(서버 HTML 단어 수 그대로). intro 판은 그대로.
  * - 문장·링크는 prod 패널과 같다(요약·동사·재료 링크·힌트·월드·All levels·공략·다음 레벨). 프리뷰 읽기 전용이면 한 줄 안내.
  */
+import { AsideGate, HintDetails } from '@/components/spill/AsideGate'
 import { PREVIEW_READ_ONLY } from '../shell/ReadOnlyNote'
 import type { LevelAsideProps } from '../shell/playTypes'
 
@@ -24,10 +26,7 @@ export function LevelAside(p: LevelAsideProps & { readOnly?: boolean }) {
         <li>Press Run to start the scene. Undo is free before you run; Retry keeps your placements.</li>
       </ul>
       {p.hint && (
-        <details className="sl-la-hint" data-sl-track="hint">
-          <summary>Show a hint</summary>
-          <p>{p.hint}</p>
-        </details>
+        <HintDetails hint={p.hint} className="sl-la-hint" lockClass="sl-la-lock" />
       )}
       <h2>About this level</h2>
       <p>{p.summary}</p>
@@ -36,12 +35,14 @@ export function LevelAside(p: LevelAsideProps & { readOnly?: boolean }) {
           <h2>Notes on {p.id} {p.name}</h2>
           <p>{p.notes.setup}</p>
           <p>{p.notes.principle}</p>
-          <h3>If you are stuck</h3>
-          <ul>
-            {p.notes.stuck.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
+          <AsideGate kind="stuck" lockClass="sl-la-lock">
+            <h3>If you are stuck</h3>
+            <ul>
+              {p.notes.stuck.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </AsideGate>
         </>
       )}
       {p.materials.length > 0 && (
