@@ -66,10 +66,11 @@ describe('deterministic re-sim', () => {
 
   it('a failed attempt also re-simulates to the same failure tick and hash', () => {
     const c = new SpillController(POT_LEVEL, { now: () => 0 })
+    // 실행 중 설치는 플레이어 입력으론 막혔지만(D-1202-05) 예전 기록(tick>0 dig)은 예약 재생으로 그대로 재현된다
+    c.schedule([{ tick: 10, verb: 'dig', tx: 3, ty: 15, tx2: 3, ty2: 17 }])
     c.run()
-    c.advance(10)
-    c.act({ verb: 'dig', tx: 3, ty: 15, tx2: 3, ty2: 17 })
     while (c.phase === 'run') c.advance(50)
+    expect(c.getState().run).toEqual([{ tick: 10, verb: 'dig', tx: 3, ty: 15, tx2: 3, ty2: 17 }])
     expect(c.phase).toBe('failed')
     expect(replayResult(POT_LEVEL, c.replay())).toEqual(c.getState().result)
   })

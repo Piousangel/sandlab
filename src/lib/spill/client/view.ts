@@ -24,7 +24,7 @@ export function rejectMessage(reason: RejectReason, verb: Verb): string {
     case 'illegal': return verb === 'dig' ? 'Dig through dirt' : 'Needs an empty spot'
     case 'maxLen': return 'Too long'
     case 'charges': return 'No charges left'
-    case 'phase': return verb === 'trigger' ? 'Run first, then tap the gate' : 'Retry to change the plan'
+    case 'phase': return verb === 'trigger' ? 'Run first, then tap the gate' : 'Locked while running — Retry to change it'
     case 'limit': return 'Move limit reached'
     case 'gate': return 'That gate is already open'
     case 'bounds': return 'Off the board'
