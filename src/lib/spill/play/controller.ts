@@ -146,10 +146,16 @@ export class SpillController {
     return c
   }
 
-  private tryAct(input: ActionInput): Check {
+  /**
+   * replay = 예약 재생(Watch·자동 재생·기존 리플레이). D-1202-05: 플레이어 입력은 실행·일시정지 중 게이트 탭만 받는다 —
+   * 설치형 수(dig·drop·line)는 준비 단계에서만. 솔버 후보가 tick 0만 만들므로 실행 중 설치가 열려 있으면
+   * par보다 짧은 해를 `spill:verify`·`spill:difficulty`가 못 본다. 기존 기록 재생은 막지 않는다.
+   */
+  private tryAct(input: ActionInput, replay = false): Check {
     const p = this._phase
     if (p === 'failed' || p === 'cleared') return { ok: false, reason: 'phase' }
     if (p === 'setup' && input.verb === 'trigger') return { ok: false, reason: 'phase' }
+    if (!replay && p !== 'setup' && input.verb !== 'trigger') return { ok: false, reason: 'phase' }
     const c = this.attempt.apply(input)
     if (!c.ok) return c
     if (p === 'setup') this.setupCount++
@@ -285,7 +291,7 @@ export class SpillController {
     while (this.scheduled.length > 0 && this.scheduled[0].tick <= a.sim.tick) {
       const s = this.scheduled.shift()!
       if (s.tick !== a.sim.tick) continue
-      const c = this.tryAct(s)
+      const c = this.tryAct(s, true)
       if (!c.ok) this.emit({ type: 'reject', reason: c.reason })
     }
     const measure = !this.capMeasured
