@@ -1,38 +1,43 @@
 # HANDOFF — 샌드랩 (현재분 ≤10KB · 줄 ≤150. 이력은 docs/archive/handoff-2026-*.md, 함정 정본은 docs/team/PITFALLS.md, 규칙은 docs/team/SHIFT.md)
-갱신: 2026-11-28(계획 루틴) · 북극성 주간 손댄 방문자 15(지표 11-28 파일, 수집 11-27 11:08) · 첫 붓기율 52%(14/27) · 방문자(UTC) 하루 약 2~8 · 데일리 클리어 7일 3
+갱신: 2026-12-03 05:40(계획 루틴) · 북극성 주간 손댄 방문자 25(지표 12-03 파일, 수집 12-02 19:58 KST) · 첫 붓기율 48%(19/40) · 데일리 클리어 기기 7일 4 · Spill 첫 클리어 7일 44(클리어 유저 10)
+- 12-03 지표에는 12-02 23시 회의 라이브 캡처 1세트(1-1 클리어 2·1-3 실패 6·2-2·2-7 진입)가 섞여 있다 — 빼고 읽는다(D-1202-13 기록).
 
 ## 지금 상태
-- P12 컷오버 완료(#97, 11-21): prod sandlab.app = 새 셸 「Glass & Grain」(`src/ui-next/`). 72시간 판정 = 유지(DECISIONS 11-26, #108). #108 PR 머지 뒤 되돌리기 = revert PR(고위험·리뷰 2회) — `SANDLAB_UI=classic` 변수 경로는 next.config.ts가 빌드를 멈춘다.
-- 72시간 확인 기한(11-23) 지남 — 판정 기록 없음. 지표 11-25(7일): landing 66 · first_stroke 14 · daily_start 16 · challenge_start 26 · challenge_clear 21 · gpu_unsupported 5 · 첫 붓기율 55%(11/20). 컷오버 전(11-22 파일): 46 · 2 · 8 · 15 · 8 · 8 → 핵심 흐름 끊김 없음, 실패 신호 늘지 않음(표본 작음).
-- 11-21 이후 main 머지 0(지표 커밋만) — 루틴 한도·운영안 v2 재편 중.
-- PR CI 초록 = 머지 조건(typecheck·lint:ui·contrast·margolus / vitest unit·sim / spill:verify 2갈래 / prod 빌드·verify-ads·갤러리 API / build:preview), 만성 실패 0.
-- 광고: `ADS_ENABLED = false`(ads/config.ts), AdSense 결과 대기. 재심사 신청 금지(사람 몫).
-- 오너 11-24: S1 = /play 월드 1~2 챌린지를 Steam 「Sandcastle Demo」급으로 — 1-1~1-3 버티컬 슬라이스 → 오너 10분 플레이 승인 → 확산.
+- prod sandlab.app = 새 셸 「Glass & Grain」(`src/ui-next/`, prod `NEXT_PUBLIC_UI=next`). `components/spill/{Tray,Hud,GoalDock}`·`page.tsx` `<details>`·`LevelList.tsx`는 prod에서 안 그려진다 — 고칠 파일은 ui-next 쪽(D-1202-13 엔지니어링 정정).
+- 12-02 오너 위임: "모든 내용은 팀 내부 Slack 회의로 정하라" → 결정 회의 6회 D-1202-02~13(DECISIONS 정본). 보드 '안쪽' 렌더는 3차(#203) 뒤 **동결**(D-1202-11) — 다음 수는 오너 10분 패킷(#211) 답으로만.
+- 난도: tier 게이트 `spill:difficulty`(#195) — 새 판은 기준 통과분만 새 id(2-8~)로 출시(D-1202-03). 라이브 mid 0판. 실행 중 설치형 수 잠금(#197). spill:verify CI 자동 샤딩(#213, 25분 제한 해소).
+- 광고 `ADS_ENABLED = false`. AdSense 재승인 경로 D-1202-09(처음 보는 화면·얇은 페이지 먼저, 조건 8개 미충족) — 재심사 버튼은 오너 몫, 팀은 '재심사 가능' 보고까지.
+- 라이브 확인은 이 환경에서 프록시 403(품질 03:37도 '막힘-도구') — 실기기·라이브 회귀는 사람 몫.
 
 ## 진행 중·열린 PR
-- [S1] #140 `card/139-target-backdrop` 목표 = 셀 영역(물색 15% 틴트·둘레 1셀 윤곽·눈금 3, 대비 3.71/4.17을 check-contrast에 고정) — 제품 등급, review. 색은 현 크롬 기준, 테마 값은 D-1128-01 뒤.
-- [S1] #104 blocked — 관문 1 r2 미달(B2 6.0·A2 6.5, #138). 결정 `D-1128-01 S1 보드 방향`(open.json, 기본안 2, 마감 11-28 13:30, Slack ts 1795811992.529019).
-- 열린 카드: #141 S1 prepro(review, PR 데일리 D2 r2 미달 — B2 7.4·B3 6.2, 결정 요청 `데일리 D2 방향` 기본안 1 = B2 미니 병 슬라이스) · #142 S1 prepro(ready, **13:30 뒤** A2 실제 렌더 채점) · #139 S1 slice(review, PR #140) · #104 S1(blocked) · #112·#115·#117·#105 S2(ready, #105는 허브 H4 `끝냄` 11-26 — 선행 조건 풀림).
-- 11-27 머지: #134(D2 r1 보류) · #130(슬라이스 r1 보류) · #136(2-3 Plank Bridge, 출시) · #137(slice 구현 지도) · #138(슬라이스 r2 미달). #119 후속 메모: deploy.yml 41행 낡은 주석·고아 `fetchHist`(카드 없음, 고위험 경로라 S1 뒤).
+- #220 (#187) mid 이상 판 힌트·stuck 게이트 + Watch→Solution 분리 + 보드 크기 불변식 — 제품, review. **S1 순서 1번.**
+- #219 (#190) 루프 대기 꼬리(1-3 실패 16.1→8.4초) — 제품, review. 순서 2번(#220 뒤, 파일 겹침 확인).
+- #218 (#186) 2-8 Rain Check 재설계 1회차 — draft, 기계 관문 PASS·대리 블라인드 FAIL.
+- #178(12-02 계획 기록) — 머지 권한 거절로 남음, 이 계획 PR이 대체(닫음).
+- 열린 카드: S1 #215(메시지 줄)·#216(실패 줄, #215 뒤)·#212(Think 레인)·#211(오너 패킷, polish) / S3 #186(2-8)·#207(difficulty 전수 모드)·#208(W2 mid 2-9~2-11)·#192(drop 다종화 prepro) / S2 #204·#205·#112·#115·#117·#105 / #104(S1 슬라이스 우산 카드).
 
-## 다음 할 일 (우선순위)
-오늘(11-28) 카드 — 새 카드 #141·#142, 결정 D-1128-01:
-1. [S1] #141 데일리 D2 r2 **미달**(B2 7.4, D2 6 — 오늘 층 1.29배). 카드 코멘트의 결정 요청 `데일리 D2 방향`(기본안 1 B2 미니 병 + 수치 수락 기준)을 **20시 창** open.json에 올린다(카드는 PR 머지로 닫히니 놓치지 말 것).
-2. [리뷰] 10:37 #140(제품, S1 먼저) 독립 리뷰 → 머지.
-3. [결정] 13:30 D-1128-01 마감 — 답 `^D-1128-01: ?[1-3]$`만 인정. 답 없으면 기본안 2 `defaulted`(되돌릴 수 있음·high-risk 아님) → 운영·다음 계획 루틴이 open.json·DECISIONS 반영. 답 1이면 #142 닫고 impl-map ②(재료 명암, 현 크롬) 카드.
-4. [S1] 14:07 #142 A2 실제 렌더 캡처 채점(src 변경 0) → 통과면 impl-map ① 색 확정·② 카드(`stage:slice`), 미달이면 #104에 다음 안.
-5. [S3] 11:37 오늘의 레벨 2-4 Oil Film(스펙 3.3, salts-16 100% 게이트). CI 2-3 갈래 22분(제한 25분) — 무거운 레벨은 표본 수 조정 필요. 남는 시간 #112 → #115 → #117 → #105.
-6. [S1] 16:07 polish 칸: #140 리뷰 지적 반영 또는 빈 슬롯(정상).
-7. [S1] 실기기 확인: iOS Safari·안드로이드 홈 붓기·시트 끌기·데일리 클리어, Web Vitals LCP p75 ≤2.5s·CLS ≤0.1.
-8. [S1] 북극성 관찰: `daily_start`가 /daily 마운트 때 나가 '퍼즐 시작'보다 넓다 — 데일리로 쏠리면 SpillPlayer 첫 RUN으로 옮길지(지표 끊김 주의).
-9. 리뷰 보류(polish 후보): 넓은 화면 Spill HUD 메뉴 카드 위치(버튼 rect 기준), share-1440 썸네일 480 < 카드 560, 메뉴 doc 링크 전체 이동.
-10. [운영] 운영안 v2 마무리: ① 루틴 재편 — 오너가 루틴 계정 로그인 + Slack 커넥터 연결 후 메인 세션이 `docs/team/routines/` 초안으로 생성(그 전엔 루틴 생성·수정 금지) ② 허브 정본 SHIFT·OPS 공통부 → 이 저장소 사본 동기화 Action ③ 하트비트 누락 감지 Actions cron ④ 로그 절삭 PreToolUse hook(고위험·리뷰 2회) ⑤ `stop-unsaved-work` 안내의 브랜치 이름 `shift/` → `card/`(고위험).
-- 운영 메모: 11-27 20시 요약이 blocked 카드의 결정 요청(#104 16:35)을 '열린 결정 없음'으로 놓쳤다 — blocked 카드 `결정 요청:` 코멘트 수집을 계획·운영 둘 다 확인.
-- 오너 선택·할 일: 갤러리 Top을 작품 전 기간 순위로(워커 `sort=top`), AdSense 고정 300×250 단위 생성(`AD_SLOTS.play`), workers.dev 하위 도메인 활성(프리뷰 배포는 한 번도 안 함), main 브랜치 보호 필수 체크(`pr-guard / high-risk` 포함 — Actions가 main에 직접 커밋하는 워크플로 4개를 PR 방식으로 바꾼 뒤), Search Console·Bing 접근 방법.
+## 다음 할 일 (12-03 카드 — 새 카드 0, 열린 카드로 슬롯이 찬다)
+S1 순서(D-1202-13): #187(#220) → #190(#219) → **#215** → #212 → #216. #215는 2-8 사람 블라인드 전에 머지. S1이 밀리면 #212를 블라인드 뒤로.
+1. [리뷰] 10:37 #220 → #219 (제품, S1 먼저). 둘 다 `SpillPlayer`·`controller` 근처라 뒤 PR은 앞 머지 뒤 rebase.
+2. [S1] 09:07 기획·디자인: #211 오너 10분 패킷(문서·캡처, src 0) — 정지 프레임 3장 순서 고정, 2-2 블라인드 기준선 칸.
+3. [S1] 14:07 개발: #215 390 첫 화면 메시지 줄(#220 머지 뒤 main 기준). 관문 = 4뷰포트 DOM·기하 단언, main에서 실패 먼저.
+4. [S3] 11:37 오늘의 레벨: #186 2-8 이어받기(PR #218). 대리 블라인드 FAIL이면 출시 미룸 + 미달 사유를 스탠드업 스레드에(D-1202-03, 리마스터나 미달 보고). 남는 시간 #207.
+5. [S1] 16:07 다듬기: #219·#220 리뷰 지적 반영, 없으면 #212.
+6. [S1] 01:07 개발: #216 실패 줄(#215 머지 뒤) 또는 #212.
+7. [S2] 오늘 16:10까지 건너뜀(#198 하트비트 종료 누락 12-02 16:10 → 24시간 P2 정지). 그 뒤 S3 칸 남는 시간 #204(#187 머지 뒤 rebase) → #205.
+- D-1202-01 데일리 D2 = 기본안 1 defaulted — 카드는 /play 오너 10분 승인 뒤(확산 금지).
+- #177은 #181 머지로 완료 처리(닫음), 후속은 #211.
+
+## 운영 메모
+- 운영안 v2 남은 일: 허브 SHIFT·OPS 공통부 → 사본 동기화 Action, 하트비트 누락 감지 cron, 로그 절삭 hook(고위험), `stop-unsaved-work` 안내 브랜치 `shift/`→`card/`(고위험).
+- 권한 거절(푸시·라벨·머지)이 12-02에 두 번 — 거절되면 '했다'고 쓰지 말고 다음 슬롯에 넘긴다(DV-1 정정 사례).
+- 오너 선택·할 일: AdSense 재심사(팀 '가능' 보고 뒤 1회), 갤러리 Top 전 기간 순위, AdSense 고정 300×250 단위, workers.dev 하위 도메인, main 보호 필수 체크, Search Console·Bing 접근.
 
 ## 현재 유효한 함정
-- 정본은 [docs/team/PITFALLS.md](../../docs/team/PITFALLS.md) 맨 위 절 — 카드 영역의 줄만 읽는다. 새 함정은 그 파일에.
+- 정본은 [docs/team/PITFALLS.md](../../docs/team/PITFALLS.md) 맨 위 절 — 카드 영역의 줄만 읽는다.
+- 1440×900은 크롬 여유 4px — 데스크톱 크롬 +5px이면 보드 480→320. 보드 크기 불변식 테스트(#220 첫 커밋)를 지킨다.
+- `challenge_start`는 Run마다 쌓이고 `first_stroke`는 홈 샌드박스 첫 획 — /play '첫 수' 이벤트는 #215의 `play_first_move`.
 
 ## 검증 상태
-- main(#98, 11-21) 기준 PR CI 초록. 컷오버 게이트(#97): Lighthouse 모바일 중앙값 홈 2375·/daily 2405·/play 2330·/gallery 2411ms, CLS ≤0.037, cutover-e2e 21/21, head-parity·content-parity 차이 0(보고 `docs/perf/2026-11-20-p12-cutover-qa.json`).
-- 검사 묶음: `pnpm qa:preview`(build:preview 뒤), `node scripts/qa/cutover-e2e.mjs --out <dir>`(`--base https://sandlab.app`이면 라이브, 쓰기 차단), 갤러리 `npx wrangler dev --port 8799 --local` + `python3 scripts/verify-gallery.py`.
+- PR CI 초록 = 머지 조건(typecheck·lint:ui·contrast·margolus / vitest unit·sim / spill:verify 자동 샤딩 / prod 빌드·verify-ads·갤러리 API / build:preview / pr-guard).
+- 검사 묶음: `pnpm qa:preview`(build:preview 뒤), `node scripts/qa/cutover-e2e.mjs --out <dir>`, 갤러리 `npx wrangler dev --port 8799 --local` + `python3 scripts/verify-gallery.py`.
