@@ -1,8 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { computeScale, paintCells, PALETTE } from './canvas'
+import { BOARD_STYLE, setBoardStyle } from './canvas'
 import { accumulateGlow, GLOW_W, GLOW_H } from './glow'
 import { createGrid, W, H } from '../sim/grid'
 import { M } from '../sim/materials'
+
+// classic 렌더(카드 #151·#139·#155) 고정 검사 — BOARD_STYLE='classic' 되돌리기 경로가 그대로인지. v1은 board-v1.test.ts
+beforeAll(() => setBoardStyle('classic'))
+afterAll(() => setBoardStyle(BOARD_STYLE))
 
 describe('computeScale (§3 정수 DPR 배율)', () => {
   it('기기 픽셀 기준 정수 배율 — DPR 2.8125, 390×844 폰', () => {

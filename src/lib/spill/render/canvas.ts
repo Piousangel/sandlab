@@ -12,6 +12,18 @@ import { H, W } from '../sim/grid'
 import { BURN, LIFETIME, M, MATS, MOVE, MV_GAS, MV_LIQUID, MV_STATIC } from '../sim/materials'
 import { hash32 } from '../sim/rng'
 import { GlowLayer } from './glow'
+import { BOARD_COLOR_V1, backdropTintHexV1, bakeBackdropV1, paintCellsV1, PLAIN_BACKDROP_V1, StaticBake } from './board'
+
+/**
+ * 보드 안쪽 렌더 스타일(카드 #183, D-1202-02). 'v1' = 덩어리 셰이딩·따뜻한 배경(board.ts), 'classic' = 카드 #151 렌더.
+ * 되돌리기: 빌드 환경 변수 `NEXT_PUBLIC_BOARD_STYLE=classic`(또는 아래 기본값을 'classic'으로) — 시뮬·격자·URL과 무관, 썸네일은
+ * `npx tsx scripts/gen-level-thumbs.mts`로 다시 굽는다(manifest `rv`가 스타일을 기록해 --check가 어긋남을 잡는다).
+ */
+export type BoardStyle = 'v1' | 'classic'
+export const BOARD_STYLE: BoardStyle = process.env.NEXT_PUBLIC_BOARD_STYLE === 'classic' ? 'classic' : 'v1'
+let style: BoardStyle = BOARD_STYLE
+/** 지금 렌더 스타일 */
+export const boardStyle = (): BoardStyle => style
 
 export const GRID_W = W
 export const GRID_H = H
@@ -37,13 +49,23 @@ const BG = hexRgb(MATS[M.empty].color)
  * 물은 채도 있는 파랑 — 얼음(#A8E4EC)과 ΔE2000 ≥ 20·휘도비 ≥ 1.3(PR #153 리뷰, material.test.ts).
  * 노이즈 가장 어두운 단도 빈 보드 대비 ≥ 3:1(scripts/check-contrast.mjs PAIRS가 지킨다, material.test.ts가 일치 확인).
  */
-export const BOARD_COLOR: Partial<Record<number, string>> = {
+export const BOARD_COLOR_CLASSIC: Partial<Record<number, string>> = {
   [M.wall]: '#5C6B84',
   [M.dirt]: '#F2AE78',
   [M.water]: '#3C93F5',
 }
-/** 재료의 보드 표시색 RGB — 덮은 값이 없으면 MATS.color */
-const boardRgb = (m: number): RGB => hexRgb(BOARD_COLOR[m] ?? MATS[m].color)
+/** 지금 스타일의 보드 표시색(setBoardStyle이 갈아 끼운다) */
+export const BOARD_COLOR: Partial<Record<number, string>> = { ...(style === 'v1' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC) }
+/** 스타일 전환(테스트·캡처용). 표시색 표 BOARD_COLOR도 같이 바뀐다 */
+export function setBoardStyle(s: BoardStyle): void {
+  style = s
+  for (const k of Object.keys(BOARD_COLOR)) delete BOARD_COLOR[+k]
+  Object.assign(BOARD_COLOR, s === 'v1' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC)
+}
+/** 재료의 classic 보드 표시색 RGB — 덮은 값이 없으면 MATS.color */
+const boardRgb = (m: number): RGB => hexRgb(BOARD_COLOR_CLASSIC[m] ?? MATS[m].color)
+/** 지금 스타일의 표시색 RGB */
+const activeRgb = (m: number): RGB => hexRgb((style === 'v1' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC)[m] ?? MATS[m].color)
 
 const noiseK = (v: number) => 1 + (v - 3.5) * 0.018 // ±6%
 
@@ -92,7 +114,7 @@ const hex2 = (v: number) => clamp(v).toString(16).padStart(2, '0')
 const rgbHex = (c: RGB) => `#${hex2(c[0])}${hex2(c[1])}${hex2(c[2])}`.toUpperCase()
 /** 표시색 hex — 'darkest'는 노이즈 가장 어두운 단(대비 검사용) */
 export function boardHex(m: number, variant: 'base' | 'darkest' = 'base'): string {
-  const c = boardRgb(m)
+  const c = activeRgb(m)
   return rgbHex(variant === 'darkest' ? scale(c, noiseK(0)).map(Math.round) as RGB : c)
 }
 
@@ -137,6 +159,7 @@ export function isBackdropTarget(t: { kind: string; mat: number }): boolean {
 }
 /** 목표 틴트 색(#hex) — 배경 위 재료 표시색 15% */
 export function backdropTintHex(mat: number): string {
+  if (style === 'v1') return backdropTintHexV1(mat)
   return rgbHex(mix(BG, boardRgb(mat), BACKDROP_TINT))
 }
 
@@ -153,9 +176,13 @@ export function liveBackdropTargets<T extends BackdropTarget>(targets: readonly 
 /** 빈 셀 상수 1색 — setBackdrop을 부르지 않는 렌더러(에디터·벤치)는 이것을 그대로 쓴다 */
 export const PLAIN_BACKDROP: Uint32Array = new Uint32Array(W * H).fill(PALETTE[M.empty][0])
 
-/** 목표 rect → 빈 셀 색 지도. 굽는 목표가 없으면 PLAIN_BACKDROP을 그대로 돌려준다 */
+/** 지금 스타일의 목표 없는 빈 셀 지도(v1 = 그라데이션 배경) */
+export const plainBackdrop = (): Uint32Array => (style === 'v1' ? PLAIN_BACKDROP_V1 : PLAIN_BACKDROP)
+
+/** 목표 rect → 빈 셀 색 지도. 굽는 목표가 없으면 plainBackdrop()을 그대로 돌려준다 */
 export function bakeBackdrop(targets: readonly BackdropTarget[]): Uint32Array {
   const ts = targets.filter(isBackdropTarget)
+  if (style === 'v1') return bakeBackdropV1(ts)
   if (!ts.length) return PLAIN_BACKDROP
   const out = PLAIN_BACKDROP.slice()
   for (const t of ts) {
@@ -196,8 +223,15 @@ const SPECK = (() => {
   return n
 })()
 
-/** 격자 → 픽셀(Uint32 RGBA). tick은 깜빡임 위상용. */
-export function paintCells(g: Grid, out: Uint32Array, tick: number, backdrop: Uint32Array = PLAIN_BACKDROP): void {
+/**
+ * 격자 → 픽셀(Uint32 RGBA). tick은 깜빡임 위상용. v1은 board.ts(정적 재료 구움 표 조회 — `bake`를 안 넘기면 공용 표).
+ */
+export function paintCells(g: Grid, out: Uint32Array, tick: number, backdrop?: Uint32Array, bake?: StaticBake): void {
+  if (style === 'v1') return paintCellsV1(g, out, tick, backdrop ?? PLAIN_BACKDROP_V1, bake)
+  paintCellsClassic(g, out, tick, backdrop ?? PLAIN_BACKDROP)
+}
+
+function paintCellsClassic(g: Grid, out: Uint32Array, tick: number, backdrop: Uint32Array): void {
   const { mat, life } = g
   const n = W * H
   const noise = NOISE
@@ -253,7 +287,8 @@ export class SpillRenderer {
   private img: ImageData
   private px: Uint32Array
   private glow: GlowLayer
-  private backdrop: Uint32Array = PLAIN_BACKDROP
+  private backdrop: Uint32Array = plainBackdrop()
+  private bake = new StaticBake()
   glowOn = true
 
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -275,11 +310,11 @@ export class SpillRenderer {
 
   /** 목표 셀 영역이 구워졌나 — 덮개가 점선을 생략할지 정한다 */
   get hasBackdrop(): boolean {
-    return this.backdrop !== PLAIN_BACKDROP
+    return this.backdrop !== plainBackdrop()
   }
 
   draw(g: Grid, tick: number): void {
-    paintCells(g, this.px, tick, this.backdrop)
+    paintCells(g, this.px, tick, this.backdrop, this.bake)
     this.ctx.putImageData(this.img, 0, 0)
     if (this.glowOn) this.glow.compose(this.ctx, g, tick)
   }

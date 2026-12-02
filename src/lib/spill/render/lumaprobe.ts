@@ -116,3 +116,19 @@ export function deltaE2000(hexA: string, hexB: string): number {
 /** 물 vs 얼음 표시색 분리 기준(PR #153 리뷰) — 색(ΔE2000)과 흑백(휘도비) 둘 다 */
 export const WATER_ICE_DE_MIN = 20
 export const WATER_ICE_LUMA_RATIO_MIN = 1.3
+
+/**
+ * 2색각 시뮬(Machado·Oliveira·Fernandes 2009, 심도 1.0, 선형 RGB) — '#RRGGBB' → 그 눈에 보이는 '#rrggbb'.
+ * 카드 #183: 1형(protan)·2형(deutan)에서도 물·흙·돌·냄비·보석이 갈리는지(board-v1.test.ts).
+ */
+const CVD = {
+  protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+  deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+} as const
+export type CvdKind = keyof typeof CVD
+export function simulateCvd(hex: string, kind: CvdKind): string {
+  const lin = (i: number) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
+  const enc = (c: number) => { const v = Math.min(1, Math.max(0, c)); return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)) }
+  const v = [lin(1), lin(3), lin(5)]
+  return `#${CVD[kind].map((r) => enc(r[0] * v[0] + r[1] * v[1] + r[2] * v[2]).toString(16).padStart(2, '0')).join('')}`
+}

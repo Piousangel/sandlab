@@ -4,8 +4,9 @@
  * 빈 공간 < wall < 흙 < 물 4단이 안 갈리면 실패, 1-1~1-3 재료가 빈 보드 대비 3:1 미만이면 실패.
  * 깊이 단서(윗면 빛·아랫면 그림자·흙 점박이)는 2셀 이상이어야 한다 — 셀이 약 2 CSS px라 1셀 효과는 안 보인다(r3·r4 채점).
  */
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { BOARD_COLOR, bakeBackdrop, boardHex, paintCells, PALETTE } from './canvas'
+import { BOARD_STYLE, setBoardStyle } from './canvas'
 import { deltaE2000, fourSteps, lumaGrid, luma709, PLUG_OVER_WALL_MIN, probeTwoPots, WATER_ICE_DE_MIN, WATER_ICE_LUMA_RATIO_MIN } from './lumaprobe'
 import { SpillController } from '../play/controller'
 import { createGrid, W, H } from '../sim/grid'
@@ -26,6 +27,10 @@ const lum = (c: number) => luma709(c & 0xff, (c >>> 8) & 0xff, (c >>> 16) & 0xff
 const ch = (c: number) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 }
 const relL = (c: number) => 0.2126 * ch(c & 0xff) + 0.7152 * ch((c >>> 8) & 0xff) + 0.0722 * ch((c >>> 16) & 0xff)
 const wcag = (a: number, b: number) => { const x = relL(a), y = relL(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+
+// classic 렌더(카드 #151·#139·#155) 고정 검사 — BOARD_STYLE='classic' 되돌리기 경로가 그대로인지. v1은 board-v1.test.ts
+beforeAll(() => setBoardStyle('classic'))
+afterAll(() => setBoardStyle(BOARD_STYLE))
 
 describe('재료 명암 — 흑백 4단(1-3 Two Pots)', () => {
   it(`오답 검사: 흙 마개 ÷ 주변 wall ≥ ${PLUG_OVER_WALL_MIN}`, () => {
