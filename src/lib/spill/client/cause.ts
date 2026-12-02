@@ -79,7 +79,9 @@ export function failCause(def: LevelDef, o: FailObs): CauseLine {
     if (mat) {
       const pots = goals.length === 2 ? 'either pot' : 'any pot'
       const where = all && goals.length > 1 ? pots : goalName(def, dry[0])
-      return { cause: 'dry', text: `No ${mat} reached ${where}`, dry }
+      // 튄 몇 셀이라도 닿았으면 'No'가 아니라 'Almost no'(칩 숫자 4/300과 문장이 어긋나지 않게 — #199 혹평)
+      const none = dry.every((k) => (o.targets[k]?.best ?? 0) === 0)
+      return { cause: 'dry', text: `${none ? 'No' : 'Almost no'} ${mat} reached ${where}`, dry }
     }
     return { cause: 'dry', text: `${cap(goalName(def, dry[0]))} never caught fire`, dry }
   }
