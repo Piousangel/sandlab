@@ -3,8 +3,9 @@ import type { Article } from './types'
 import { margolus } from '@/content/learn/margolus'
 import { materialsAsData } from '@/content/learn/materials-as-data'
 import { history } from '@/content/learn/history'
+import { howSpillPuzzlesAreChecked } from '@/content/learn/how-spill-puzzles-are-checked'
 
-export const ARTICLES: Article[] = [margolus, materialsAsData, history]
+export const ARTICLES: Article[] = [margolus, materialsAsData, history, howSpillPuzzlesAreChecked]
 
 export function articleBySlug(slug: string): Article | undefined {
   return ARTICLES.find((a) => a.slug === slug)
