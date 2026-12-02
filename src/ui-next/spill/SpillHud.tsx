@@ -4,7 +4,7 @@
  * 새 Spill 플레이 HUD(리디자인 P4, S1 = A 라이트). 프리뷰 빌드(NEXT_PUBLIC_UI=next)에서만 shell/next.ts를 거쳐 들어온다.
  *
  * 크롬은 Bone 한 면, 보드 안쪽만 어두운 유리(kiln 테두리). 보드 위에는 아무것도 얹지 않는다 — 목표·보석은 위 목표 줄,
- * 도구(동사·Undo·Retry·속도·RUN)는 아래 트레이, 메시지·Watch는 진행 줄(보드 가림 0).
+ * 도구(동사·Undo·Retry·속도·RUN)는 아래 트레이, 메시지·Hint는 진행 줄(보드 가림 0). 해답 재생(Solution)은 헤더(데스크톱은 옆 패널 맨 위) — Hint와 다른 자리·모양·확인 1탭(#187).
  * Ember는 화면당 주 행동 하나(RUN 버튼). 누르는 것은 전부 44×44 이상, 아이콘은 <Icon>만(이모지·기호 0).
  * 세로 예산은 chrome.ts(HUD)와 같다 — 여기 높이를 바꾸면 chrome.ts도 바꾼다.
  */
@@ -18,6 +18,7 @@ import { Icon, IconSprite } from '../icons/Icon'
 import { GemRuby } from '../icons/GemRuby'
 import type { IconName } from '../icons/icons'
 import { MenuSheet } from '../shell/ShellHeader'
+import { BottomSheet } from '../sheet/BottomSheet'
 import type { SpillFrameProps, SpillHudKit } from '../shell/spillTypes'
 import { hudDims, spillChrome } from './chrome'
 import { JarGauge, StarMark } from './HudArt'
@@ -38,7 +39,7 @@ export function runFace(action: RunAction, watching: boolean): { icon: IconName;
   }
 }
 
-export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, heading = true, children }: {
+export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, heading = true, action, children }: {
   badge: string | null
   name: string
   backHref: string
@@ -47,6 +48,8 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
   onSound(): void
   /** 제목을 h1로 그릴지(데일리 시작 화면은 본문 제목이 h1이라 false). */
   heading?: boolean
+  /** 소리 버튼 앞 행동 하나(해답 재생 Solution — 진행 줄 Hint와 다른 자리). */
+  action?: ReactNode
   /** 데스크톱: 제목 옆 목표·별 조건 띠(카드 #163 — 보드 위 세로를 늘리지 않으려고 헤더 한 줄 안에). */
   children?: ReactNode
 }) {
@@ -71,6 +74,7 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
         </T>
       </div>
       {children}
+      {action}
       <button type="button" className="sl-sp-icon sl-sp-stone" aria-label="Sound" aria-pressed={sound} onClick={onSound}>
         <Icon name={sound ? 'sound-on' : 'sound-off'} />
       </button>
@@ -191,6 +195,39 @@ function RetryButton({ onRetry, onClearAll }: { onRetry(): void; onClearAll(): v
   )
 }
 
+/**
+ * 해답 재생 문(카드 #187 ①): Hint(진행 줄·돌 버튼)와 다른 자리(헤더)·다른 모양(점선 테 빈 버튼 + 아이콘)·확인 1탭(공통 하단 시트).
+ * 손버릇으로 누르던 자리에 해답이 없게 — 진행 줄에는 Hint만 남는다. 데스크톱도 44×44(헤더 52 안이라 세로 예산 0).
+ */
+export function WatchSolution({ onWatch }: { onWatch(): void }) {
+  const [open, setOpen] = useState(false)
+  const btn = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <button ref={btn} type="button" className="sl-sp-solve" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+        <Icon name="record" size={18} />
+        <span>Solution</span>
+      </button>
+      <BottomSheet open={open} onClose={() => setOpen(false)} labelledBy="sl-sp-solve-h" historyMark="__slSolve" className="sl-sp-solve-sheet" returnFocus={btn}>
+        {(api) => (
+          <div className="sl-sp-solve-in">
+            <h2 id="sl-sp-solve-h">Watch the solution?</h2>
+            <p>It replays one full answer from the start. You can try the level again right after.</p>
+            <div className="sl-sp-solve-acts">
+              <button type="button" className="sl-sp-solve-go" onClick={() => api.close(onWatch)}>
+                Play the solution
+              </button>
+              <button type="button" className="sl-sp-solve-no" onClick={() => api.close()}>
+                Keep trying
+              </button>
+            </div>
+          </div>
+        )}
+      </BottomSheet>
+    </>
+  )
+}
+
 function VerbButton({ v, selected, compact, onVerb }: { v: TrayVerb; selected: boolean; compact: boolean; onVerb(v: Verb): void }) {
   const mode = v.verb !== 'trigger'
   return (
@@ -234,7 +271,16 @@ export function Frame(p: SpillFrameProps) {
       <IconSprite />
       <div className="sl-sp-main" onPointerDownCapture={p.onPointer} onPointerUpCapture={p.onPointer}>
         <span className="sl-sp-dunes" aria-hidden />
-        <SpillHeader badge={p.title.badge} name={p.title.name} backHref={p.title.backHref} backLabel={p.title.backLabel} sound={p.sound} onSound={p.onSound}>
+        <SpillHeader
+          badge={p.title.badge}
+          name={p.title.name}
+          backHref={p.title.backHref}
+          backLabel={p.title.backLabel}
+          sound={p.sound}
+          onSound={p.onSound}
+          // 모바일은 헤더, 데스크톱은 옆 패널 맨 위(헤더 줄은 목표·별 칩으로 가득 — 1366에서 겹쳤다, 리뷰)
+          action={p.onWatch && !desk ? <WatchSolution onWatch={p.onWatch} /> : null}
+        >
           {desk && (
             <div className="sl-sp-strip">
               <GoalStrip goals={p.goals} gems={p.gems} named />
@@ -277,16 +323,11 @@ export function Frame(p: SpillFrameProps) {
             {p.onHint && (
               <button
                 type="button"
-                className="sl-sp-watch sl-sp-hint sl-sp-stone"
+                className="sl-sp-hintbtn sl-sp-stone"
                 aria-label={`Show hint ${p.onHint.stage} of 2`}
                 onClick={p.onHint.onOpen}
               >
                 {p.onHint.stage === 1 ? 'Hint' : 'Hint 2'}
-              </button>
-            )}
-            {p.onWatch && (
-              <button type="button" className="sl-sp-watch sl-sp-stone" onClick={p.onWatch}>
-                Watch
               </button>
             )}
           </div>
@@ -324,6 +365,11 @@ export function Frame(p: SpillFrameProps) {
         {p.overlay}
       </div>
       <aside className="sl-sp-aside">
+        {desk && p.onWatch && (
+          <div className="sl-sp-solve-row">
+            <WatchSolution onWatch={p.onWatch} />
+          </div>
+        )}
         {desk && <p className="sl-sp-notes-h">Field notes</p>}
         {p.aside}
       </aside>

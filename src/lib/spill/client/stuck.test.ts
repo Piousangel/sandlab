@@ -47,7 +47,9 @@ describe('막힘 계측 3종(#185)', () => {
     expect(html).toContain('data-sl-track="hint"')
     expect(html).toContain('data-sl-track="guide"')
     const page = readFileSync(`${root}src/app/play/[id]/page.tsx`, 'utf8')
-    expect(page).toContain('data-sl-track="hint"')
+    // #187: 본문 힌트 <details>는 게이트 조각(HintDetails)이 그린다 — 표시는 그 조각에(intro 판)
+    expect(page).toContain('<HintDetails hint={level.hint}')
+    expect(readFileSync(`${root}src/components/spill/AsideGate.tsx`, 'utf8')).toContain("data-sl-track={track && !g?.pull ? 'hint' : undefined}")
     expect(page).toContain('data-sl-track="guide"')
   })
   it('SpillPlayer가 실패·힌트·공략을 보낸다(플레이 모드 실패만)', () => {

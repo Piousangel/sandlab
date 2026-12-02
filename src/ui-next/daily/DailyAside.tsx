@@ -4,6 +4,7 @@
  * 옛 주황 Share result 버튼 없음(공유는 결과 화면 P5의 Share image·Copy text 하나로), 인라인 색·opacity 없음(.sl-sp-aside !important 덮어쓰기 불필요).
  */
 import { describeLevel } from '@/lib/spill/client/describe'
+import { HintDetails } from '@/components/spill/AsideGate'
 import type { DailyAsideProps } from '../shell/spillTypes'
 
 export function DailyAside({ n, level, mine, children }: DailyAsideProps) {
@@ -32,10 +33,8 @@ export function DailyAside({ n, level, mine, children }: DailyAsideProps) {
         </>
       )}
       {level.hint && (
-        <details className="sl-da-hint">
-          <summary>Show a hint</summary>
-          <p>{level.hint}</p>
-        </details>
+        // mid 이상 판은 실패 문 뒤(#187 ②) — /play와 같은 조각
+        <HintDetails hint={level.hint} className="sl-da-hint" lockClass="sl-la-lock" track={false} />
       )}
       <p className="sl-da-links">
         <a href="/daily">Daily start and strata</a> · <a href="/play">All levels</a>
