@@ -3,6 +3,7 @@
  * defineLevel은 형태 검사만 하고 정의를 그대로 돌려준다 — 파싱은 parse.ts.
  */
 import type { MatSlug } from '../sim/materials'
+import type { Tier } from '../difficulty/rules'
 
 /** [tx, ty, tw, th] 타일 단위 */
 export type TileRect = [number, number, number, number]
@@ -67,6 +68,15 @@ export interface LevelDef {
   par?: { moves: number; secs: number }
   dev?: ActionTuple[]
   hint?: string
+  /**
+   * 난도 등급(D-1202-03, src/lib/spill/difficulty/rules.ts). 새 판은 필수, 기존 17판은 LEGACY_INTRO 목록으로 intro —
+   * 기존 판 정의에 적으면 lh가 바뀌어 기록·리플레이가 깨진다.
+   */
+  tier?: Tier
+  /** 첫 직관 수 함정: 각 항목은 첫 수(들). 이걸 고정하면 par 안 클리어가 0이어야 한다(`pnpm spill:difficulty` M4). */
+  decoys?: ActionTuple[][]
+  /** 계획 표본: 원리는 알지만 조합은 모르는 사람이 둘 par수 계획 후보 집합(M3). 재현되게 데이터로 적는다. */
+  knower?: ActionTuple[][]
 }
 
 function checkRect(r: TileRect, what: string): void {
@@ -86,5 +96,8 @@ export function defineLevel(def: LevelDef): LevelDef {
     if (!Number.isInteger(w.from) || w.from < 0) throw new Error(`${def.id}: gateWindows.${g}.from must be a non-negative integer`)
     if (w.to !== undefined && (!Number.isInteger(w.to) || w.to < w.from)) throw new Error(`${def.id}: gateWindows.${g}.to must be an integer ≥ from`)
   }
+  for (const [what, plans] of [['decoys', def.decoys], ['knower', def.knower]] as const)
+    for (const [i, plan] of (plans ?? []).entries())
+      if (plan.length === 0 || (def.par && plan.length > def.par.moves)) throw new Error(`${def.id}: ${what}[${i}] must have 1..par moves`)
   return def
 }

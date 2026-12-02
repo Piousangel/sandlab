@@ -76,7 +76,7 @@ export default async function Page({ params }: Props) {
           </>
         )}
         {level.hint && (
-          <details style={{ marginTop: 18 }}>
+          <details style={{ marginTop: 18 }} data-sl-track="hint">
             <summary style={{ cursor: 'pointer' }}>Show a hint</summary>
             <p>{level.hint}</p>
           </details>
@@ -86,7 +86,7 @@ export default async function Page({ params }: Props) {
           {guideFor(level.id) && (
             <>
               {' · '}
-              <a href={`/play/${level.id}/guide`} style={a}>Read the {level.id} guide</a>
+              <a href={`/play/${level.id}/guide`} style={a} data-sl-track="guide">Read the {level.id} guide</a>
             </>
           )}
           {next && (
