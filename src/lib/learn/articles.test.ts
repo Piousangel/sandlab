@@ -5,9 +5,9 @@ const words = (a: (typeof ARTICLES)[number]) =>
   a.sections.flatMap((s) => [s.heading, ...s.paragraphs]).join(' ').split(/\s+/).filter(Boolean).length
 
 describe('learn 기사', () => {
-  it('세 편이 있고 slug가 유일하며 URL-safe하다', () => {
+  it('네 편 이상이고 slug가 유일하며 URL-safe하다', () => {
     const slugs = ARTICLES.map((a) => a.slug)
-    expect(slugs).toEqual(expect.arrayContaining(['margolus-falling-sand', 'materials-as-data', 'history-of-falling-sand-games']))
+    expect(slugs).toEqual(expect.arrayContaining(['margolus-falling-sand', 'materials-as-data', 'history-of-falling-sand-games', 'how-spill-puzzles-are-checked']))
     expect(new Set(slugs).size).toBe(slugs.length)
     for (const s of slugs) expect(s).toMatch(/^[a-z0-9-]+$/)
   })
