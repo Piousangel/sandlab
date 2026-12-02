@@ -10,7 +10,8 @@ import { LANDING_REFS } from '../src/lib/sand/landing'
 import { DEVICE_RE } from '../src/lib/sand/measure'
 import { isBotUA } from '../src/lib/visitors'
 
-const CHALLENGE = new Set(['challenge_start', 'challenge_clear', 'challenge_reset', 'daily_start', 'daily_clear'])
+// challenge_fail·hint_open·guide_open = 막힘 계측(#185, src/lib/spill/client/stuck.ts) — ref 레벨 id, value 실패 사유 코드·힌트 단계
+const CHALLENGE = new Set(['challenge_start', 'challenge_clear', 'challenge_reset', 'daily_start', 'daily_clear', 'challenge_fail', 'hint_open', 'guide_open'])
 const PLAIN = new Set(['kofi_click'])
 const BY_UA = new Set(['gpu_unsupported', 'puzzle_land'])
 const UA_REFS = new Set<string>(UA_CLASSES)

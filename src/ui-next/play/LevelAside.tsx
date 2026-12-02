@@ -24,7 +24,7 @@ export function LevelAside(p: LevelAsideProps & { readOnly?: boolean }) {
         <li>Press Run to start the scene. Undo is free before you run; Retry keeps your placements.</li>
       </ul>
       {p.hint && (
-        <details className="sl-la-hint">
+        <details className="sl-la-hint" data-sl-track="hint">
           <summary>Show a hint</summary>
           <p>{p.hint}</p>
         </details>
@@ -68,7 +68,7 @@ export function LevelAside(p: LevelAsideProps & { readOnly?: boolean }) {
         {p.guide && (
           <>
             {' · '}
-            <a href={`/play/${p.id}/guide`}>Read the {p.id} guide</a>
+            <a href={`/play/${p.id}/guide`} data-sl-track="guide">Read the {p.id} guide</a>
           </>
         )}
         {p.next && (

@@ -1,0 +1,27 @@
+# 난도 리포트 전수 재측정(D-1202-03, #185). PR CI는 시뮬 없이 difficulty.test.ts로 리포트 일치(lh + SIM_VERSION)·등급 판정만 본다.
+# 여기서는 매일 밤 전 레벨을 새로 재서 커밋된 src/lib/spill/levels/difficulty.json과 바이트가 같은지 본다 — 다르면 엔진 동작이
+# 바뀐 것(SIM_VERSION을 올리고 `pnpm spill:difficulty --force`로 다시 만들 것). 시크릿·쓰기 권한 없음, 결과는 실행 로그만.
+name: difficulty-nightly
+on:
+  schedule:
+    - cron: '47 17 * * *'  # 02:47 KST
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: difficulty-nightly
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm spill:difficulty --check --workers 4
