@@ -64,7 +64,7 @@ interface Env {
  * event_type · referrer host · country · scene_id(선택) + /api/track만 blob5 = 브라우저가 만든 무작위 기기 id(북극성, 계정·IP와 무관).
  * 활성화 이벤트 = 페이지뷰가 아니라 '씬을 공유/업로드/투표함'(허영지표 배제).
  */
-function track(env: Env, event: string, req: Request, sceneId = '', value = 0, device = '') {
+function track(env: Env, event: string, req: Request, sceneId = '', value = 0, device = '', extra: number[] = []) {
   try {
     if (!env.AE) return
     let ref = ''
@@ -77,7 +77,7 @@ function track(env: Env, event: string, req: Request, sceneId = '', value = 0, d
     const country = typeof cf?.country === 'string' ? cf.country : ''
     env.AE.writeDataPoint({
       blobs: [event, ref, country, sceneId, device], // blob5 = 익명 기기 id(/api/track만, worker/track.ts)
-      doubles: [1, value], // value = 챌린지 클리어 잉크 등(없으면 0)
+      doubles: [1, value, ...extra], // value = 챌린지 클리어 잉크 등(없으면 0). extra = challenge_fail 덧붙임(double3~5, worker/track.ts)
       indexes: [event], // 저카디널리티 샘플링 키
     })
   } catch {
@@ -504,7 +504,7 @@ const app = {
         return new Response(null, { status: 204 })
       }
       const t = parseTrack(body) // 화이트리스트·형식 검증(worker/track.ts)
-      if (t) track(env, t.event, request, t.ref, t.value, parseDevice(body, request.headers.get('user-agent')))
+      if (t) track(env, t.event, request, t.ref, t.value, parseDevice(body, request.headers.get('user-agent')), t.extra)
       return new Response(null, { status: 204 })
     }
 

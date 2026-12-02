@@ -11,6 +11,7 @@ import { DEVICE_RE } from '../src/lib/sand/measure'
 import { isBotUA } from '../src/lib/visitors'
 
 // challenge_fail·hint_open·guide_open = 막힘 계측(#185, src/lib/spill/client/stuck.ts) — ref 레벨 id, value 실패 사유 코드·힌트 단계
+// challenge_fail은 #199부터 x = [attemptNo, 첫 수 클러스터, 원인 코드] → AE double3~5
 const CHALLENGE = new Set(['challenge_start', 'challenge_clear', 'challenge_reset', 'daily_start', 'daily_clear', 'challenge_fail', 'hint_open', 'guide_open'])
 const PLAIN = new Set(['kofi_click'])
 const BY_UA = new Set(['gpu_unsupported', 'puzzle_land'])
@@ -26,9 +27,15 @@ export function parseDevice(body: unknown, ua?: string | null): string {
   return typeof d === 'string' && DEVICE_RE.test(d) ? d : ''
 }
 
-export function parseTrack(body: unknown): { event: string; ref: string; value: number } | null {
+/** challenge_fail 덧붙임 `x`(#199): [attemptNo, 첫 수 클러스터, 원인 코드] — 작은 정수 3개만, 아니면 버린다(이벤트는 받는다). */
+function parseExtra(x: unknown): number[] | undefined {
+  if (!Array.isArray(x) || x.length !== 3) return undefined
+  return x.every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 9999) ? (x as number[]) : undefined
+}
+
+export function parseTrack(body: unknown): { event: string; ref: string; value: number; extra?: number[] } | null {
   if (!body || typeof body !== 'object') return null
-  const b = body as { event?: unknown; ref?: unknown; value?: unknown }
+  const b = body as { event?: unknown; ref?: unknown; value?: unknown; x?: unknown }
   if (typeof b.event !== 'string') return null
   const v = b.value
   const value = typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1e7 ? v : 0
@@ -36,7 +43,8 @@ export function parseTrack(body: unknown): { event: string; ref: string; value: 
   if (PLAIN.has(b.event)) return { event: b.event, ref: '', value: 0 }
   if (CHALLENGE.has(b.event)) {
     if (ref === null || !REF.test(ref)) return null
-    return { event: b.event, ref, value }
+    const extra = b.event === 'challenge_fail' ? parseExtra(b.x) : undefined
+    return extra ? { event: b.event, ref, value, extra } : { event: b.event, ref, value }
   }
   if (BY_UA.has(b.event)) {
     if (ref === null || !UA_REFS.has(ref)) return null

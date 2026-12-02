@@ -16,6 +16,8 @@ export interface DockRow {
   value: string
   frac: number
   done: boolean
+  /** 실패 원인 '물 미도달'의 마른 목표(#199) — 목표 칩만 강조, 보드 위 표시 없음 */
+  dry?: boolean
 }
 
 export function dockMode(space: number, rows: number): DockMode {

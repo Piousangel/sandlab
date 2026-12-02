@@ -356,7 +356,7 @@ describe('subscribe / getState', () => {
   it('exposes targets and gem flags for the HUD', () => {
     const c = ctl()
     const s = c.getState()
-    expect(s.targets).toEqual([{ id: 'pot', kind: 'fill', latched: false, progress: 0, need: 400, rect: { x: 60, y: 192, w: 24, h: 44 } }])
+    expect(s.targets).toEqual([{ id: 'pot', kind: 'fill', latched: false, progress: 0, need: 400, rect: { x: 60, y: 192, w: 24, h: 44 }, best: 0 }])
     expect(s.gems).toEqual([false])
     expect(s.par).toEqual({ moves: 1, secs: 6 })
   })

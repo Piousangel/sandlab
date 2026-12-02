@@ -149,3 +149,14 @@ describe('③ 크기·재질 규칙(CSS 정적 검사 — 실측은 PR의 390 e2
     expect(html).toContain('data-state="done"')
   })
 })
+
+describe('#199 마른 냄비 강조 — 보드 밖 목표 칩에서만', () => {
+  it('dry 행은 data-state="dry"·접근 이름 dry, 다 찬 냄비·해골 맞음이 우선', () => {
+    const row = { kind: 'goal' as const, label: 'Pot 2 · water', value: '4/300', frac: 0.01, done: false }
+    const html = renderToStaticMarkup(<GoalStrip goals={[{ ...row, label: 'Pot 1 · water', value: '300/300', frac: 1, done: true, dry: false }, { ...row, dry: true }]} gems={{ got: 0, total: 0 }} named={false} />)
+    expect(html).toMatch(/data-state="dry"[^>]*aria-label="Pot 2 · water, 4\/300, dry"|aria-label="Pot 2 · water, 4\/300, dry"[^>]*data-state="dry"/)
+    expect(html.match(/data-state="dry"/g)).toHaveLength(1)
+    const done = renderToStaticMarkup(<GoalStrip goals={[{ ...row, done: true, dry: true }]} gems={{ got: 0, total: 0 }} named />)
+    expect(done).not.toContain('data-state="dry"')
+  })
+})

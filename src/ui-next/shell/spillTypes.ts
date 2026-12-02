@@ -24,6 +24,8 @@ export interface SpillFrameProps {
   progress: { moves: number; par: { moves: number; secs: number } | null; over: boolean } | null
   message: { text: string; tone: 'info' | 'fail' } | null
   onWatch: (() => void) | null
+  /** mid·hard 판의 다음 힌트 단계 버튼(#199 — 플레이어가 당겨 연다). intro 판·조건 미달이면 null. */
+  onHint?: { stage: number; onOpen(): void } | null
   verbs: TrayVerb[]
   selected: Verb | null
   onVerb(v: Verb): void
