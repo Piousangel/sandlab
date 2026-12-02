@@ -342,6 +342,11 @@
 .sl-sp-goal[data-state='hit'] {
   box-shadow: inset 0 0 0 2px var(--sl-warn), var(--sp-plate-lift);
 }
+/* 실패 원인 '물 미도달'의 마른 냄비(#199) — 해골 맞음(실선)과 형태로 구분: 점선 테 + 빈 항아리. 보드 위가 아니라 목표 칩에서만 */
+.sl-sp-goal[data-state='dry'] {
+  outline: 2px dashed var(--sl-warn);
+  outline-offset: -3px;
+}
 .sl-sp-goal-m {
   font-weight: 500;
 }

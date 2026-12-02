@@ -118,15 +118,16 @@ describe('Setup: actions, unlimited undo, legality', () => {
 
 describe('Run: move counting §4.1, run-phase actions, trigger while paused', () => {
   it('moves = setup actions + run actions; illegal run input costs nothing', () => {
-    const c = ctl()
+    const c = ctl(GATE_LEVEL)
     c.act(DIG2)
     c.run()
     c.advance(3)
     expect(c.getState().moves).toBe(1)
-    expect(c.act(DIG).ok).toBe(true)
-    expect(c.act({ verb: 'dig', tx: 18, ty: 40, tx2: 18, ty2: 41 }).ok).toBe(false)
+    expect(c.act(TRIG).ok).toBe(true)
+    expect(c.act(TRIG).ok).toBe(false)
+    expect(c.act(DIG).ok).toBe(false)
     expect(c.getState().moves).toBe(2)
-    expect(c.getState().run).toEqual([{ tick: 3, ...DIG }])
+    expect(c.getState().run).toEqual([{ tick: 3, ...TRIG }])
   })
 
   it('trigger while paused is recorded at the next tick boundary, drops FF to 1x, costs one move', () => {
@@ -205,11 +206,11 @@ describe('Run: move counting §4.1, run-phase actions, trigger while paused', ()
 
 describe('Retry keeps placements', () => {
   it('returns to setup synchronously (0 ticks) with setup kept, run actions turned into ghosts', () => {
-    const c = ctl()
+    const c = ctl(GATE_LEVEL)
     c.act(DIG2)
     c.run()
     c.advance(4)
-    c.act(DIG)
+    c.act(TRIG)
     finish(c)
     c.retry()
     const s = c.getState()
@@ -217,11 +218,11 @@ describe('Retry keeps placements', () => {
     expect(s.tick).toBe(0)
     expect(s.setup).toEqual([{ tick: 0, ...DIG2 }])
     expect(s.run).toEqual([])
-    expect(s.ghosts).toEqual([{ tick: 4, ...DIG }])
+    expect(s.ghosts).toEqual([{ tick: 4, ...TRIG }])
     expect(s.moves).toBe(1)
     expect(s.attempt).toBe(2)
     expect(s.result).toBeNull()
-    expect(c.sim.hash()).toBe(freshHash(POT_LEVEL, [DIG2]))
+    expect(c.sim.hash()).toBe(freshHash(GATE_LEVEL, [DIG2]))
   })
 
   it('retry mid-run restores the setup grid and allows undo again', () => {
@@ -236,15 +237,15 @@ describe('Retry keeps placements', () => {
   })
 
   it('clearAll (long press) wipes placements and ghosts', () => {
-    const c = ctl()
+    const c = ctl(GATE_LEVEL)
     c.act(DIG)
     c.run()
     c.advance(2)
-    c.act(DIG2)
+    c.act(TRIG)
     c.clearAll()
     const s = c.getState()
     expect(s).toMatchObject({ phase: 'setup', moves: 0, setup: [], ghosts: [] })
-    expect(c.sim.hash()).toBe(freshHash(POT_LEVEL))
+    expect(c.sim.hash()).toBe(freshHash(GATE_LEVEL))
   })
 
   it('retry drops pending scheduled actions', () => {
@@ -356,7 +357,7 @@ describe('subscribe / getState', () => {
   it('exposes targets and gem flags for the HUD', () => {
     const c = ctl()
     const s = c.getState()
-    expect(s.targets).toEqual([{ id: 'pot', kind: 'fill', latched: false, progress: 0, need: 400, rect: { x: 60, y: 192, w: 24, h: 44 } }])
+    expect(s.targets).toEqual([{ id: 'pot', kind: 'fill', latched: false, progress: 0, need: 400, rect: { x: 60, y: 192, w: 24, h: 44 }, best: 0 }])
     expect(s.gems).toEqual([false])
     expect(s.par).toEqual({ moves: 1, secs: 6 })
   })
@@ -384,3 +385,48 @@ describe('M7: Retry starts the next attempt at 1x', () => {
   })
 })
 
+
+describe('D-1202-05: 실행 중에는 설치형 수(dig·drop·line) 잠금, 게이트 탭만', () => {
+  const TOOLS: LevelDef = { ...POT_LEVEL, id: 't-tools', verbs: { dig: { maxLen: 6 }, drop: { kind: 'ice', charges: 3 }, line: { mat: 'plank', maxLen: 8, charges: 2 }, trigger: null } }
+  const DROP = { verb: 'drop' as const, tx: 30, ty: 40, tx2: 30, ty2: 40 }
+  const LINE = { verb: 'line' as const, tx: 4, ty: 40, tx2: 8, ty2: 40 }
+
+  it('준비 단계에서는 dig·drop·line 모두 놓인다(대조군)', () => {
+    for (const a of [DIG, DROP, LINE]) expect(ctl(TOOLS).act(a).ok).toBe(true)
+  })
+
+  for (const p of ['run', 'paused'] as const)
+    for (const a of [DIG, DROP, LINE])
+      it(`${p} 중 ${a.verb}는 reason 'phase'로 거부되고 수·격자 변화 0`, () => {
+        const c = ctl(TOOLS)
+        c.run()
+        c.advance(3)
+        if (p === 'paused') c.pause()
+        const hash = c.sim.hash()
+        const events: PlayEvent[] = []
+        c.onEvent((e) => events.push(e))
+        expect(c.act(a)).toEqual({ ok: false, reason: 'phase' })
+        expect(events).toEqual([{ type: 'reject', reason: 'phase' }])
+        expect(c.getState().moves).toBe(0)
+        expect(c.getState().run).toEqual([])
+        expect(c.sim.hash()).toBe(hash)
+      })
+
+  it('실행 중·일시정지 중 게이트 탭은 그대로 허용된다', () => {
+    const c = ctl(GATE_LEVEL)
+    c.run()
+    c.advance(5)
+    expect(c.act(TRIG).ok).toBe(true)
+    expect(c.act({ ...TRIG, arg: 'g2' }).ok).toBe(true)
+    expect(c.getState().moves).toBe(2)
+  })
+
+  it('예약 재생(Watch·자동 재생) 경로는 잠금과 무관하게 기록을 그대로 재생한다', () => {
+    const c = ctl()
+    c.schedule([{ tick: 4, ...DIG }])
+    c.run()
+    c.advance(10)
+    expect(c.getState().run).toEqual([{ tick: 4, ...DIG }])
+    expect(c.getState().moves).toBe(1)
+  })
+})

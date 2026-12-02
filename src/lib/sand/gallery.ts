@@ -287,9 +287,9 @@ export function afterPageLoad(fn: () => void) {
   window.addEventListener('load', () => setTimeout(fn, 0), { once: true })
 }
 
-export function trackEvent(event: string, ref?: string, value?: number) {
+export function trackEvent(event: string, ref?: string, value?: number, x?: number[]) {
   try {
-    const body = JSON.stringify({ event, ref, value, d: deviceId() })
+    const body = JSON.stringify(x ? { event, ref, value, x, d: deviceId() } : { event, ref, value, d: deviceId() })
     afterPageLoad(() => {
       try {
         if (navigator.sendBeacon) {

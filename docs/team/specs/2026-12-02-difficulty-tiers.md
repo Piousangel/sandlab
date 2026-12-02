@@ -90,8 +90,10 @@
 
 | 이벤트 | 언제 | value |
 |---|---|---|
-| `challenge_fail` | 플레이 모드 실행이 실패로 끝남(자동 재생·해 보기 제외) | 실패 사유 코드: 1 stalled, 2 sourcesStopped, 3 bad, 4 crate, 5 timeout(0 모름) |
-| `hint_open` | 힌트 `<details>`를 엶(닫기는 안 셈) | 힌트 단계(지금 1단, #187 2단 힌트는 `data-sl-hint="2"`) |
+| `challenge_fail` | 플레이 모드 실행이 실패로 끝남(자동 재생·해 보기 제외) | 실패 사유 코드: 1 stalled, 2 sourcesStopped, 3 bad, 4 crate, 5 timeout(0 모름). #199부터 덧붙임 `x`(AE double3~5) = [attemptNo(1부터), 첫 수 클러스터 0 없음·1 decoy·2 solution·3 other, 원인 코드 `CAUSE_CODES`(client/cause.ts: 0 other·1 bad·2 crate·3 gates·4 timeout·5 acid 산 소멸·6 spark·7 dry 물 미도달·8 short 목표 미충족)] |
+| `hint_open` | 힌트 `<details>`를 엶(닫기는 안 셈). #199부터 mid·hard 판 진행 줄 Hint 버튼도 같은 이벤트 | 힌트 단계(1 원리, 2 구역 `hintZone`) |
 | `guide_open` | 레벨 화면에서 공략 링크 클릭 | 0 |
 
 패널은 요소에 `data-sl-track="hint"|"guide"`만 달고 `SpillPlayer`가 문서 위임 리스너로 보낸다(`src/lib/spill/client/stuck.ts`).
+
+힌트·Watch 문(#199, `src/lib/spill/client/coach.ts`): intro(LEGACY_INTRO·등급 없음)는 실패 1회 자동 힌트·실패 3회 Watch 그대로. mid·hard·finale는 힌트를 버튼으로 연다 — 1단(`hint`) 실패 2회, 2단(`hintZone`) 1단을 연 뒤 실패 4회부터. Watch는 있는 힌트를 모두 열고 **그리고** 실패 5회 이상.

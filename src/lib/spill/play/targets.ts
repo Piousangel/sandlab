@@ -67,6 +67,11 @@ export class Judge {
     return n
   }
 
+  /** k번째 목표가 이번 시도에서 센 최댓값(probe best) — 실패 원인 관찰자(client/cause.ts)가 읽기만 한다. */
+  bestOf(k: number): number {
+    return this.probes[k]?.best ?? 0
+  }
+
   init(g: Grid): void {
     for (let k = 0; k < this.targets.length; k++) {
       const t = this.targets[k]

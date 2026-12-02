@@ -24,7 +24,9 @@ import { postClear } from '@/lib/spill/client/api'
 import { getPid } from '@/lib/spill/client/pid'
 import { describeLevel } from '@/lib/spill/client/describe'
 import { trackEvent } from '@/lib/sand/gallery'
-import { failCode, stuckEventFor } from '@/lib/spill/client/stuck'
+import { failEvent, firstCluster, stuckEventFor } from '@/lib/spill/client/stuck'
+import { CAUSE_CODES, observeFail, type CauseLine } from '@/lib/spill/client/cause'
+import { coachView } from '@/lib/spill/client/coach'
 import { currentUaClass } from '@/lib/sand/ua'
 import Hud from './Hud'
 import Tray, { RUN_CENTER_Y, TRAY_ROW } from './Tray'
@@ -144,6 +146,9 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const [card, setCard] = useState<Card | null>(null)
   const [onboard, setOnboard] = useState(false)
   const [mode, setMode] = useState<'play' | 'autoplay' | 'watch'>('play')
+  // #199: 이번 실패의 원인 한 줄(관찰자 판정)과 플레이어가 연 힌트 단계 수(mid·hard pull 판). 저장하지 않는다(새 키 없음)
+  const [cause, setCause] = useState<CauseLine | null>(null)
+  const [opened, setOpened] = useState(0)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const staticRef = useRef<HTMLCanvasElement>(null)
   const liquidRef = useRef<HTMLCanvasElement>(null)
@@ -294,7 +299,14 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           break
         }
         case 'fail': {
-          if (live) trackEvent('challenge_fail', level.id, failCode(e.reason))
+          // 원인은 실패가 확정된 격자를 읽기만 한다(시뮬 밖 관찰자, client/cause.ts)
+          const c = observeFail(ctl, level)
+          setCause(c)
+          if (live) {
+            const st = ctl.getState()
+            const f = failEvent(level.id, e.reason, st.attempt, firstCluster(level, [...st.setup, ...st.run]), CAUSE_CODES[c.cause])
+            trackEvent(f.event, f.ref, f.value, f.x)
+          }
           fx.current.fail(fxOpts())
           audio.fail()
           haptic('fail')
@@ -581,6 +593,11 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     saveSoundPref(on)
   }
 
+  const openHint = (stage: number) => {
+    setOpened((o) => Math.max(o, stage))
+    trackEvent('hint_open', level.id, stage)
+  }
+
   const watch = () => {
     setMode('watch')
     modeRef.current = 'watch'
@@ -595,10 +612,14 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const l = layout
   const now = typeof performance === 'undefined' ? 0 : performance.now()
   const toastText = toast && toast.until > now ? toast.text : null
-  const failText = s.phase === 'failed' ? failMessage(s.failReason, s.targetsLeft, s.gatesClosed, level.verbs?.drop?.kind === 'spark') : null
-  const hintText = s.phase === 'setup' && s.fails >= 1 && level.hint ? level.hint : null
+  const failText = s.phase === 'failed' ? cause?.text ?? failMessage(s.failReason, s.targetsLeft, s.gatesClosed, level.verbs?.drop?.kind === 'spark') : null
+  // 힌트·Watch 문(#199): intro는 지금 동작(자동 힌트·실패 3회 Watch), mid·hard는 버튼으로 당겨 열고 Watch는 힌트를 다 쓴 뒤 실패 5회부터
+  const coach = coachView({ level, fails: s.fails, opened, phase: s.phase, mode })
+  const hintText = coach.hintText
   const message = toastText ?? failText ?? hintText ?? (mode === 'autoplay' || mode === 'watch' ? 'Solution replay' : null)
-  const canWatch = mode === 'play' && s.phase === 'setup' && s.fails >= 3 && (level.dev?.length ?? 0) > 0
+  const canWatch = coach.canWatch
+  const hintBtn = coach.hintButton && message === hintText ? coach.hintButton : null
+  const dryRows = s.phase === 'failed' && cause ? cause.dry : []
   const gemTotal = s.gems.length
   const gemGot = s.gems.filter(Boolean).length
   const firstDig = level.dev?.find((a) => a[1] === 'dig' || a[1] === 'line')
@@ -674,12 +695,13 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           layout={l}
           title={{ badge: badge ?? level.id, name: level.name, backHref: back?.href ?? '/play', backLabel: back?.label ?? 'All levels' }}
           board={stack}
-          goals={dockRows(s, level)}
+          goals={dockRows(s, level).map((r, k) => (dryRows.includes(k) ? { ...r, dry: true } : r))}
           gems={{ got: gemGot, total: gemTotal }}
           stars={{ phase: s.phase, gemsGot: gemGot, gemTotal, moves: s.moves, ticks: s.tick, par: s.par ?? null }}
           progress={showMovesFor(level.id) ? { moves: s.moves, par: s.par, over: parts.movesOver || parts.timeOver } : null}
           message={message ? { text: message, tone: failText && message === failText ? 'fail' : 'info' } : null}
           onWatch={canWatch && message === hintText ? watch : null}
+          onHint={hintBtn ? { stage: hintBtn.stage, onOpen: () => openHint(hintBtn.stage) } : null}
           verbs={verbs}
           selected={selected}
           onVerb={onVerb}

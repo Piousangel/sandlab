@@ -48,6 +48,7 @@ describe('메시지 슬롯 문구', () => {
     expect(rejectMessage('illegal', 'drop')).toBe('Needs an empty spot')
     expect(rejectMessage('maxLen', 'dig')).toBe('Too long')
     expect(rejectMessage('charges', 'drop')).toBe('No charges left')
+    expect(rejectMessage('phase', 'dig')).toBe('Locked while running — Retry to change it')
     expect(rejectMessage('phase', 'trigger')).toBe('Run first, then tap the gate')
     expect(rejectMessage('limit', 'dig')).toBe('Move limit reached')
     expect(rejectMessage('gate', 'trigger')).toBe('That gate is already open')
