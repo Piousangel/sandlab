@@ -23,16 +23,16 @@ const px = (r: number, g: number, b: number) => (0xff000000 | (cl(b) << 16) | (c
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
 
 /** 렌더 버전 — 셰이딩 식을 바꾸면 올린다(썸네일 manifest `rv`) */
-export const RENDER_VERSION_V2 = 'v2.0'
+export const RENDER_VERSION_V2 = 'v2.1'
 
 /** 빈 배경 원근 그라데이션(위 → 가운데 → 아래, 아래로 갈수록 깊고 어둡다). 근흑(luma < 20)이 아니게 */
-export const BG2_TOP = '#30221F'
+export const BG2_TOP = '#382823'
 export const BG2_MID = '#2E201D'
-export const BG2_BOTTOM = '#2E1F20'
+export const BG2_BOTTOM = '#261A19'
 /** 냄비 바깥(도자기)·입구 테·안쪽 유약 */
 export const POT2_BODY = '#B0603C'
-export const POT2_RIM = '#CF8456'
-export const POT2_GLAZE = '#94604A'
+export const POT2_RIM = '#EDC290'
+export const POT2_GLAZE = '#E0D2B4'
 /** 채울 높이 선(물색을 짙게) */
 export const POT2_LINE = '#5FB0FF'
 /** 돌덩이 따뜻한 쪽 색(돌마다 wall 표시색과 섞어 색 변화를 준다) */
@@ -76,6 +76,11 @@ function voronoi(S: number, salt: number) {
   return { edge, k, t, dome }
 }
 const STONE = voronoi(8, 0x570e)
+/**
+ * 돌(`stone` — 산에 녹고 용암+물에서 생기는 무른 돌)은 벽(`wall`, 안 녹는 틀)과 **형태로** 갈린다(카드 #198, D-1202-07 판독 관문:
+ * 둘의 휘도비는 1.1대라 색만으로는 못 가른다). 벽 = 큰 돌덩이(8셀) 줄눈, 돌 = 잔자갈(4셀) 줄눈 + 산에 패인 구멍.
+ */
+const PEBBLE = voronoi(4, 0x9b3c)
 
 /** 흙 결: 4셀 블록 값(가장자리 1칸 더) — 기기 픽셀에서 양선형 보간 */
 const DB_W = W / 4 + 2, DB_H = H / 4 + 2
@@ -159,7 +164,7 @@ const bilin = (f: Float32Array, stride: number, x: number, y: number) => {
 
 const BACKDROP_CACHE = new Map<number, Uint32Array>()
 /** 배경 배율 상한 — 가장 밝은 배경 픽셀도 wall 대비 3:1을 지킨다(board-v2.test.ts) */
-const BG_KMAX = 1.07
+const BG_KMAX = 1.0
 
 /** scale s의 빈 배경(목표 빛·그림자 전) */
 export function backdropBase(s: number): Uint32Array {
@@ -237,7 +242,7 @@ export function backdropBase(s: number): Uint32Array {
       const dx = (X + 0.5) / s - cx, dy = ((Y + 0.5) / s - cy) * 1.35
       const q = (dx * dx + dy * dy) / (R * R)
       if (q > 1) continue
-      const k = dy < 0 ? 1.04 : 0.78
+      const k = dy < 0 ? 1.0 : 0.78
       const o = Y * DW + X, c = out[o]
       out[o] = px((c & 0xff) * k, ((c >>> 8) & 0xff) * k, ((c >>> 16) & 0xff) * k)
     }
@@ -359,9 +364,9 @@ interface Bevel { top: Float32Array; bot: Float32Array; left: Float32Array; righ
 interface ScaleTabs {
   wall: Bevel
   dirt: Bevel
-  /** 셀 단위로 처음 쓸 때 채우는 무늬(값/128 = 배율): 0 = 돌덩이(줄눈·돌 명암·결), 1 = 흙(블록 결·알갱이·자갈) */
-  pat: [Uint8Array, Uint8Array]
-  done: [Uint8Array, Uint8Array]
+  /** 셀 단위로 처음 쓸 때 채우는 무늬(값/128 = 배율): 0 = 벽 돌덩이(줄눈·돌 명암·결), 1 = 흙(블록 결·알갱이·자갈), 2 = 돌 잔자갈(줄눈·구멍) */
+  pat: [Uint8Array, Uint8Array, Uint8Array]
+  done: [Uint8Array, Uint8Array, Uint8Array]
   s: number
 }
 const TABS = new Map<number, ScaleTabs>()
@@ -394,13 +399,13 @@ function scaleTabs(s: number): ScaleTabs {
     left: bevel(s, (d) => (d < 0.6 ? 0.93 : 1), false),
     right: bevel(s, (d) => (d < 0.8 ? 0.86 : 1), true),
   }
-  const t: ScaleTabs = { wall, dirt, pat: [new Uint8Array(N * s * s), new Uint8Array(N * s * s)], done: [new Uint8Array(N), new Uint8Array(N)], s }
+  const t: ScaleTabs = { wall, dirt, pat: [new Uint8Array(N * s * s), new Uint8Array(N * s * s), new Uint8Array(N * s * s)], done: [new Uint8Array(N), new Uint8Array(N), new Uint8Array(N)], s }
   TABS.set(s, t)
   return t
 }
 
 /** 셀 (cx, cy)의 무늬 s×s(행 우선) — 처음이면 계산해 둔다 */
-function patternCell(t: ScaleTabs, kind: 0 | 1, cx: number, cy: number): Uint8Array {
+function patternCell(t: ScaleTabs, kind: 0 | 1 | 2, cx: number, cy: number): Uint8Array {
   const s = t.s, i = cy * W + cx
   const view = t.pat[kind].subarray(i * s * s, (i + 1) * s * s)
   if (t.done[kind][i]) return view
@@ -409,7 +414,16 @@ function patternCell(t: ScaleTabs, kind: 0 | 1, cx: number, cy: number): Uint8Ar
     const fx = (sx + 0.5) / s, fy = (sy + 0.5) / s
     const Xg = cx * s + sx, Yg = cy * s + sy
     let k: number
-    if (kind === 0) {
+    if (kind === 2) {
+      // 잔자갈: 4셀 보로노이 줄눈(벽보다 두 배 촘촘) + 자갈마다 둥근 명암 + 드문 구멍(산 자국)
+      const e = bilin(PEBBLE.edge, W, Math.min(W - 1.001, Math.max(0, cx + fx - 0.5)), Math.min(H - 1.001, Math.max(0, cy + fy - 0.5)))
+      k = PEBBLE.k[i] * (1 + PEBBLE.dome[i] * 0.16)
+      if (e < 0.32) k *= 0.55
+      else if (e < 0.8) k *= PEBBLE.dome[i] > 0 ? 1.1 : 0.9
+      const ph = hash32(cx, cy, 13, 0x7175) & 0xff
+      if (ph < 26) { const dx = fx - 0.5, dy = fy - 0.5; if (dx * dx + dy * dy < 0.12) k *= 0.5 }
+      k *= 1 + 0.05 * grain(Xg + 41, Yg + 7, 1)
+    } else if (kind === 0) {
       const e = bilin(STONE.edge, W, Math.min(W - 1.001, Math.max(0, cx + fx - 0.5)), Math.min(H - 1.001, Math.max(0, cy + fy - 0.5)))
       k = STONE.k[i] * (1 + STONE.dome[i] * 0.07)
       if (e < 0.42) k *= 0.6
@@ -489,7 +503,7 @@ export class Terrain {
           const dx = ((X + 0.5) / s - cx) / R, dy = ((Y + 0.5) / s - cy) / (R * 0.75)
           const q = 1 - (dx * dx + dy * dy)
           if (q <= 0) continue
-          const k = 1 + 0.12 * q * q
+          const k = 1 + 0.03 * q * q
           const o = Y * DW + X, c = bg[o]
           bg[o] = px((c & 0xff) * k * 1.04, ((c >>> 8) & 0xff) * k, ((c >>> 16) & 0xff) * k * 0.94)
         }
@@ -582,7 +596,7 @@ export class Terrain {
       const isWall = m === M.wall || m === M.stone
       const isDirt = m === M.dirt
       const T = isDirt ? tabs.dirt : tabs.wall
-      const pat = isDirt ? patternCell(tabs, 1, cx, cy) : isWall ? patternCell(tabs, 0, cx, cy) : null
+      const pat = isDirt ? patternCell(tabs, 1, cx, cy) : m === M.stone ? patternCell(tabs, 2, cx, cy) : isWall ? patternCell(tabs, 0, cx, cy) : null
       // 다른 정적 재료와 맞닿는 이음매(위·왼쪽·오른쪽·아래 이웃)
       const seamU = cy > 0 && key[i - W] !== 0 && key[i - W] !== m
       const seamD = cy < H - 1 && key[i + W] !== 0 && key[i + W] !== m

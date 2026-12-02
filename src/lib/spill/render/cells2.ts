@@ -4,6 +4,8 @@
  *
  * - `under`가 없으면(겹침 캔버스): 빈 칸·정적 칸은 투명(0), 셀 층 캔버스(alpha)가 지형 층 위에 겹친다.
  * - `under`가 있으면(단일 캔버스 — 썸네일·에디터·벤치·홈): 그 칸은 under(scale 1 지형) 그대로, 반투명 칸은 섞는다.
+ * - 겹침 모드 액체 층(`liq`, 끈적 필터)에는 떨어지는 물(아래로 받쳐지지 않은 물) 칸·그 잇기 칸만 보낸다(GOO_MAT, 카드 #198).
+ *   고인 물·산·기름·용암은 셀 층에 또렷하게.
  * - 물: 1차의 열별 깊이 그라데이션 그대로 + **연결감**(혹평 '떨어지는 물이 흩어진 점'): 떨어지는 물 칸(아래가 빈 칸)마다
  *   주위 8칸과 위 2칸(꼬리)에 표를 던지고, 표를 2개 이상 받은 빈 칸을 물줄기 색 반투명(표가 많을수록 진하게)으로 채운다 —
  *   흩어진 방울이 이어진 물줄기·물보라 막으로 읽힌다. 이웃이 하나도 없는 외톨이 방울은 옅게.
@@ -27,8 +29,16 @@ const FALLING = MATS.map((m) => { const c = boardRgbV1(m.id); return rgba(c[0] *
 /** 기체 — 투명도로(배경과 섞던 1차와 같은 비율) */
 const GAS = MATS.map((m) => { const c = boardRgbV1(m.id); return rgba(c[0], c[1], c[2], 0.6) })
 
-const IS_LIQ = Uint8Array.from({ length: 256 }, (_, m) => (m < MATS.length && MOVE[m] === MV_LIQUID ? 1 : 0))
+/**
+ * 끈적 필터(액체 층) 대상 = **떨어지는 물**만(카드 #198, D-1202-07 퍼즐 판독 관문). 고인 물·산·기름·용암은 셀 층에 또렷하게 —
+ * 흐림이 산·물 경계를 섞어(2-7) 퍼즐을 잘못 읽게 하고, 고인 물 모서리를 알약 모양으로 굴리던 것도 함께 사라진다.
+ */
+export const GOO_MAT = M.water
 const DEPTH = new Uint8Array(N)
+/** 받쳐진 액체(아래로 정적·모래 등 비기체 칸까지 액체가 이어짐) — 아니면 떨어지는 중(끈적 필터 대상) */
+const SUP = new Uint8Array(N)
+const IS_LIQ = Uint8Array.from({ length: 256 }, (_, m) => (m < MATS.length && MOVE[m] === MV_LIQUID ? 1 : 0))
+const IS_AIR = Uint8Array.from({ length: 256 }, (_, m) => (m === 0 || (m < MATS.length && MOVE[m] === MV_GAS) ? 1 : 0))
 /** 떨어지는 물 칸 목록·표·표 받은 칸 목록(프레임마다 재사용) */
 const FALL = new Int32Array(N)
 const VOTE = new Uint8Array(N)
@@ -58,6 +68,14 @@ export function paintCellsV2(g: Grid, out: Uint32Array, tick: number, terrain: T
   const last = DEPTH_STEPS - 1
   const key = terrain.key
   let count = 0, sig = 0, moved = false, nf = 0
+  if (L) {
+    // 아래에서 위로: 액체 칸이 받쳐졌나(맨 아랫줄·비기체 고체 위·받쳐진 액체 위)
+    for (let i = N - 1; i >= 0; i--) {
+      if (!IS_LIQ[mat[i]]) { SUP[i] = 0; continue }
+      const b = i + W
+      SUP[i] = b >= N ? 1 : IS_LIQ[mat[b]] ? SUP[b] : IS_AIR[mat[b]] ? 0 : 1
+    }
+  }
   for (let i = 0; i < N; i++) {
     const m = mat[i]
     if (m === 0) { out[i] = under ? under[i] : 0; continue }
@@ -70,7 +88,8 @@ export function paintCellsV2(g: Grid, out: Uint32Array, tick: number, terrain: T
       }
       const below = i + W < N ? mat[i + W] : M.wall
       let c: number
-      if (below === 0 && d < 3) {
+      const falling = below === 0 && d < 3
+      if (falling) {
         // 떨어지는 물: 표면 하이라이트 대신 줄기색, 사방에 같은 액체가 없으면 외톨이(옅게)
         const x = i % W
         const lone = (i < W || mat[i - W] !== m) && mat[i + W] !== m && (x === 0 || mat[i - 1] !== m) && (x === W - 1 || mat[i + 1] !== m)
@@ -80,7 +99,7 @@ export function paintCellsV2(g: Grid, out: Uint32Array, tick: number, terrain: T
         if (!lone) FALL[nf++] = i
       } else c = LIQF[m][d * 8 + noise[i]]
       depth[i] = d
-      if (L) { L[i] = c; out[i] = 0 } else out[i] = under ? over(under[i], c) : c
+      if (L && m === GOO_MAT && !SUP[i]) { L[i] = c; out[i] = 0 } else out[i] = under ? over(under[i], c) : c
       continue
     }
     if (mv === MV_STATIC) {
@@ -116,7 +135,7 @@ export function paintCellsV2(g: Grid, out: Uint32Array, tick: number, terrain: T
     VOTE[j] = 0
     if (v < 2) continue
     const c = BRIDGE[VOTE_MAT[j]][v > 8 ? 8 : v]
-    if (L) L[j] = c
+    if (L && VOTE_MAT[j] === GOO_MAT) L[j] = c
     else out[j] = under ? over(under[j], c) : c
   }
   return moved || count !== terrain.count || sig !== terrain.sig
