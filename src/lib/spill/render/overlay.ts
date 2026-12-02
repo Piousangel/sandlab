@@ -5,7 +5,8 @@ import { tilePath } from '../sim/actions'
 import { TILE, TW } from '../sim/grid'
 import { M } from '../sim/materials'
 import type { CellRect } from '../sim/sensors'
-import { boardHex, isBackdropTarget } from './canvas'
+import { boardHex, boardStyle, isBackdropTarget } from './canvas'
+import { GEM_COLOR, POT_COLOR } from './board'
 import type { Fx, Particle } from './fx'
 import type { GateWindowState } from '../play/gatewin'
 
@@ -84,6 +85,36 @@ export function sparkAlpha(q: { age: number; life: number }): number {
 
 export function pulse(ms: number): number {
   return 0.5 + 0.5 * Math.sin((ms / 900) * Math.PI * 2)
+}
+
+/**
+ * v1 냄비(카드 #183) — 물 채우기 목표 rect를 감싸는 그릇 실루엣(기기 해상도 벡터). CSS px.
+ * 벽 두께 ≥ 3, 입구 테 높이 ≥ 3(390에서 셀 ≈ 2.1px이라 셀 단위로는 테가 안 보인다), 테는 몸통보다 양옆으로 `lip`만큼 넓다.
+ */
+export interface PotGeom { body: Box; wall: number; rim: Box; lip: number; radius: number }
+export function potGeom(r: CellRect, cssPerCell: number): PotGeom {
+  const wall = Math.max(3, Math.round(cssPerCell * 1.6 * 2) / 2)
+  const rimH = Math.max(4, Math.round(cssPerCell * 2.2 * 2) / 2)
+  const lip = Math.max(1.5, Math.round(cssPerCell * 0.7 * 2) / 2)
+  const x = r.x * cssPerCell, y = r.y * cssPerCell, w = r.w * cssPerCell, h = r.h * cssPerCell
+  const body = { x: x - wall, y, w: w + wall * 2, h: h + wall }
+  const rim = { x: body.x - lip, y: y - rimH, w: body.w + lip * 2, h: rimH }
+  return { body, wall, rim, lip, radius: Math.min(10, h / 2.5) }
+}
+
+/** v1 보석(카드 #183) — 스프라이트 상자를 꽉 채운 브릴리언트 컷 옆모습. 높이 = 상자 높이(≥ 24 CSS px) */
+export function gemPoints(b: Box): { table: [number, number][]; girdleY: number; tip: [number, number]; cx: number; r: number } {
+  const cx = b.x + b.w / 2
+  const r = Math.min(b.w, b.h) / 2
+  const top = b.y + b.h / 2 - r
+  const girdleY = top + r * 0.62
+  return {
+    table: [[cx - r * 0.55, top], [cx + r * 0.55, top], [cx + r, girdleY], [cx - r, girdleY]],
+    girdleY,
+    tip: [cx, top + r * 2],
+    cx,
+    r,
+  }
 }
 
 export const LOUPE_SIZE = 112
@@ -245,7 +276,9 @@ export class OverlayRenderer {
     c.clearRect(0, 0, v.cssW, v.cssH)
     if (v.legal) this.drawLegal(v)
     for (const a of v.oldGhosts) this.drawTiles(actionTiles(a), v.cssPerCell, 'rgba(160,190,255,0.22)', true)
-    for (const g of v.gems) this.drawGem(g, v)
+    const v1 = boardStyle() === 'v1'
+    if (v1) for (const t of v.targets) if (isBackdropTarget(t)) this.drawPot(t, v)
+    for (const g of v.gems) if (v1) this.drawGemV1(g, v); else this.drawGem(g, v)
     if (fx) fx.trackTargets(v.targets.filter((t) => t.kind !== 'bad'), { reduced: !!v.reduced, muted: false })
     for (const t of v.targets) this.drawTarget(t, v, fx)
     for (const g of v.gates) this.drawGate(g, v)
@@ -341,6 +374,97 @@ export class OverlayRenderer {
     c.restore()
   }
 
+  /** v1 냄비: 도자기 그릇 실루엣(몸통 벽·바닥 + 넓은 입구 테). rect 안쪽(물이 차는 자리)은 칠하지 않는다 */
+  private drawPot(t: OverlayTarget, v: OverlayView): void {
+    const c = this.ctx
+    const g = potGeom(t.rect, v.cssPerCell)
+    const { body, wall, rim, radius } = g
+    const ix = body.x + wall, iw = body.w - wall * 2, ih = body.h - wall
+    const ink = 'rgba(28,16,12,0.9)'
+    c.save()
+    // 바닥 그림자
+    c.fillStyle = 'rgba(0,0,0,0.28)'
+    c.beginPath()
+    c.ellipse(body.x + body.w / 2, body.y + body.h + 1.5, body.w / 2 + 2, 3, 0, 0, Math.PI * 2)
+    c.fill()
+    // 몸통 = 바깥 둥근 U에서 안쪽 rect를 뺀 띠(evenodd)
+    c.beginPath()
+    if (typeof c.roundRect === 'function') c.roundRect(body.x, body.y, body.w, body.h, [0, 0, radius + wall, radius + wall])
+    else c.rect(body.x, body.y, body.w, body.h)
+    c.rect(ix, body.y, iw, ih)
+    const grad = c.createLinearGradient(body.x, 0, body.x + body.w, 0)
+    grad.addColorStop(0, '#FFFFFF')
+    grad.addColorStop(0.18, POT_COLOR)
+    grad.addColorStop(0.75, '#D9CFC0')
+    grad.addColorStop(1, '#A89C8C')
+    c.fillStyle = grad
+    c.fill('evenodd')
+    c.lineWidth = 1.25
+    c.strokeStyle = ink
+    c.stroke()
+    // 입구 테: 몸통보다 넓은 둥근 띠, 윗면 밝은 선
+    c.beginPath()
+    if (typeof c.roundRect === 'function') c.roundRect(rim.x, rim.y, rim.w, rim.h, rim.h / 2)
+    else c.rect(rim.x, rim.y, rim.w, rim.h)
+    const rg = c.createLinearGradient(0, rim.y, 0, rim.y + rim.h)
+    rg.addColorStop(0, '#FFFFFF')
+    rg.addColorStop(0.45, POT_COLOR)
+    rg.addColorStop(1, '#B9AD9C')
+    c.fillStyle = rg
+    c.fill()
+    c.stroke()
+    c.restore()
+  }
+
+  /** v1 보석: 루비 브릴리언트 컷, 면 채움(윗면 밝게·왼쪽 밝게·오른쪽 어둡게) + 어두운 윤곽 + 반짝임 */
+  private drawGemV1(g: OverlayGem, v: OverlayView): void {
+    if (g.got) return
+    const c = this.ctx
+    const b = spriteBox(g.rect, v.cssPerCell)
+    const { table, girdleY, tip, cx, r } = gemPoints(b)
+    const p = pulse(v.timeMs + 300)
+    c.save()
+    // 뒤 후광(같은 색, 옅게) — 어두운 배경에서 먼저 눈에 띄게
+    const halo = c.createRadialGradient(cx, girdleY, 0, cx, girdleY, r * 1.6)
+    halo.addColorStop(0, hexAlpha(GEM_COLOR, 0.32 + 0.12 * p))
+    halo.addColorStop(1, hexAlpha(GEM_COLOR, 0))
+    c.fillStyle = halo
+    c.fillRect(cx - r * 1.6, girdleY - r * 1.6, r * 3.2, r * 3.2)
+    const [tl, tr, gr, gl] = table
+    const poly = (pts: [number, number][], fill: string) => {
+      c.beginPath()
+      c.moveTo(pts[0][0], pts[0][1])
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1])
+      c.closePath()
+      c.fillStyle = fill
+      c.fill()
+    }
+    // 아래(파빌리온) 왼쪽 밝게·오른쪽 어둡게, 윗면(크라운) 밝게, 테이블 가장 밝게
+    poly([gl, [cx, girdleY], tip], GEM_COLOR)
+    poly([[cx, girdleY], gr, tip], '#C2304A')
+    poly([gl, gr, tr, tl], '#FF8C9A')
+    poly([[cx - r * 0.3, tl[1]], [cx + r * 0.3, tl[1]], [cx + r * 0.42, girdleY], [cx - r * 0.42, girdleY]], '#FFB3BD')
+    // 윤곽
+    c.beginPath()
+    c.moveTo(tl[0], tl[1]); c.lineTo(tr[0], tr[1]); c.lineTo(gr[0], gr[1]); c.lineTo(tip[0], tip[1]); c.lineTo(gl[0], gl[1]); c.closePath()
+    c.lineWidth = 1.5
+    c.lineJoin = 'round'
+    c.strokeStyle = '#3A0F1A'
+    c.stroke()
+    c.beginPath()
+    c.moveTo(gl[0], gl[1]); c.lineTo(gr[0], gr[1])
+    c.lineWidth = 1
+    c.strokeStyle = 'rgba(58,15,26,0.55)'
+    c.stroke()
+    // 반짝임(왼쪽 위 별) — 펄스로 숨쉬듯
+    c.globalAlpha = 0.55 + 0.45 * p
+    c.fillStyle = '#FFFFFF'
+    const sx = cx - r * 0.38, sy = tl[1] + r * 0.28, s = r * 0.22
+    c.fillRect(sx - s, sy - 0.75, s * 2, 1.5)
+    c.fillRect(sx - 0.75, sy - s, 1.5, s * 2)
+    c.restore()
+  }
+
   /** 채움 완료 순간 테두리 빛 — 완료색(보드 물색) 한 가지로 번지고, rect 안은 같은 색으로 옅게 밝힌다 */
   private drawRim(t: OverlayTarget, v: OverlayView, g: number): void {
     const c = this.ctx
@@ -413,12 +537,14 @@ export class OverlayRenderer {
     const cy = b.y + b.h / 2
     const r = b.w / 2
     c.save()
+    const v1 = boardStyle() === 'v1'
     c.beginPath()
     c.arc(cx, cy, r - 1, 0, Math.PI * 2)
-    c.fillStyle = 'rgba(7,9,13,0.72)'
+    // v1: 냄비와 같은 도자기 크림 원판(혹평 r1 '검은 원 배지가 스티커') — 글리프·링은 물색 그대로
+    c.fillStyle = v1 ? 'rgba(243,238,230,0.94)' : 'rgba(7,9,13,0.72)'
     c.fill()
     c.lineWidth = 2
-    c.strokeStyle = 'rgba(255,255,255,0.14)'
+    c.strokeStyle = v1 ? 'rgba(40,26,20,0.55)' : 'rgba(255,255,255,0.14)'
     c.stroke()
     if (frac > 0) {
       c.beginPath()
@@ -433,6 +559,20 @@ export class OverlayRenderer {
     const k = r * 0.5
     switch (glyph) {
       case 'pot':
+        if (boardStyle() === 'v1') {
+          // 채운 그릇 실루엣: 넓은 입구 테 + 둥근 몸통
+          c.beginPath()
+          if (typeof c.roundRect === 'function') c.roundRect(cx - k * 1.05, cy - k * 0.72, k * 2.1, k * 0.38, k * 0.19)
+          else c.rect(cx - k * 1.05, cy - k * 0.72, k * 2.1, k * 0.38)
+          c.fill()
+          c.beginPath()
+          c.moveTo(cx - k * 0.82, cy - k * 0.36)
+          c.lineTo(cx + k * 0.82, cy - k * 0.36)
+          c.quadraticCurveTo(cx + k * 0.86, cy + k * 0.82, cx, cy + k * 0.82)
+          c.quadraticCurveTo(cx - k * 0.86, cy + k * 0.82, cx - k * 0.82, cy - k * 0.36)
+          c.fill()
+          break
+        }
         c.beginPath()
         c.moveTo(cx - k, cy - k * 0.6)
         c.lineTo(cx - k * 0.8, cy + k * 0.8)

@@ -3,8 +3,9 @@
  * 1-1 첫 프레임에서 목표 rect 밖 빈 셀이 틴트·윤곽이면 실패, rect 안 빈 셀이 배경 상수면 실패,
  * setBackdrop 없는 렌더(에디터·벤치)의 빈 셀이 상수 1색이 아니면 실패.
  */
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { bakeBackdrop, backdropTintHex, boardHex, isBackdropTarget, liveBackdropTargets, paintCells, PALETTE, PLAIN_BACKDROP } from './canvas'
+import { BOARD_STYLE, setBoardStyle } from './canvas'
 import { autoplaySync } from '../play/autoplay'
 import { skipTargetStroke } from './overlay'
 import { SpillController } from '../play/controller'
@@ -22,6 +23,10 @@ function frame(level: typeof firstDrop, withBackdrop: boolean) {
   paintCells(ctl.sim.grid, out, 0, withBackdrop ? bakeBackdrop(ctl.level.targets) : undefined)
   return { ctl, out }
 }
+
+// classic 렌더(카드 #151·#139·#155) 고정 검사 — BOARD_STYLE='classic' 되돌리기 경로가 그대로인지. v1은 board-v1.test.ts
+beforeAll(() => setBoardStyle('classic'))
+afterAll(() => setBoardStyle(BOARD_STYLE))
 
 describe('backdrop — 목표 = 셀 영역', () => {
   for (const [name, level] of [['1-1 First Drop', firstDrop], ['1-3 Two Pots', twoPots]] as const) {

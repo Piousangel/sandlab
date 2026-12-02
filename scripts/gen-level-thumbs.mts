@@ -1,6 +1,6 @@
 // /play 전시실 레벨 썸네일(리디자인 P8) — 레벨 정의 → 시작 보드 PNG(160×240, 팔레트 PNG).
 //   npx tsx scripts/gen-level-thumbs.mts           # public/ui-next/levels/<id>.png + levels.json
-//   npx tsx scripts/gen-level-thumbs.mts --check   # 레벨이 바뀌었는데 안 구웠으면 exit 1(levels.json의 lh 대조)
+//   npx tsx scripts/gen-level-thumbs.mts --check   # 레벨·렌더 버전·팔레트가 바뀌었는데 안 구웠으면 exit 1(levels.json의 lh·rv·ph 대조, 카드 #183)
 // 픽셀은 src/ui-next/play/thumbPixels.ts(순수 함수, 테스트 있음). 라이브 캔버스·WebGPU 없음 — 결정적.
 // 새 레벨을 더하거나 맵을 고치면 다시 돌린다(play.test.ts가 lh 불일치·파일 누락·15KB 초과를 잡는다).
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { deflateSync } from 'node:zlib'
 import { LEVELS } from '../src/lib/spill/levels/index.ts'
 import { levelHash } from '../src/lib/spill/level/hash.ts'
-import { THUMB_H, THUMB_W, thumbPixels } from '../src/ui-next/play/thumbPixels.ts'
+import { THUMB_H, THUMB_W, thumbPaletteHash, thumbPixels, thumbRenderVersion } from '../src/ui-next/play/thumbPixels.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = resolve(root, 'public/ui-next/levels')
@@ -75,11 +75,13 @@ function encodePng(rgb: Uint8Array, w: number, h: number): Buffer {
 
 const check = process.argv.includes('--check')
 const manifestPath = resolve(outDir, 'levels.json')
-type Manifest = Record<string, { lh: string; bytes: number }>
+type Manifest = Record<string, { lh: string; bytes: number; rv?: string; ph?: string }>
+const rv = thumbRenderVersion()
+const ph = thumbPaletteHash()
 
 if (check) {
   const m: Manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {}
-  const stale = LEVELS.filter((l) => m[l.id]?.lh !== levelHash(l) || !existsSync(resolve(outDir, `${l.id}.png`)))
+  const stale = LEVELS.filter((l) => m[l.id]?.lh !== levelHash(l) || m[l.id]?.rv !== rv || m[l.id]?.ph !== ph || !existsSync(resolve(outDir, `${l.id}.png`)))
   if (stale.length) {
     console.error(`level thumbnails stale: ${stale.map((l) => l.id).join(', ')} — run npx tsx scripts/gen-level-thumbs.mts`)
     process.exit(1)
@@ -92,7 +94,7 @@ if (check) {
     const png = encodePng(thumbPixels(l), THUMB_W, THUMB_H)
     if (png.length > MAX_BYTES) throw new Error(`${l.id}: ${png.length} B > ${MAX_BYTES} B`)
     writeFileSync(resolve(outDir, `${l.id}.png`), png)
-    manifest[l.id] = { lh: levelHash(l), bytes: png.length }
+    manifest[l.id] = { lh: levelHash(l), bytes: png.length, rv, ph }
     console.log(`${l.id}\t${png.length} B`)
   }
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 1) + '\n')
