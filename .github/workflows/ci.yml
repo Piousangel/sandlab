@@ -1,7 +1,7 @@
 # PR 단계 CI(오너 11-20 승인 제안 C — 허브 docs/team/mentor/lydia-hallie.md 7장).
 # PR마다 검증 관문 전부(docs/team/SHIFT.md 5장, 로컬은 `pnpm verify`)를 돈다. 초록이 머지 조건이다. 배포는 deploy.yml(main push)이 그대로 맡는다.
 # 시크릿을 쓰지 않는다(포크 PR에서도 안전). 갤러리 API는 wrangler dev --local(로컬 D1, 계정 불필요)로 검사한다.
-# job은 병렬이라 벽시계 시간은 가장 긴 job에 맞춰진다. spill:verify는 무거운 1-8 Cascade를 따로 떼어 두 job으로 나눈다.
+# job은 병렬이라 벽시계 시간은 가장 긴 job에 맞춰진다. spill:verify는 실측 시간으로 자동 샤딩한다(아래 spill-plan, #206).
 name: ci
 on:
   pull_request:
@@ -56,21 +56,40 @@ jobs:
       # 전체 vitest(제외 없음 — verify.test.ts 포함)를 두 프로젝트로 나눠 병렬로. 만성 실패 0 기준선(11-20).
       - run: pnpm test --project ${{ matrix.project }}
 
+  # spill:verify 자동 샤딩(#206, D-1202-10). 손으로 고치는 matrix가 없다 — 레벨이 늘면 샤드 수가 저절로 는다.
+  # ① spill-plan: scripts/spill-verify-times.json(레벨별 CI 실측 최댓값)으로 샤드당 ≤540초가 되게 bin packing.
+  #    예산보다 무거운 판(2-3·1-8)은 시뮬 단위 조각으로 쪼갠다. 실측 없는 새 판은 1000초로 보고 미리 쪼갠다.
+  # ② spill-verify: 샤드마다 job 하나. 이름에 레벨 id가 있어 실패하면 어느 판인지 바로 보인다(Annotations에도 레벨·검사).
+  # ③ spill-merge: 쪼갠 판을 조각 캐시로 같은 verifyLevel에 다시 넣어 판정하고, 전 레벨 리포트가 정확히 한 번씩·검사 13개인지 본다.
+  # 검사 항목·표본 수는 그대로다(src/lib/spill/verify/shard.test.ts가 누락·중복 0과 판정 글자 동일을 확인).
+  # nightly(difficulty-nightly.yml)는 난도 리포트 재측정만 한다 — spill:verify를 nightly로 옮기지 않는다(PR마다 전부 돈다).
+  spill-plan:
+    name: spill:verify 샤드 계획
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: plan
+        run: pnpm spill:verify --plan
+
   spill-verify:
-    name: spill:verify (${{ matrix.part }})
+    name: spill:verify ${{ matrix.name }}
+    needs: spill-plan
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - part: 1-8 Cascade
-            args: 1-8
-          # 2-3은 판자 후보 13363개 중 5000개 표본이 15초 정체까지 돌아 로컬 4코어 13분 — 나머지 갈래에 넣으면 25분을 넘는다(#136).
-          - part: 2-3 Plank Bridge
-            args: 2-3
-          - part: 나머지 전 레벨
-            args: --exclude 1-8,2-3
+      matrix: ${{ fromJSON(needs.spill-plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -82,7 +101,37 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # 러너 vCPU 4개를 다 쓴다(기본값은 cpus-2 = 2라 예전 CI에서 22분 걸렸다).
-      - run: pnpm spill:verify ${{ matrix.args }} --workers 4
+      - run: pnpm spill:verify --units "${{ matrix.units }}" --shard ${{ matrix.index }} --out spill-out --workers 4
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: spill-verify-${{ matrix.index }}
+          path: spill-out/
+          retention-days: 3
+          if-no-files-found: error
+
+  spill-merge:
+    name: spill:verify 합본 (쪼갠 판 판정 · 전 레벨 1번씩)
+    needs: [spill-plan, spill-verify]
+    if: ${{ !cancelled() && needs.spill-plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: spill-verify-*
+          path: spill-out
+          merge-multiple: true
+      - run: pnpm spill:verify --merge spill-out --workers 4
 
   build-prod:
     name: build · verify-ads · gallery API
