@@ -15,7 +15,10 @@ import { GlowLayer } from './glow'
 import { BOARD_COLOR_V1, backdropTintHexV1, bakeBackdropV1, paintCellsV1, PLAIN_BACKDROP_V1, StaticBake } from './board'
 import { backdropBase, Terrain, union, type CellRegion, type PotSpec } from './terrain'
 import { paintCellsV2 } from './cells2'
+import { gooUpscale, liqRows, shareStatic } from './goo'
 
+/** 결과·공유 이미지 합성 배율(160×240 → 480×720, 카드 #198) */
+export const SHARE_SCALE = 3
 /**
  * 보드 안쪽 렌더 스타일(D-1202-02). 'v2' = 기기 해상도 정적 지형 층(terrain.ts) + 셀 층(cells2.ts) 겹침(카드 #184),
  * 'v1' = 셀 해상도 덩어리 셰이딩·따뜻한 배경(board.ts, 카드 #183), 'classic' = 카드 #151 렌더.
@@ -410,20 +413,38 @@ export class SpillRenderer {
     this.pending = null
   }
 
-  /** 결과 시트·공유 이미지용 160×240 그림(겹침 모드면 지형 층을 줄여 셀 층과 합성한다 — 투명 구멍 없음) */
+  /**
+   * 결과 시트·공유 이미지용 합성 그림. 겹침 모드는 SHARE_SCALE배(480×720) — 지형 층은 셀 해상도로 평균해 픽셀 그대로 깔고(shareStatic), 액체 층은 화면과 같은 끈적 필터를
+   * JS로 구운 뒤(`gooUpscale`, 카드 #198 '공유 이미지에 물 필터'), 셀 층을 픽셀 그대로 확대해 얹는다(투명 구멍 없음).
+   * 단일 캔버스 모드는 160×240 엔진 캔버스 그대로.
+   */
   flatten(): HTMLCanvasElement {
     if (!this.layered || !this.staticCanvas) return this.canvas
+    const s = SHARE_SCALE
     const c = document.createElement('canvas')
-    c.width = W
-    c.height = H
+    c.width = W * s
+    c.height = H * s
     const x = c.getContext('2d', { alpha: false })
     if (!x) return this.canvas
-    x.imageSmoothingEnabled = true
-    x.imageSmoothingQuality = 'high'
-    x.drawImage(this.staticCanvas, 0, 0, W, H)
+    // 바탕 = 지형 셀 해상도 평균을 픽셀 그대로 s배(shareStatic) + 물 끈적 필터(JS, 물 있는 행만) — 기기 해상도 지형을 담으면
+    // PNG 예산을 넘어 공유 카드의 보드 배율이 1로 떨어졌다(D-1202-11)
+    const t = this.terrain
+    const tmp = (w: number, h: number) => { const k = document.createElement('canvas'); k.width = w; k.height = h; return k }
     x.imageSmoothingEnabled = false
-    if (this.liquidCanvas && this.lctx) x.drawImage(this.liquidCanvas, 0, 0)
-    x.drawImage(this.canvas, 0, 0)
+    if (t) {
+      const sc = tmp(W, H)
+      sc.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(shareStatic(t.px, t.s).buffer as ArrayBuffer), W, H), 0, 0)
+      x.drawImage(sc, 0, 0, W * s, H * s)
+    } else x.drawImage(this.staticCanvas, 0, 0, W * s, H * s)
+    const rows = this.lpx ? liqRows(this.lpx) : null
+    if (rows) {
+      const lc = tmp(W * s, H * s)
+      const goo = gooUpscale(this.lpx!, s)
+      lc.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(goo.buffer as ArrayBuffer), W * s, H * s), 0, 0, 0, rows[0] * s, W * s, (rows[1] - rows[0]) * s)
+      x.drawImage(lc, 0, rows[0] * s, W * s, (rows[1] - rows[0]) * s, 0, rows[0] * s, W * s, (rows[1] - rows[0]) * s)
+    }
+    x.imageSmoothingEnabled = false
+    x.drawImage(this.canvas, 0, 0, W * s, H * s)
     return c
   }
 
