@@ -323,7 +323,7 @@ describe('지형 굽기(Terrain)', () => {
       expect(t.diff(g.mat)).toBeNull()
       expect(t.px).toEqual(bakeStatic(g.mat, [{ x: 90, y: 112, w: 20, h: 8, need: 100 }], S))
     }
-  })
+  }, 30_000) // 픽셀 전수 비교 3배율 — CI 러너에서 ~7.6s(#196 CI), 검사 강도는 그대로
   it('셀 층: 빈 칸·정적 칸은 투명(0), 물은 불투명, 물만 움직이면 정적 변화 없음, 돌을 파면 변화', () => {
     const g = slab()
     const t = new Terrain(1, [])
