@@ -15,7 +15,7 @@
 - 레벨을 더하거나 맵을 고치면 `npx tsx scripts/gen-level-thumbs.mts`(play.test가 해시·누락·15KB 검사).
 - /play 소개 문장은 `INTRO` 단일 출처. 글 페이지 꼬리 문구는 두 벌 → 고치면 `scripts/qa/content-parity.mjs`.
 - base·브랜치 빌드 비교는 같은 폴더에서(모듈 id 절대 경로 차이).
-- 새 시뮬 테스트를 다른 폴더에 만들면 vitest.config.ts `SIM_TESTS`에. spill:verify job이 15분을 넘으면 ci.yml matrix 분리. spill:verify 출력은 파일로 리다이렉트.
+- 새 시뮬 테스트를 다른 폴더에 만들면 vitest.config.ts `SIM_TESTS`에. spill:verify는 CI가 실측표(`scripts/spill-verify-times.json`)로 자동 샤딩한다(#206) — matrix를 손대지 말고, 새 판 뒤 합본 job 요약의 갱신안을 표에 붙인다. spill:verify 출력은 파일로 리다이렉트.
 - `ember-text`는 bone 위에서만. 아이콘 이모지 금지(`pnpm lint:ui`), 색 쌍은 `pnpm check:contrast`.
 - `.claude/worktrees/`가 남아 있으면 `pnpm test`에 중복 테스트가 섞인다.
 - reduced-motion은 토큰 0.01ms로는 부족 — JS 지연이 남으니 `animation: none`을 따로.

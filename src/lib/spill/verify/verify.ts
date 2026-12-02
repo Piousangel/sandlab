@@ -48,7 +48,12 @@ export interface Job {
   salt?: number
 }
 
-export type BatchRunner = (level: LevelDef, jobs: Job[]) => Promise<Outcome[]>
+// 어느 단계의 시뮬 묶음인지(#206 CI 샤딩이 한 판을 시뮬 단위로 나눌 때 쓴다 — 판정에는 쓰지 않는다).
+// base = dev·빈 수. perturb·gate-window·solver·par1의 잡 목록은 레벨 정의와 base 결과(devOk)만으로 정해진다.
+// gem-bypass만 앞 단계 결과(known)에 따라 잡 목록이 바뀐다(shard.ts SPLIT_STAGES).
+export type Stage = 'base' | 'perturb' | 'gate-window' | 'solver' | 'par1' | 'gem-bypass'
+
+export type BatchRunner = (level: LevelDef, jobs: Job[], stage?: Stage) => Promise<Outcome[]>
 
 export interface VerifyOptions {
   solverLimit?: number
@@ -133,13 +138,13 @@ export async function verifyLevel(def: LevelDef, run: BatchRunner, opts: VerifyO
   const known: Known[] = []
   let sims = 0
   const set = (id: CheckId, pass: boolean, detail: string) => checks.set(id, { id, pass, detail })
-  const batch = async (jobs: Job[]) => {
+  const batch = async (stage: Stage, jobs: Job[]) => {
     sims += jobs.length
-    return jobs.length ? run(def, jobs) : []
+    return jobs.length ? run(def, jobs, stage) : []
   }
   const remember = (actions: PlayAction[], o: Outcome) => { if (o.cleared) known.push({ actions, o }) }
 
-  const [devO, idleO] = await batch([{ actions: dev }, { actions: [] }])
+  const [devO, idleO] = await batch('base', [{ actions: dev }, { actions: [] }])
   const devOk = devO.legal && devO.cleared
   if (devOk) remember(dev, devO)
   set('dev-clears', devOk, devOk ? `clears in ${secs(devO.ticks)} with ${plural(devO.moves, 'move')}, gems ${devO.gems}/${devO.gemTotal}` : `dev solution ${devO.legal ? `fails (${devO.reason})` : 'has an illegal action'}`)
@@ -166,7 +171,7 @@ export async function verifyLevel(def: LevelDef, run: BatchRunner, opts: VerifyO
       for (let t = Math.max(0, a.tick - range); t <= a.tick + range; t++)
         if (t !== a.tick) scans.push({ i, tick: t, actions: dev.map((b, k) => (k === i ? { ...b, tick: t } : b)) })
     const slow = dev.map((b) => (b.verb === 'trigger' ? { ...b, tick: b.tick + SLOW_TICKS } : b)).sort((x, y) => x.tick - y.tick)
-    const res = await batch([
+    const res = await batch('perturb', [
       ...(triggers.length ? [{ actions: slow }] : []),
       ...salts.map((s) => ({ actions: dev, salt: s })),
       ...shifts.map((s) => ({ actions: s.actions })),
@@ -249,7 +254,7 @@ export async function verifyLevel(def: LevelDef, run: BatchRunner, opts: VerifyO
         for (const t of [...ticks].sort((a, b) => a - b))
           jobs.push({ gate: g, tick: t, actions: dev.map((b, k) => (k === i ? { ...b, tick: t } : b)).sort((x, y) => x.tick - y.tick) })
       }
-      const o = await batch(jobs.map((j) => ({ actions: j.actions })))
+      const o = await batch('gate-window', jobs.map((j) => ({ actions: j.actions })))
       const parts = wins.map((g) => {
         const mine = jobs.map((j, k) => ({ j, o: o[k] })).filter((x) => x.j.gate === g)
         const miss = mine.filter((x) => !x.o.cleared)
@@ -289,7 +294,7 @@ export async function verifyLevel(def: LevelDef, run: BatchRunner, opts: VerifyO
       budget -= share
     }
   }
-  const solverO = await batch(solverJobs.map((actions) => ({ actions })))
+  const solverO = await batch('solver', solverJobs.map((actions) => ({ actions })))
   const shortcut = solverJobs.findIndex((_, k) => solverO[k].cleared)
   if (!exhaustive) warnings.push(`solver sampled: ${spaceInfo.join(', ')}`)
   if (idleO.cleared) set('solver', false, 'clears in 0 moves')
@@ -300,7 +305,7 @@ export async function verifyLevel(def: LevelDef, run: BatchRunner, opts: VerifyO
     const n = comboCount(items, 1)
     const ones = n <= limit ? items : sampleCombos(items, 1, limit, seed).map((c) => c[0])
     if (n > limit) warnings.push(`par1 space sampled ${limit} of ${n}`)
-    const o1 = await batch(ones.map((c) => ({ actions: [c.action] })))
+    const o1 = await batch('par1', ones.map((c) => ({ actions: [c.action] })))
     ones.forEach((c, k) => remember([c.action], o1[k]))
     const clears = o1.filter((o) => o.cleared)
     const limitT = par ? parTicks(par.secs) : 0
@@ -332,7 +337,7 @@ export async function verifyLevel(def: LevelDef, run: BatchRunner, opts: VerifyO
             push(dev.map((b, k) => (k === i ? c.action : b)))
           }
         if (parMoves <= 3) for (const c of sampleCombos(items, parMoves, Math.max(0, limit - jobs.length), seed + 99)) push(c.map((x) => x.action))
-        const o = await batch(jobs.map((actions) => ({ actions })))
+        const o = await batch('gem-bypass', jobs.map((actions) => ({ actions })))
         searched = jobs.length
         jobs.forEach((as, k) => remember(as, o[k]))
         hit = known.find(misses)
