@@ -113,6 +113,8 @@ export function SpillResult(p: SpillResultProps) {
   // 실제 종료 프레임 복사(공유 이미지 재료) — 화면이 그려지기 전에 한 번. 이후 엔진 캔버스는 계속 돌아도 복사본은 멈춘 그림.
   // 엔진 캔버스(재료 + 발광)만 — 오버레이 캔버스(목표 테두리·연출 입자)는 넣지 않는다
   useLayoutEffect(() => {
+    // 겹침 렌더는 480×720 합성 + 물 끈적 필터(JS, 카드 #198) — 걸린 시간은 data 속성으로 남긴다(QA 실측, 기준 CPU 4배 ≤ 50ms)
+    const t0 = performance.now()
     const src = p.board()
     const dst = canvasRef.current
     const ctx = dst?.getContext('2d', { alpha: false })
@@ -120,6 +122,7 @@ export function SpillResult(p: SpillResultProps) {
       ctx.imageSmoothingEnabled = false
       ctx.drawImage(src, 0, 0, dst!.width, dst!.height)
     }
+    rootRef.current?.setAttribute('data-board-ms', (performance.now() - t0).toFixed(1))
     primaryRef.current?.focus({ preventScroll: true })
     // 닫힐 때(Practice·Retry → 준비 단계) 포커스를 RUN으로 돌려준다 — 결과 시트와 함께 포커스가 body로 사라지지 않게.
     // 실제로 문서에서 빠졌을 때만(StrictMode 재마운트에서 주 행동 포커스를 빼앗지 않게)
@@ -289,7 +292,7 @@ export function SpillResult(p: SpillResultProps) {
       onClick={skip}
     >
       {/* 공유 이미지 재료(종료 보드 복사본) — 화면에는 보드 자체가 보이므로 숨긴다 */}
-      <canvas ref={canvasRef} width={160} height={240} className="sl-rs-board" hidden aria-hidden />
+      <canvas ref={canvasRef} width={480} height={720} className="sl-rs-board" hidden aria-hidden />
       <div className="sl-rs-head">
         <div className="sl-rs-titles">
           <p className="sl-rs-kicker">

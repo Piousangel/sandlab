@@ -141,8 +141,9 @@ export interface ShareLayout {
   text: { x: number; w: number; kickerY: number; titleY: number; beadsY: number; statY: number; noteY: number; siteY: number; kicker: number; title: number; bead: number; stat: number; note: number; site: number }
 }
 
-const BOARD_W = 160
-const BOARD_H = 240
+/** 보드 셀 크기(공유 이미지 보드 자리 = 이 크기 × k) */
+export const BOARD_W = 160
+export const BOARD_H = 240
 
 /**
  * 공유 이미지 배치. k = 보드 배율(셀당 px) — 기본(1:1은 3, OG는 2)에서 시작해 PNG가 예산을 넘으면 낮춘다.

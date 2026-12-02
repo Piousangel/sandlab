@@ -4,7 +4,7 @@
  * 색은 tokens.css 값(캔버스는 CSS 변수를 못 읽으니 같은 hex를 쓴다 — 바꾸면 둘 다).
  * PNG가 PNG_BUDGET(250KB)을 넘으면 보드 배율을 한 단계 낮춰 다시 그린다(평면 Bone·정수 배율 픽셀이라 보통 첫 판에 들어간다).
  */
-import { PNG_BUDGET, VEIL_BLOCK, VEIL_FLATTEN, VEIL_NOTE, defaultScale, mosaicPixels, shareLayout, type CellRect, type ShareFormat } from './model'
+import { BOARD_H, BOARD_W, PNG_BUDGET, VEIL_BLOCK, VEIL_FLATTEN, VEIL_NOTE, defaultScale, mosaicPixels, shareLayout, type CellRect, type ShareFormat } from './model'
 
 const BONE = '#F4ECDD'
 const INK = '#2A2118'
@@ -31,7 +31,10 @@ export function veiledBoard(board: HTMLCanvasElement, keep: CellRect[]): HTMLCan
   if (!ctx) return null
   ctx.drawImage(board, 0, 0)
   const img = ctx.getImageData(0, 0, c.width, c.height)
-  mosaicPixels(img.data, c.width, c.height, VEIL_BLOCK, keep, VEIL_FLATTEN)
+  // 보드 사본은 160×240의 f배(겹침 렌더 합성은 3배, 카드 #198) — 모자이크 칸·남길 칸도 같은 배율로
+  const f = Math.max(1, Math.round(c.width / BOARD_W))
+  const kept = f === 1 ? keep : keep.map((r) => ({ x: r.x * f, y: r.y * f, w: r.w * f, h: r.h * f }))
+  mosaicPixels(img.data, c.width, c.height, VEIL_BLOCK * f, kept, VEIL_FLATTEN)
   ctx.putImageData(img, 0, 0)
   return c
 }
@@ -123,10 +126,14 @@ export function drawShareCard(board: HTMLCanvasElement, card: ShareCard, format:
   ctx.fillStyle = KILN
   roundRect(ctx, F.x, F.y, F.w, F.h, F.r)
   ctx.fill()
-  ctx.imageSmoothingEnabled = false
+  // 보드 자리 = 160×240 × k. 사본이 그보다 크면(겹침 렌더 3배 합성) 부드럽게 줄이고, 작으면 정수 배율 픽셀 그대로
+  const bw = BOARD_W * L.k, bh = BOARD_H * L.k
+  ctx.imageSmoothingEnabled = board.width > bw
+  ctx.imageSmoothingQuality = 'high'
   // 데일리 그날(P7): 모자이크 사본만 그린다. 사본을 못 만들면 보드 자리를 kiln 매트로 비운다(원본 노출 금지)
   const art = card.veil ? veiledBoard(board, card.veil.keep) : board
-  if (art) ctx.drawImage(art, 0, 0, art.width, art.height, F.x + F.mat, F.y + F.mat, board.width * L.k, board.height * L.k)
+  if (art) ctx.drawImage(art, 0, 0, art.width, art.height, F.x + F.mat, F.y + F.mat, bw, bh)
+  ctx.imageSmoothingEnabled = false
 
   ctx.beginPath()
   ctx.arc(N.x, N.y, N.r, 0, Math.PI * 2)

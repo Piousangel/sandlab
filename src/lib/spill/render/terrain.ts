@@ -23,7 +23,7 @@ const px = (r: number, g: number, b: number) => (0xff000000 | (cl(b) << 16) | (c
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
 
 /** 렌더 버전 — 셰이딩 식을 바꾸면 올린다(썸네일 manifest `rv`) */
-export const RENDER_VERSION_V2 = 'v2.1'
+export const RENDER_VERSION_V2 = 'v2.2'
 
 /** 빈 배경 원근 그라데이션(위 → 가운데 → 아래, 아래로 갈수록 깊고 어둡다). 근흑(luma < 20)이 아니게 */
 export const BG2_TOP = '#382823'
@@ -43,6 +43,8 @@ const IS_STATIC = Uint8Array.from({ length: 256 }, (_, m) => (m < MATS.length &&
 const baseRgb = (m: number): RGB => hexRgb(BOARD_COLOR_V1[m] ?? MATS[m].color)
 const BASE = MATS.map((m) => baseRgb(m.id))
 const WALL = BASE[M.wall]
+/** 얼음 테·결정 면 하이라이트(거의 흰 하늘색) */
+const ICE_HI: RGB = [244, 252, 255]
 
 // ---------- 셀 해상도 고정 무늬(모듈 로드 때 1회) ----------
 
@@ -256,7 +258,7 @@ export function backdropBase(s: number): Uint32Array {
 export interface PotSpec { x: number; y: number; w: number; h: number; need: number; latched?: boolean }
 
 /** 냄비 치수(셀) — 390(셀 ≈ 1.67~2.1 CSS px)에서 벽 ≥ 3 CSS px, 테 ≥ 4 CSS px */
-export const POT2 = { wall: 2, bottom: 2, rimH: 2.5, lip: 0, radius: 1, shadow: 1.8 } as const
+export const POT2 = { wall: 2, bottom: 2, rimH: 2.5, lip: 0.9, flare: 1.3, radius: 2.4, shadow: 1.8 } as const
 
 /** 채울 높이(바닥에서 셀) — 안쪽 너비로 need 셀이 차는 높이. 0이면 선 없음(rect를 넘거나 거의 꼭대기) */
 export function potFillRows(p: PotSpec): number {
@@ -274,8 +276,7 @@ function sdBowl(x: number, y: number, x0: number, y0: number, x1: number, y1: nu
   return Math.max(dx, dy)
 }
 /** 테: 모서리를 0.4셀만 굴린 상자(알약 모양은 벡터 스티커로 읽혔다 — 혹평 R2) */
-function sdPill(x: number, y: number, x0: number, y0: number, x1: number, y1: number): number {
-  const r = 0.4
+function sdPill(x: number, y: number, x0: number, y0: number, x1: number, y1: number, r = 0.4): number {
   const qx = Math.max(x0 + r - x, x - (x1 - r), 0), qy = Math.max(y0 + r - y, y - (y1 - r), 0)
   const inside = Math.min(Math.max(x0 + r - x, x - (x1 - r), y0 + r - y, y - (y1 - r)), 0)
   return Math.hypot(qx, qy) + inside - r
@@ -283,10 +284,12 @@ function sdPill(x: number, y: number, x0: number, y0: number, x1: number, y1: nu
 
 /** 냄비가 그려지는 셀 범위(그림자 포함) */
 export function potBounds(p: PotSpec): { x0: number; y0: number; x1: number; y1: number } {
-  const m = POT2.wall + POT2.lip + POT2.shadow + 1
+  const m = POT2.wall + POT2.flare + POT2.lip + POT2.shadow + 1
   return { x0: Math.floor(p.x - m), y0: Math.floor(p.y - POT2.rimH - POT2.shadow - 1), x1: Math.ceil(p.x + p.w + m), y1: Math.ceil(p.y + p.h + POT2.bottom + POT2.shadow + 1) }
 }
 
+/** 입구 타원 세로 반지름(셀) */
+const MOUTH_RY = 3
 const BODY = hexRgb(POT2_BODY), RIM = hexRgb(POT2_RIM), GLAZE = hexRgb(POT2_GLAZE), LINE = hexRgb(POT2_LINE)
 
 function blend(c: number, r: number, g: number, b: number, a: number): number {
@@ -298,7 +301,9 @@ function blend(c: number, r: number, g: number, b: number, a: number): number {
 function drawPot(out: Uint32Array, s: number, p: PotSpec, mat: Uint8Array, clip: { x0: number; y0: number; x1: number; y1: number }): void {
   const DW = W * s
   const bx0 = p.x - POT2.wall, bx1 = p.x + p.w + POT2.wall, by0 = p.y - 0.6, by1 = p.y + p.h + POT2.bottom
-  const rx0 = bx0 - POT2.lip, rx1 = bx1 + POT2.lip, ry0 = p.y - POT2.rimH, ry1 = p.y + 0.25
+  // 입구 테 = 양쪽 벽 위 밖으로 벌어진 입술 두 개(카드 #198 혹평 '위가 닫힌 액자') — 입구 사이는 비워 위가 열린 그릇으로
+  const rx0 = bx0 - POT2.flare - POT2.lip, rx1 = bx1 + POT2.flare + POT2.lip, ry0 = p.y - POT2.rimH, ry1 = p.y + 0.35
+  const mx0 = p.x + 0.15, mx1 = p.x + p.w - 0.15
   const fill = p.latched ? 0 : potFillRows(p)
   const lineY = p.y + p.h - fill
   const lineT = Math.max(0.3, 1.2 / s)
@@ -313,8 +318,11 @@ function drawPot(out: Uint32Array, s: number, p: PotSpec, mat: Uint8Array, clip:
       const o = Y * DW + X
       let c = out[o]
       const ci = (y | 0) * W + (x | 0)
-      const sdB = sdBowl(x, y, bx0, by0, bx1, by1, POT2.radius)
-      const sdR = sdPill(x, y, rx0, ry0, rx1, ry1)
+      // 몸통은 위가 넓고 아래로 좁아지는 화분 실루엣(바깥만 — 안쪽 채움 영역은 직사각형 그대로), 바닥 모서리는 둥글게
+      const fl = POT2.flare * (1 - smooth((y - by0) / (by1 - by0)))
+      const sdB = sdBowl(x, y, bx0 - fl, by0, bx1 + fl, by1, POT2.radius)
+      const sdR = Math.min(sdPill(x, y, rx0, ry0, mx0, ry1, 1), sdPill(x, y, mx1, ry0, rx1, ry1, 1))
+      const mouth = x >= p.x && x < p.x + p.w && y < p.y
       const sd = Math.min(sdB, sdR)
       // 바깥 접촉 그림자(지형에 박힌 느낌) — 아래·오른쪽으로 조금 더
       if (sd > -aa && sd < POT2.shadow + 0.6) {
@@ -323,18 +331,32 @@ function drawPot(out: Uint32Array, s: number, p: PotSpec, mat: Uint8Array, clip:
         if (k < 1) c = px((c & 0xff) * k, ((c >>> 8) & 0xff) * k, ((c >>> 16) & 0xff) * k)
       }
       const inside = x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h
+      if (mouth && !IS_STATIC[mat[ci]]) {
+        // 열린 입구(위에서 살짝 내려다본 타원의 윗반): 뒤쪽 테(어두운 띠) + 그 아래 그릇 속 그늘. 시뮬 칸은 빈 칸 그대로(장식만)
+        const ry = Math.min(MOUTH_RY, Math.max(2, p.w * 0.08))
+        const ex = (x - (p.x + p.w / 2)) / (p.w / 2 + 0.3), ey = (y - p.y) / ry
+        const e = ex * ex + ey * ey
+        if (e < 1) {
+          const back = e > 0.5
+          const k = back ? 0.8 : 0.26 + 0.16 * smooth(1 + ey)
+          const T = back ? RIM : GLAZE
+          c = blend(c, T[0] * k, T[1] * k, T[2] * k, smooth((1 - e) * s * 0.8))
+        }
+      }
       if (inside) {
         // 안쪽 유약: 테 아래 그림자 → 밝게, 좌우 곡면, 바닥 조금 어둡게, 물레 자국
         if (!IS_STATIC[mat[ci]]) {
           const vy = (y - p.y) / p.h, ux = (x - p.x) / p.w
           let k = (0.78 + 0.22 * smooth(vy / 0.4)) * (0.8 + 0.2 * Math.sin(ux * Math.PI)) * (1 - 0.08 * vy * vy)
+          // 깊이: 입구 바로 아래 2셀은 테 그림자로 더 어둡게(위가 열린 통 안쪽)
+          k *= 0.66 + 0.34 * smooth((y - p.y) / 2)
           if (((y - p.y) * 0.8) % 1 < 0.1) k *= 0.97
           k *= 1 + 0.025 * grain(X, Y, 1)
           let r = GLAZE[0] * k, g = GLAZE[1] * k, bl = GLAZE[2] * k
           if (fill && Math.abs(y - lineY) < lineT && x > p.x + 0.4 && x < p.x + p.w - 0.4) { r = LINE[0]; g = LINE[1]; bl = LINE[2] }
           c = px(r, g, bl)
         }
-      } else if (sdB < aa) {
+      } else if (sdB < aa && !mouth) {
         // 몸통(원통 명암: 왼쪽 위 빛), 가장자리 진한 선, 물레 자국
         const u = (x - bx0) / (bx1 - bx0)
         let k = 0.66 + 0.4 * Math.max(0, Math.cos((u - 0.3) * 2.6))
@@ -404,6 +426,40 @@ function scaleTabs(s: number): ScaleTabs {
   return t
 }
 
+/** 무늬 값 하나(배율): 셀 (cx, cy) 안 (fx, fy) 위치, 기기 좌표 (Xg, Yg) */
+function patternValue(kind: 0 | 1 | 2, cx: number, cy: number, fx: number, fy: number, Xg: number, Yg: number): number {
+  const i = cy * W + cx
+  let k: number
+  if (kind === 2) {
+    // 잔자갈: 4셀 보로노이 줄눈(벽보다 두 배 촘촘) + 자갈마다 둥근 명암 + 드문 구멍(산 자국)
+    const e = bilin(PEBBLE.edge, W, Math.min(W - 1.001, Math.max(0, cx + fx - 0.5)), Math.min(H - 1.001, Math.max(0, cy + fy - 0.5)))
+    k = PEBBLE.k[i] * (1 + PEBBLE.dome[i] * 0.16)
+    if (e < 0.32) k *= 0.55
+    else if (e < 0.8) k *= PEBBLE.dome[i] > 0 ? 1.1 : 0.9
+    const ph = hash32(cx, cy, 13, 0x7175) & 0xff
+    if (ph < 26) { const dx = fx - 0.5, dy = fy - 0.5; if (dx * dx + dy * dy < 0.12) k *= 0.5 }
+    k *= 1 + 0.05 * grain(Xg + 41, Yg + 7, 1)
+  } else if (kind === 0) {
+    const e = bilin(STONE.edge, W, Math.min(W - 1.001, Math.max(0, cx + fx - 0.5)), Math.min(H - 1.001, Math.max(0, cy + fy - 0.5)))
+    k = STONE.k[i] * (1 + STONE.dome[i] * 0.07)
+    if (e < 0.42) k *= 0.6
+    else if (e < 1.25) k *= STONE.dome[i] > 0 ? 1 + 0.12 * (1 - (e - 0.42) / 0.83) : 1 - 0.14 * (1 - (e - 0.42) / 0.83)
+    k *= 1 + 0.04 * grain(Xg + 17, Yg + 29, 1)
+  } else {
+    k = bilin(DIRT_BLOCK, DB_W, (cx + fx) / 4 + 0.5, (cy + fy) / 4 + 0.5) * (1 + 0.07 * grain(Xg, Yg, 3))
+    // 흙 반점(1차의 2×2셀 점박이를 둥근 반점으로) + 밝은 알갱이
+    const sp = hash32(cx >> 1, cy >> 1, 0, 0x5e3d) & 0xff
+    if (sp < 40) { const ox = ((sp * 7) % 10) / 10, oy = ((sp * 3) % 10) / 10, dx = ((cx & 1) + fx) / 2 - 0.3 - ox * 0.4, dy = ((cy & 1) + fy) / 2 - 0.3 - oy * 0.4; if (dx * dx + dy * dy < 0.06) k *= 0.8 }
+    if (grain(Xg + 5, Yg + 11, 2) > 0.9) k *= 1.1
+    const pr = DIRT_PEB.r[i]
+    if (pr) {
+      const dx = fx - DIRT_PEB.ox[i], dy = (fy - DIRT_PEB.oy[i]) * 1.3
+      if (dx * dx + dy * dy < pr * pr * 0.25) k *= dy < -0.05 ? 1.08 : 0.8
+    }
+  }
+  return k
+}
+
 /** 셀 (cx, cy)의 무늬 s×s(행 우선) — 처음이면 계산해 둔다 */
 function patternCell(t: ScaleTabs, kind: 0 | 1 | 2, cx: number, cy: number): Uint8Array {
   const s = t.s, i = cy * W + cx
@@ -411,37 +467,8 @@ function patternCell(t: ScaleTabs, kind: 0 | 1 | 2, cx: number, cy: number): Uin
   if (t.done[kind][i]) return view
   t.done[kind][i] = 1
   for (let sy = 0; sy < s; sy++) for (let sx = 0; sx < s; sx++) {
-    const fx = (sx + 0.5) / s, fy = (sy + 0.5) / s
-    const Xg = cx * s + sx, Yg = cy * s + sy
-    let k: number
-    if (kind === 2) {
-      // 잔자갈: 4셀 보로노이 줄눈(벽보다 두 배 촘촘) + 자갈마다 둥근 명암 + 드문 구멍(산 자국)
-      const e = bilin(PEBBLE.edge, W, Math.min(W - 1.001, Math.max(0, cx + fx - 0.5)), Math.min(H - 1.001, Math.max(0, cy + fy - 0.5)))
-      k = PEBBLE.k[i] * (1 + PEBBLE.dome[i] * 0.16)
-      if (e < 0.32) k *= 0.55
-      else if (e < 0.8) k *= PEBBLE.dome[i] > 0 ? 1.1 : 0.9
-      const ph = hash32(cx, cy, 13, 0x7175) & 0xff
-      if (ph < 26) { const dx = fx - 0.5, dy = fy - 0.5; if (dx * dx + dy * dy < 0.12) k *= 0.5 }
-      k *= 1 + 0.05 * grain(Xg + 41, Yg + 7, 1)
-    } else if (kind === 0) {
-      const e = bilin(STONE.edge, W, Math.min(W - 1.001, Math.max(0, cx + fx - 0.5)), Math.min(H - 1.001, Math.max(0, cy + fy - 0.5)))
-      k = STONE.k[i] * (1 + STONE.dome[i] * 0.07)
-      if (e < 0.42) k *= 0.6
-      else if (e < 1.25) k *= STONE.dome[i] > 0 ? 1 + 0.12 * (1 - (e - 0.42) / 0.83) : 1 - 0.14 * (1 - (e - 0.42) / 0.83)
-      k *= 1 + 0.04 * grain(Xg + 17, Yg + 29, 1)
-    } else {
-      k = bilin(DIRT_BLOCK, DB_W, (cx + fx) / 4 + 0.5, (cy + fy) / 4 + 0.5) * (1 + 0.07 * grain(Xg, Yg, 3))
-      // 흙 반점(1차의 2×2셀 점박이를 둥근 반점으로) + 밝은 알갱이
-      const sp = hash32(cx >> 1, cy >> 1, 0, 0x5e3d) & 0xff
-      if (sp < 40) { const ox = ((sp * 7) % 10) / 10, oy = ((sp * 3) % 10) / 10, dx = ((cx & 1) + fx) / 2 - 0.3 - ox * 0.4, dy = ((cy & 1) + fy) / 2 - 0.3 - oy * 0.4; if (dx * dx + dy * dy < 0.06) k *= 0.8 }
-      if (grain(Xg + 5, Yg + 11, 2) > 0.9) k *= 1.1
-      const pr = DIRT_PEB.r[i]
-      if (pr) {
-        const dx = fx - DIRT_PEB.ox[i], dy = (fy - DIRT_PEB.oy[i]) * 1.3
-        if (dx * dx + dy * dy < pr * pr * 0.25) k *= dy < -0.05 ? 1.08 : 0.8
-      }
-    }
-    view[sy * s + sx] = Math.max(0, Math.min(255, Math.round(k * 128)))
+    const v = patternValue(kind, cx, cy, (sx + 0.5) / s, (sy + 0.5) / s, cx * s + sx, cy * s + sy)
+    view[sy * s + sx] = Math.max(0, Math.min(255, Math.round(v * 128)))
   }
   return view
 }
@@ -571,6 +598,8 @@ export class Terrain {
     if (R === FULL) out.set(bg)
     else for (let Y = R.y0 * s; Y < R.y1 * s; Y++) out.set(bg.subarray(Y * DW + R.x0 * s, Y * DW + R.x1 * s), Y * DW + R.x0 * s)
     const hiT = s === 1 ? 0 : Math.max(0.26, 1 / s) // 이음매 두께(셀) — 최소 1 기기 픽셀, scale 1에는 없음
+    const iceT = Math.max(0.34, 1 / s) // 얼음 테 두께(셀) — scale 1이면 가장자리 칸 전체
+    const iceF = Math.max(1, Math.round(s * 0.3)) // 얼음 결정 면 줄 두께(기기 픽셀)
     for (let cy = R.y0; cy < R.y1; cy++) for (let cx = R.x0; cx < R.x1; cx++) {
       const i = cy * W + cx
       const m = key[i]
@@ -595,6 +624,7 @@ export class Terrain {
       const base = BASE[m]
       const isWall = m === M.wall || m === M.stone
       const isDirt = m === M.dirt
+      const isIce = m === M.ice
       const T = isDirt ? tabs.dirt : tabs.wall
       const pat = isDirt ? patternCell(tabs, 1, cx, cy) : m === M.stone ? patternCell(tabs, 2, cx, cy) : isWall ? patternCell(tabs, 0, cx, cy) : null
       // 다른 정적 재료와 맞닿는 이음매(위·왼쪽·오른쪽·아래 이웃)
@@ -621,6 +651,16 @@ export class Terrain {
           let k = kv * T.left[l8 + sx] * T.right[r8 + sx]
           if (pat) k *= 1 + (pat[pRow + sx] / 128 - 1) * patW
           let r = r0 * k, g = g0 * k, b = b0 * k
+          if (isIce) {
+            // 얼음 형태 단서(카드 #198, D-1202-08 판독): 드러난 가장자리에 밝은 테(광원 왼쪽 위 — 위·왼쪽 진하게), 안쪽에 45° 결정 면 줄.
+            // 증기(기체, 반투명 셀)·산(셀 액체)은 테도 면도 없어 색이 비슷해도 형태로 갈린다
+            const fx = (sx + 0.5) * inv, fy = (sy + 0.5) * inv
+            let w = 0
+            if ((U <= 1 && fy < iceT) || (L <= 1 && fx < iceT)) w = 0.8
+            else if ((Rr <= 1 && 1 - fx < iceT) || (D <= 1 && 1 - fy < iceT)) w = 0.4
+            else if ((cx * s + sx + cy * s + sy) % (3 * s) < iceF) w = 0.5
+            if (w) { r += (ICE_HI[0] - r) * w; g += (ICE_HI[1] - g) * w; b += (ICE_HI[2] - b) * w }
+          }
           if (seam) {
             const fx = (sx + 0.5) * inv, fy = (sy + 0.5) * inv
             if ((seamU && fy < hiT) || (seamD && 1 - fy < hiT) || (seamL && fx < hiT) || (seamR && 1 - fx < hiT)) { r *= 0.62; g *= 0.62; b *= 0.62 }

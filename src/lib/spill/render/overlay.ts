@@ -51,12 +51,12 @@ export function badgeBox(r: CellRect, cssPerCell: number, cssW: number, cssH: nu
   return { x, y, w: size, h: size }
 }
 
-/** v2 냄비 표식 — 지름 SPRITE_MIN, 중심이 입구 테(POT2.rimH셀) 위쪽 가장자리에 걸친다 */
+/** v2 냄비 표식 — 지름 SPRITE_MIN, 가운데 위. 테 윗선보다 1셀 더 위에 떠서 열린 입구·양쪽 테를 가리지 않는다(카드 #198, 좌우 대칭) */
 export function rimBadgeBox(r: CellRect, cssPerCell: number, cssW: number, cssH: number): Box {
   const size = SPRITE_MIN
   const cx = (r.x + r.w / 2) * cssPerCell
   const x = Math.min(Math.max(0, cx - size / 2), Math.max(0, cssW - size))
-  const y = Math.min(Math.max(0, (r.y - POT2.rimH) * cssPerCell - size * 0.55), Math.max(0, cssH - size))
+  const y = Math.min(Math.max(0, (r.y - POT2.rimH - 1) * cssPerCell - size), Math.max(0, cssH - size))
   return { x, y, w: size, h: size }
 }
 
