@@ -14,6 +14,10 @@ import firstDrop from '../levels/w1/first-drop'
 import detour from '../levels/w1/detour'
 import twoPots from '../levels/w1/two-pots'
 
+// 이 파일은 1차(v1) 렌더 고정 검사 — 기본 스타일이 v2(카드 #184)가 된 뒤에도 NEXT_PUBLIC_BOARD_STYLE=v1 되돌리기 경로가 그대로인지 본다.
+// (import는 끌어올려지므로 아래 setBoardStyle 호출이 describe 본문보다 먼저 돈다. v2 검사는 board-v2.test.ts)
+setBoardStyle('v1')
+
 function firstFrame(level: typeof firstDrop): Uint32Array {
   const ctl = new SpillController(level)
   const out = new Uint32Array(W * H)
@@ -65,7 +69,7 @@ describe('오답 검사 ② 썸네일 = 플레이 첫 프레임(축소 평균 Δ
 })
 
 // ---------- v1 수락 기준(카드 #183) ----------
-import { BOARD_COLOR, boardStyle, setBoardStyle, PLAIN_BACKDROP } from './canvas'
+import { BOARD_COLOR, BOARD_STYLE, boardStyle, setBoardStyle, PLAIN_BACKDROP } from './canvas'
 import { BACKDROP_TINT_V1, BOARD_COLOR_V1, GEM_COLOR, POT_COLOR, PALETTE_V1, PLAIN_BACKDROP_V1, StaticBake, backdropExtremes, paintCellsV1 } from './board'
 import { fourSteps, lumaGrid, probeTwoPots, simulateCvd } from './lumaprobe'
 import { potGeom, spriteBox, SPRITE_MIN } from './overlay'
@@ -79,8 +83,9 @@ const relPx = (c: number) => 0.2126 * ch(c & 0xff) + 0.7152 * ch((c >>> 8) & 0xf
 const wcag = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 const pxHex = (c: number) => toHex(c & 0xff, (c >>> 8) & 0xff, (c >>> 16) & 0xff)
 
-describe('v1가 기본 스타일, classic으로 즉시 되돌릴 수 있다(BOARD_STYLE)', () => {
-  it('기본 = v1, 표시색 표가 v1', () => {
+describe('v1으로 되돌릴 수 있고, classic으로도 즉시 되돌릴 수 있다(BOARD_STYLE)', () => {
+  it('기본 = v2(카드 #184), v1 고정 시 표시색 표가 v1', () => {
+    expect(BOARD_STYLE).toBe('v2')
     expect(boardStyle()).toBe('v1')
     expect(BOARD_COLOR[M.water]).toBe(BOARD_COLOR_V1[M.water])
   })

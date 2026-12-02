@@ -173,7 +173,7 @@
   font-variant-numeric: tabular-nums;
 }
 .sl-rs-gem {
-  color: #1f7d74;
+  flex: none;
 }
 .sl-rs-cell-n {
   display: inline-flex;

@@ -1,3 +1,4 @@
+import { boardStyle } from '@/lib/spill/render/canvas'
 import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { computeLayout } from '@/lib/spill/render/layout'
@@ -85,11 +86,15 @@ describe('새 HUD 세로 예산(chrome.ts)', () => {
 describe('새 HUD 렌더(SSR)', () => {
   const html = renderToStaticMarkup(<SpillPlayer level={POT_LEVEL} nextId="t-gate"><p>static description text</p></SpillPlayer>)
 
-  it('보드 칸 안에는 캔버스 2장뿐 — 버튼·메시지·보석 0(보드 가림 0)', () => {
+  it('보드 칸 안에는 캔버스뿐(엔진·오버레이 2장, v2는 지형 층·액체 층 2장 더 — 카드 #184) — 버튼·메시지·보석 0(보드 가림 0)', () => {
     const m = html.match(/data-spill-board="true"[^>]*>([\s\S]*?)<\/div><\/div><\/div>/)
     expect(m).not.toBeNull()
     const inner = m![1]
-    expect(inner.match(/<canvas/g)?.length).toBe(2)
+    expect(inner.match(/<canvas/g)?.length).toBe(boardStyle() === 'v2' ? 4 : 2)
+    if (boardStyle() === 'v2') {
+      expect(inner).toMatch(/<canvas aria-hidden="true" data-spill-terrain=""/)
+      expect(inner).toMatch(/<canvas aria-hidden="true" data-spill-liquid=""/)
+    }
     expect(inner).not.toContain('<button')
     expect(inner).not.toContain('role="status"')
   })

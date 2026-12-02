@@ -15,10 +15,11 @@
 import type { LevelDef } from '@/lib/spill/level/define'
 import { parseLevel } from '@/lib/spill/level/parse'
 import { H, W, createGrid } from '@/lib/spill/sim/grid'
-import { MATS } from '@/lib/spill/sim/materials'
+import { M, MATS } from '@/lib/spill/sim/materials'
 import { hash32 } from '@/lib/spill/sim/rng'
 import { BOARD_COLOR, bakeBackdrop, boardStyle, paintCells } from '@/lib/spill/render/canvas'
 import { BACKDROP_BOTTOM, BACKDROP_TOP, GEM_COLOR, POT_COLOR, RENDER_VERSION_V1, StaticBake } from '@/lib/spill/render/board'
+import { BG2_BOTTOM, BG2_MID, BG2_TOP, POT2_BODY, POT2_GLAZE, POT2_LINE, POT2_RIM, RENDER_VERSION_V2 } from '@/lib/spill/render/terrain'
 
 export const THUMB_W = W
 export const THUMB_H = H
@@ -47,11 +48,12 @@ function cellColor(m: number, x: number, y: number): RGB {
 }
 
 /** 썸네일 렌더 버전 — manifest `rv`. 스타일·셰이딩 식이 바뀌면 달라져 `gen-level-thumbs --check`가 잡는다 */
-export const thumbRenderVersion = (): string => (boardStyle() === 'v1' ? RENDER_VERSION_V1 : 'classic')
+export const thumbRenderVersion = (): string => (boardStyle() === 'v2' ? RENDER_VERSION_V2 : boardStyle() === 'v1' ? RENDER_VERSION_V1 : 'classic')
 
 /** 썸네일 팔레트 해시 — manifest `ph`. 보드 표시색·배경·보석색이 바뀌면 달라진다(FNV-1a 32비트) */
 export function thumbPaletteHash(): string {
-  const sig = JSON.stringify({ style: boardStyle(), board: BOARD_COLOR, top: BACKDROP_TOP, bottom: BACKDROP_BOTTOM, gem: GEM_COLOR, pot: POT_COLOR, mats: MATS.map((m) => m.color) })
+  const v2 = boardStyle() === 'v2' ? { bg: [BG2_TOP, BG2_MID, BG2_BOTTOM], pot: [POT2_BODY, POT2_RIM, POT2_GLAZE, POT2_LINE] } : undefined
+  const sig = JSON.stringify({ style: boardStyle(), board: BOARD_COLOR, top: BACKDROP_TOP, bottom: BACKDROP_BOTTOM, gem: GEM_COLOR, pot: POT_COLOR, mats: MATS.map((m) => m.color), ...(v2 ? { v2 } : {}) })
   let h = 0x811c9dc5
   for (let i = 0; i < sig.length; i++) h = Math.imul(h ^ sig.charCodeAt(i), 0x01000193)
   return (h >>> 0).toString(16).padStart(8, '0')
@@ -114,7 +116,7 @@ function medianCut(counts: Map<number, number>, max: number, keep: readonly numb
 
 /** 레벨 → RGB 바이트(행 우선, 160×240×3). */
 export function thumbPixels(def: LevelDef): Uint8Array {
-  return boardStyle() === 'v1' ? thumbPixelsV1(def) : thumbPixelsClassic(def)
+  return boardStyle() !== 'classic' ? thumbPixelsV1(def) : thumbPixelsClassic(def)
 }
 
 function thumbPixelsV1(def: LevelDef): Uint8Array {
@@ -124,11 +126,27 @@ function thumbPixelsV1(def: LevelDef): Uint8Array {
   g.life.set(p.life)
   const px = new Uint32Array(W * H)
   paintCells(g, px, 0, bakeBackdrop(p.targets), new StaticBake())
+  // v2: 냄비는 지형 층(scale 1)에 이미 구워져 있다(카드 #184). 썸네일(≈110px)에서는 어두운 안쪽이 안 보여(혹평 R2 '냄비를 못 찾음')
+  // 안쪽 빈 칸을 물색 쪽으로 밝혀 '물 담을 곳'을 한 덩어리로 보이게 한다
+  const v2 = boardStyle() === 'v2'
+  if (v2) {
+    const wc = hex(BOARD_COLOR[M.water] ?? '#4799EE')
+    for (const t of p.targets) {
+      if (t.kind !== 'fill' || t.mat === 0) continue
+      for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) {
+        const i = y * W + x
+        if (p.mat[i] !== 0) continue
+        const c = px[i]
+        const m = mix([c & 0xff, (c >>> 8) & 0xff, (c >>> 16) & 0xff], wc, 0.55)
+        px[i] = ((255 << 24) | (m[2] << 16) | (m[1] << 8) | m[0]) >>> 0
+      }
+    }
+  }
   // 냄비(물 채우기 목표): 보드 덮개의 도자기 그릇 축약 — 좌·우·아래 1셀 벽 + 양옆 1셀 넓은 입구 테(보드와 같은 POT_COLOR)
   const pot = hex(POT_COLOR)
   const potPx = (255 << 24) | (pot[2] << 16) | (pot[1] << 8) | pot[0]
   const setPx = (x: number, y: number) => { if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = potPx }
-  for (const t of p.targets) {
+  for (const t of v2 ? [] : p.targets) {
     if (t.kind !== 'fill' || t.mat === 0) continue
     for (let y = t.y; y <= t.y + t.h; y++) { setPx(t.x - 1, y); setPx(t.x - 2, y); setPx(t.x + t.w, y); setPx(t.x + t.w + 1, y) }
     for (let x = t.x - 2; x <= t.x + t.w + 1; x++) { setPx(x, t.y + t.h); setPx(x, t.y + t.h + 1) }
@@ -155,7 +173,7 @@ function thumbPixelsV1(def: LevelDef): Uint8Array {
   }
   const gemKey = (gem[0] << 16) | (gem[1] << 8) | gem[2]
   const potKey = (pot[0] << 16) | (pot[1] << 8) | pot[2]
-  const pal = medianCut(counts, 30, [gemKey, potKey].filter((k) => counts.has(k)))
+  const pal = medianCut(counts, v2 ? 31 : 30, [gemKey, ...(v2 ? [] : [potKey])].filter((k) => counts.has(k)))
   const out = new Uint8Array(W * H * 3)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const c = pal.get(key[(y & ~1) * W + (x & ~1)])!

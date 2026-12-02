@@ -13,6 +13,7 @@ import type { Grid } from '../sim/grid'
 import { H, N, W } from '../sim/grid'
 import { BURN, LIFETIME, M, MATS, MOVE, MV_GAS, MV_LIQUID, MV_STATIC } from '../sim/materials'
 import { hash32 } from '../sim/rng'
+import type { Terrain } from './terrain'
 
 type RGB = [number, number, number]
 const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v))
@@ -36,6 +37,8 @@ export const BACKDROP_BOTTOM = '#33241C'
 /** 냄비(목표 그릇)·보석 — overlay 벡터가 쓴다 */
 export const POT_COLOR = '#F3EEE6'
 export const GEM_COLOR = '#FF5A6E'
+/** 보석 면 색(보드 drawGemV1·크롬 GemRuby 공용) */
+export const GEM_FACETS = { shade: '#C2304A', crown: '#FF8C9A', table: '#FFB3BD', ink: '#3A0F1A' } as const
 /** 목표 안쪽 틴트 비율(classic 0.15 → v1 0.4, 목표 안쪽 vs 빈 공간 ≥ 1.5:1 — 혹평 r1 '빈 그릇이 어두운 패널') */
 export const BACKDROP_TINT_V1 = 0.4
 /** 렌더 버전 — 셰이딩 식을 바꾸면 올린다(썸네일 manifest `rv`가 비교) */
@@ -55,7 +58,7 @@ const STATIC_KEY = Uint8Array.from({ length: 256 }, (_, m) => (m < MATS.length &
 // ---------- 고정 무늬(격자와 무관, 모듈 로드 때 1회) ----------
 
 /** 셀 좌표 고정 노이즈 0..7 */
-const NOISE = (() => {
+export const NOISE = (() => {
   const n = new Uint8Array(N)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) n[y * W + x] = hash32(x, y, 0, 0x51ab) & 7
   return n
@@ -253,6 +256,9 @@ export class StaticBake {
   readonly top = new Uint8Array(N)
   valid = false
   bakes = 0
+  /** v2 단일 캔버스 경로: scale 1 지형(terrain.ts)과 그 지형을 만든 배경 지도 */
+  terrain1: Terrain | null = null
+  terrainFor: Uint32Array | null = null
   /** 구울 때 정적 셀 수·위치 서명 — 칠하기가 정적 셀에서만 같은 값을 다시 세어 비교한다(셀마다 비교하지 않게) */
   count = 0
   sig = 0
@@ -317,7 +323,7 @@ const SHARED = new StaticBake()
 
 // ---------- 액체 깊이 ----------
 
-const DEPTH_STEPS = 24
+export const DEPTH_STEPS = 24
 /** LIQ[mat][depth 0..23][noise 0..7] — depth 0 = 표면 */
 const LIQ: Uint32Array[][] = MATS.map((m) => {
   if (MOVE[m.id] !== MV_LIQUID) return []
@@ -342,7 +348,7 @@ const LIQ: Uint32Array[][] = MATS.map((m) => {
 
 const VARIANTS = 8
 const noiseK = (v: number) => 1 + (v - 3.5) * 0.018
-const FLAT = MATS.map((m) => {
+export const FLAT = MATS.map((m) => {
   const base = boardRgbV1(m.id)
   const out = new Uint32Array(VARIANTS)
   for (let v = 0; v < VARIANTS; v++) {
@@ -352,7 +358,7 @@ const FLAT = MATS.map((m) => {
   }
   return out
 })
-const FIRE_RAMP = (() => {
+export const FIRE_RAMP = (() => {
   const n = LIFETIME[M.fire] + 1
   const hot: RGB = [255, 226, 120]
   const mid = hexRgbV1(MATS[M.fire].color)
@@ -364,7 +370,7 @@ const FIRE_RAMP = (() => {
   }
   return out
 })()
-const BURNING = MATS.map((m) => {
+export const BURNING = MATS.map((m) => {
   const out = new Uint32Array(VARIANTS)
   if (BURN[m.id] === 0) return out
   const base = hexRgbV1(m.color)
@@ -385,7 +391,7 @@ export const PALETTE_V1: Uint32Array[] = MATS.map((m, id) => {
 /** 액체 깊이(위에서부터 잠긴 셀 수, 0 = 표면) — 액체 셀에만 쓴다 */
 const DEPTH = new Uint8Array(N)
 /** LIQF[mat][depth * 8 + noise] — 평탄화한 액체 표 */
-const LIQF: Uint32Array[] = LIQ.map((rows) => {
+export const LIQF: Uint32Array[] = LIQ.map((rows) => {
   const out = new Uint32Array(DEPTH_STEPS * 8)
   rows.forEach((r, d) => out.set(r, d * 8))
   return out

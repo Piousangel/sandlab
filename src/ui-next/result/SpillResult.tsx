@@ -17,6 +17,7 @@ import type { DailyRec } from '@/lib/spill/client/daily'
 import { formatMoves, formatSecs } from '@/lib/spill/play/score'
 import { trackEvent } from '@/lib/sand/gallery'
 import { Icon } from '../icons/Icon'
+import { GemRuby } from '../icons/GemRuby'
 import { StarMark, TallyMark } from '../spill/HudArt'
 import { msUntilUtcMidnight } from '../shell/dailyPill'
 import type { SpillResultProps } from '../shell/spillTypes'
@@ -325,7 +326,7 @@ export function SpillResult(p: SpillResultProps) {
           <li key={c.key} className="sl-rs-cell" data-ok={c.ok === null ? undefined : c.ok ? '1' : '0'}>
             <span className="sl-rs-cell-k">{c.label}</span>
             <span className="sl-rs-cell-v">
-              {c.key === 'gem' && p.gems.total > 0 && <Icon name="gem" size={16} className="sl-rs-gem" />}
+              {c.key === 'gem' && p.gems.total > 0 && <GemRuby size={16} dim={p.gems.got < p.gems.total} className="sl-rs-gem" />}
               {c.value}
             </span>
             {c.note && (

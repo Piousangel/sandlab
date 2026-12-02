@@ -6,7 +6,8 @@ import { TILE, TW } from '../sim/grid'
 import { M } from '../sim/materials'
 import type { CellRect } from '../sim/sensors'
 import { boardHex, boardStyle, isBackdropTarget } from './canvas'
-import { GEM_COLOR, POT_COLOR } from './board'
+import { GEM_COLOR, GEM_FACETS, POT_COLOR } from './board'
+import { POT2 } from './terrain'
 import type { Fx, Particle } from './fx'
 import type { GateWindowState } from '../play/gatewin'
 
@@ -47,6 +48,15 @@ export function badgeBox(r: CellRect, cssPerCell: number, cssW: number, cssH: nu
   if (y < 0) y = (r.y + r.h) * cssPerCell + BADGE_GAP
   x = Math.min(Math.max(0, x), Math.max(0, cssW - size))
   y = Math.min(Math.max(0, y), Math.max(0, cssH - size))
+  return { x, y, w: size, h: size }
+}
+
+/** v2 냄비 표식 — 지름 SPRITE_MIN, 중심이 입구 테(POT2.rimH셀) 위쪽 가장자리에 걸친다 */
+export function rimBadgeBox(r: CellRect, cssPerCell: number, cssW: number, cssH: number): Box {
+  const size = SPRITE_MIN
+  const cx = (r.x + r.w / 2) * cssPerCell
+  const x = Math.min(Math.max(0, cx - size / 2), Math.max(0, cssW - size))
+  const y = Math.min(Math.max(0, (r.y - POT2.rimH) * cssPerCell - size * 0.55), Math.max(0, cssH - size))
   return { x, y, w: size, h: size }
 }
 
@@ -191,7 +201,8 @@ export interface OverlayView {
   ghost: OverlayGhost | null
   oldGhosts: readonly ActionInput[]
   legal: Uint8Array | null
-  loupe?: { x: number; y: number; src: CanvasImageSource } | null
+  /** src: 확대경이 그릴 보드 층(아래 → 위). 겹침 모드(v2)는 [지형 층, 셀 층] */
+  loupe?: { x: number; y: number; src: CanvasImageSource | readonly CanvasImageSource[] } | null
   /** 본 층에 목표 셀 영역(backdrop)이 구워졌으면 true — 물 채우기 목표의 점선 사각형을 생략한다(카드 #139) */
   backdrop?: boolean
   /** prefers-reduced-motion — 채움 완료 테두리 빛·반짝임을 생략한다(카드 #152) */
@@ -276,8 +287,10 @@ export class OverlayRenderer {
     c.clearRect(0, 0, v.cssW, v.cssH)
     if (v.legal) this.drawLegal(v)
     for (const a of v.oldGhosts) this.drawTiles(actionTiles(a), v.cssPerCell, 'rgba(160,190,255,0.22)', true)
-    const v1 = boardStyle() === 'v1'
-    if (v1) for (const t of v.targets) if (isBackdropTarget(t)) this.drawPot(t, v)
+    const st = boardStyle()
+    const v1 = st !== 'classic'
+    // v1 냄비는 덮개 벡터, v2 냄비는 지형 층에 박혀 구워진다(terrain.ts)
+    if (st === 'v1') for (const t of v.targets) if (isBackdropTarget(t)) this.drawPot(t, v)
     for (const g of v.gems) if (v1) this.drawGemV1(g, v); else this.drawGem(g, v)
     if (fx) fx.trackTargets(v.targets.filter((t) => t.kind !== 'bad'), { reduced: !!v.reduced, muted: false })
     for (const t of v.targets) this.drawTarget(t, v, fx)
@@ -287,7 +300,7 @@ export class OverlayRenderer {
     if (fx) this.drawFx(fx, v)
   }
 
-  private drawLoupe(v: OverlayView, g: OverlayGhost, l: { x: number; y: number; src: CanvasImageSource }): void {
+  private drawLoupe(v: OverlayView, g: OverlayGhost, l: { x: number; y: number; src: CanvasImageSource | readonly CanvasImageSource[] }): void {
     const c = this.ctx
     const b = loupeBox(l.x, l.y, v.cssW, v.cssH)
     const f = loupeFocus(g.action, v.cssPerCell)
@@ -303,7 +316,7 @@ export class OverlayRenderer {
     c.scale(LOUPE_ZOOM, LOUPE_ZOOM)
     c.translate(-f.x, -f.y)
     c.imageSmoothingEnabled = false
-    c.drawImage(l.src, 0, 0, v.cssW, v.cssH)
+    for (const src of Array.isArray(l.src) ? l.src : [l.src]) c.drawImage(src, 0, 0, v.cssW, v.cssH)
     this.drawTiles(actionTiles(g.action), v.cssPerCell, g.ok ? 'rgba(238,241,246,0.7)' : BAD, false)
     c.restore()
     c.save()
@@ -441,15 +454,15 @@ export class OverlayRenderer {
     }
     // 아래(파빌리온) 왼쪽 밝게·오른쪽 어둡게, 윗면(크라운) 밝게, 테이블 가장 밝게
     poly([gl, [cx, girdleY], tip], GEM_COLOR)
-    poly([[cx, girdleY], gr, tip], '#C2304A')
-    poly([gl, gr, tr, tl], '#FF8C9A')
-    poly([[cx - r * 0.3, tl[1]], [cx + r * 0.3, tl[1]], [cx + r * 0.42, girdleY], [cx - r * 0.42, girdleY]], '#FFB3BD')
+    poly([[cx, girdleY], gr, tip], GEM_FACETS.shade)
+    poly([gl, gr, tr, tl], GEM_FACETS.crown)
+    poly([[cx - r * 0.3, tl[1]], [cx + r * 0.3, tl[1]], [cx + r * 0.42, girdleY], [cx - r * 0.42, girdleY]], GEM_FACETS.table)
     // 윤곽
     c.beginPath()
     c.moveTo(tl[0], tl[1]); c.lineTo(tr[0], tr[1]); c.lineTo(gr[0], gr[1]); c.lineTo(tip[0], tip[1]); c.lineTo(gl[0], gl[1]); c.closePath()
     c.lineWidth = 1.5
     c.lineJoin = 'round'
-    c.strokeStyle = '#3A0F1A'
+    c.strokeStyle = GEM_FACETS.ink
     c.stroke()
     c.beginPath()
     c.moveTo(gl[0], gl[1]); c.lineTo(gr[0], gr[1])
@@ -503,7 +516,8 @@ export class OverlayRenderer {
     const p = t.latched ? 1 : pulse(v.timeMs)
     const glow = fx && t.latched && !bad ? fx.rimGlow(t.id) : 0
     if (skipTargetStroke(t, v.backdrop)) {
-      const b = badgeBox(t.rect, cpc, v.cssW, v.cssH)
+      // v2: 냄비 테에 붙인 작은 표식(위에 뜬 원 배지는 스티커로 읽혔다 — 혹평 R1·R2)
+      const b = boardStyle() === 'v2' ? rimBadgeBox(t.rect, cpc, v.cssW, v.cssH) : badgeBox(t.rect, cpc, v.cssW, v.cssH)
       this.drawBadge(b, glyphFor(t.kind), color, ringProgress(t), false, look)
       return
     }
@@ -537,7 +551,7 @@ export class OverlayRenderer {
     const cy = b.y + b.h / 2
     const r = b.w / 2
     c.save()
-    const v1 = boardStyle() === 'v1'
+    const v1 = boardStyle() !== 'classic'
     c.beginPath()
     c.arc(cx, cy, r - 1, 0, Math.PI * 2)
     // v1: 냄비와 같은 도자기 크림 원판(혹평 r1 '검은 원 배지가 스티커') — 글리프·링은 물색 그대로
@@ -559,7 +573,7 @@ export class OverlayRenderer {
     const k = r * 0.5
     switch (glyph) {
       case 'pot':
-        if (boardStyle() === 'v1') {
+        if (boardStyle() !== 'classic') {
           // 채운 그릇 실루엣: 넓은 입구 테 + 둥근 몸통
           c.beginPath()
           if (typeof c.roundRect === 'function') c.roundRect(cx - k * 1.05, cy - k * 0.72, k * 2.1, k * 0.38, k * 0.19)
