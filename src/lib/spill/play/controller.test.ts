@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { SpillController, TICK_MS, MAX_FRAME_MS, CAP_SAMPLE_TICKS, type Phase, type PlayEvent } from './controller'
 import { BAD_LEVEL, GATE_LEVEL, POT_LEVEL } from './fixtures'
+import { simulate } from './attempt'
+import { LEVELS } from '../levels'
 import type { LevelDef } from '../level/define'
 import { M } from '../sim/materials'
 import { W } from '../sim/grid'
@@ -370,18 +372,111 @@ describe('subscribe / getState', () => {
   })
 })
 
-describe('M7: Retry starts the next attempt at 1x', () => {
-  it('speed resets on retry and clear-all', () => {
+describe('#190: Retry 사이 배속 유지(D-1202-06, M7 대체)', () => {
+  it('retry·clear-all 뒤에도 고른 배속이 남는다(cap 이내)', () => {
     const c = new SpillController(GATE_LEVEL, { now: () => 0 })
     c.run()
     c.setSpeed(4)
     expect(c.getState().speed).toBe(4)
     c.retry()
-    expect(c.getState().speed).toBe(1)
+    expect(c.getState().speed).toBe(4)
     c.run()
     c.setSpeed(2)
     c.clearAll()
+    expect(c.getState().speed).toBe(2)
+  })
+
+  it('cap이 1로 재어진 기기에서는 retry 뒤에도 1x', () => {
+    let n = 0
+    const c = ctl(POT_LEVEL, { now: () => (n++) * 5 })
+    c.act(DIG)
+    c.run()
+    c.setSpeed(4)
+    c.advance(CAP_SAMPLE_TICKS)
+    c.retry()
+    expect(c.getState()).toMatchObject({ speed: 1, speedCap: 1 })
+  })
+
+  it('게이트 탭은 여전히 1x로 떨어뜨린다(문 타이밍을 1배속으로 보게)', () => {
+    const c = new SpillController(GATE_LEVEL, { now: () => 0 })
+    c.run()
+    c.setSpeed(4)
+    c.act(TRIG)
     expect(c.getState().speed).toBe(1)
+  })
+})
+
+describe('#190: 목표 진전 없음 120틱 → 실패 확정까지 표시만 4배', () => {
+  const lvl = (id: string) => LEVELS.find((l) => l.id === id)!
+  /** 60Hz 프레임으로 실패·클리어까지 돌려 벽시계(초)를 잰다. */
+  function wall(c: SpillController, max = 5000) {
+    let frames = 0
+    while (c.phase === 'run' && frames < max) { c.frame(TICK_MS); frames++ }
+    return frames * TICK_MS / 1000
+  }
+
+  it('1-3 왼쪽 마개만: Run→실패 벽시계 ≤9초(기준선 16.2초), 판정 틱·이유·해시는 그대로', () => {
+    const ref = simulate(lvl('1-3'), [{ tick: 0, verb: 'dig', tx: 9, ty: 9, tx2: 9, ty2: 12 }], { salt: lvl('1-3').salt })
+    const c = new SpillController(lvl('1-3'), { now: () => 0, salt: lvl('1-3').salt })
+    expect(c.act({ verb: 'dig', tx: 9, ty: 9, tx2: 9, ty2: 12 }).ok).toBe(true)
+    c.run()
+    const secs = wall(c)
+    expect(c.phase).toBe('failed')
+    expect(c.getState().result).toMatchObject({ ticks: ref.ticks, reason: ref.reason, hash: ref.hash })
+    expect(ref.ticks / 60).toBeGreaterThan(16)
+    expect(secs).toBeLessThanOrEqual(9)
+  })
+
+  it('진전이 있는 동안은 부스트 없음 — 클리어 런은 1x 틱 = 프레임', () => {
+    const c = ctl()
+    c.act(DIG)
+    c.run()
+    let frames = 0
+    while (c.phase === 'run' && frames < 3000) {
+      expect(c.getState().boost).toBe(false)
+      c.frame(TICK_MS)
+      frames++
+    }
+    expect(c.phase).toBe('cleared')
+    expect(c.getState().tick).toBe(frames)
+  })
+
+  it('부스트는 표시 상태(boost)로만 보이고 사용자 배속(speed)은 그대로', () => {
+    const c = new SpillController(lvl('1-3'), { now: () => 0, salt: lvl('1-3').salt })
+    c.act({ verb: 'dig', tx: 9, ty: 9, tx2: 9, ty2: 12 })
+    c.run()
+    let saw = false
+    while (c.phase === 'run') {
+      c.frame(TICK_MS)
+      const s = c.getState()
+      if (s.boost) { saw = true; expect(s.speed).toBe(1) }
+    }
+    expect(saw).toBe(true)
+    c.retry()
+    expect(c.getState()).toMatchObject({ boost: false, speed: 1 })
+  })
+
+  it('닫힌 게이트가 남아 있으면 부스트하지 않는다(탭 시간을 줄이지 않게)', () => {
+    const c = new SpillController(GATE_LEVEL, { now: () => 0 })
+    c.run()
+    while (c.phase === 'run') {
+      expect(c.getState().boost).toBe(false)
+      c.frame(TICK_MS)
+    }
+  })
+
+  it('cap이 1인 기기에서는 부스트도 1x(프레임 예산 보호)', () => {
+    let n = 0
+    const c = new SpillController(lvl('1-3'), { now: () => (n++) * 5, salt: lvl('1-3').salt })
+    c.act({ verb: 'dig', tx: 9, ty: 9, tx2: 9, ty2: 12 })
+    c.run()
+    c.advance(CAP_SAMPLE_TICKS)
+    expect(c.getState().speedCap).toBe(1)
+    while (c.phase === 'run') {
+      const t = c.getState().tick
+      c.frame(TICK_MS)
+      expect(c.getState().tick - t).toBeLessThanOrEqual(1)
+    }
   })
 })
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { LevelDef, Verb } from '@/lib/spill/level/define'
-import { SpillController, type PlayState } from '@/lib/spill/play/controller'
+import { BOOST_SPEED, SpillController, type PlayState, type Speed } from '@/lib/spill/play/controller'
 import { startAutoplay, startWatch } from '@/lib/spill/play/autoplay'
 import { gateWindowState } from '@/lib/spill/play/gatewin'
 import { checkAction, dropAnchor, hitGate, pointerToTile, snapLine, stampSize, type ActionInput, type CssRect } from '@/lib/spill/play/input'
@@ -712,7 +712,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           onUndo={() => ctl.undo()}
           onRetry={retry}
           onClearAll={clearAll}
-          speed={s.speed}
+          // #190: 진전 없음 부스트 중에는 실제로 도는 배속(4배, cap 이내)을 보인다 — 사용자 배속 s.speed는 그대로
+          speed={s.boost ? (Math.min(BOOST_SPEED, s.speedCap) as Speed) : s.speed}
           speedOn={(s.phase === 'run' || s.phase === 'paused') && s.speedCap > 1}
           onSpeed={speedUp}
           sound={sound}

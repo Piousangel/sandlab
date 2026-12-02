@@ -14,6 +14,12 @@ export const TICK_MS = 1000 / 60
 export const MAX_FRAME_MS = 100
 export const FRAME_BUDGET_MS = 12
 export const CAP_SAMPLE_TICKS = 120
+/**
+ * #190(D-1202-06): 목표 진전(채움·도달·래치)이 이만큼 없으면 실패 확정까지 **표시만** BOOST_SPEED배로 돌린다.
+ * 시뮬 틱·판정 창(FAIL_WINDOW·WAIT_WINDOW·MOVE_EPS)은 그대로 — 같은 틱을 벽시계로 빨리 보여 줄 뿐이라 해시·리플레이 불변.
+ */
+export const STALL_BOOST_TICKS = 120
+export const BOOST_SPEED: Speed = 4
 const ACC_TICK = 1000
 
 export interface TargetView {
@@ -49,6 +55,8 @@ export interface PlayState {
   triggered: readonly string[]
   gatesClosed: number
   watching: boolean
+  /** 진전 없음 부스트 중(표시 배속 = min(BOOST_SPEED, speedCap)). speed는 사용자가 고른 값 그대로. */
+  boost: boolean
 }
 
 export type PlayEvent =
@@ -90,6 +98,7 @@ export class SpillController {
   private sampleTicks = 0
   private sampleMs = 0
   private acc = 0
+  private lastProgress = 0
   private result: RunResult | null = null
   private state: PlayState | null = null
   private listeners = new Set<(s: PlayState) => void>()
@@ -264,7 +273,7 @@ export class SpillController {
   frame(dtMs: number): number {
     if (this._phase !== 'run') return 0
     const dt = dtMs > MAX_FRAME_MS ? MAX_FRAME_MS : dtMs < 0 ? 0 : dtMs
-    this.acc += dt * 60 * this.speed
+    this.acc += dt * 60 * this.shownSpeed()
     const start = this.now()
     let n = 0
     while (this.acc >= ACC_TICK && this._phase === 'run') {
@@ -288,6 +297,16 @@ export class SpillController {
     return n
   }
 
+  /** 닫힌 게이트가 남아 있으면 부스트하지 않는다 — 플레이어가 문을 탭할 시간을 줄이지 않게. cap(기기 성능)을 넘지 않는다. */
+  private boosting(): boolean {
+    const a = this.attempt
+    return this._phase === 'run' && this.cap > this.speed && a.gatesClosed === 0 && a.sim.tick - this.lastProgress >= STALL_BOOST_TICKS
+  }
+
+  private shownSpeed(): Speed {
+    return this.boosting() ? (BOOST_SPEED > this.cap ? this.cap : BOOST_SPEED) : this.speed
+  }
+
   private tickOnce(): void {
     const a = this.attempt
     while (this.scheduled.length > 0 && this.scheduled[0].tick <= a.sim.tick) {
@@ -302,6 +321,7 @@ export class SpillController {
     if (measure) this.sample(this.now() - t0)
     const tick = a.sim.tick
     const left = a.judge.left
+    if (u.progressed || u.latched.length > 0) this.lastProgress = tick
     for (const id of u.latched) this.emit({ type: 'latch', id, tick, left })
     for (const index of u.gems) this.emit({ type: 'gem', index, tick })
     if (a.status === 'cleared') {
@@ -336,7 +356,8 @@ export class SpillController {
     this.setupCount = setup.length
     this.result = null
     this.acc = 0
-    this.speed = 1
+    this.lastProgress = 0
+    // #190: 배속은 Retry·Clear all 사이에 유지(옛 M7의 1x 복귀 폐기) — cap은 setSpeed·sample이 이미 지킨다
   }
 
   private setPhase(p: Phase): void {
@@ -383,6 +404,7 @@ export class SpillController {
       triggered: a.triggered.slice(),
       gatesClosed: a.gatesClosed,
       watching: this.saved !== null,
+      boost: this.boosting(),
     }
   }
 }
