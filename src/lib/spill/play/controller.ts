@@ -23,6 +23,8 @@ export interface TargetView {
   progress: number
   need: number
   rect: CellRect
+  /** 이번 시도 최댓값(probe best, fill·reach·ignite). 표시·원인 판정용 읽기 값 — 판정 자체는 바꾸지 않는다. */
+  best: number
 }
 
 export interface PlayState {
@@ -369,7 +371,7 @@ export class SpillController {
       speedCap: this.cap,
       capMeasured: this.capMeasured,
       canUndo: this._phase === 'setup' && this.setupCount > 0,
-      targets: j.targets.map((t) => ({ id: t.id, kind: t.kind, latched: t.latched, progress: t.progress, need: t.need, rect: t.rect })),
+      targets: j.targets.map((t, k) => ({ id: t.id, kind: t.kind, latched: t.latched, progress: t.progress, need: t.need, rect: t.rect, best: j.bestOf(k) })),
       targetsLeft: j.left,
       gems: j.gems.slice(),
       par: this.level.def.par ?? null,

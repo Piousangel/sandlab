@@ -83,14 +83,14 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
 function GoalJar({ row, named }: { row: DockRow; named: boolean }) {
   const bad = row.kind === 'bad'
   const hit = bad && row.frac > 0
-  const state = row.done ? 'done' : hit ? 'hit' : undefined
+  const state = row.done ? 'done' : hit ? 'hit' : row.dry ? 'dry' : undefined
   const [nm, mat] = row.label.split(' · ')
   return (
     <li
       className="sl-sp-goal"
       data-state={state}
       data-gauge={row.frac}
-      aria-label={`${row.label}, ${row.value}${row.done ? ', done' : ''}`}
+      aria-label={`${row.label}, ${row.value}${row.done ? ', done' : row.dry ? ', dry' : ''}`}
     >
       <JarGauge frac={row.frac} fill={jarFill(row.label)} bad={bad} />
       {named && (
@@ -274,6 +274,16 @@ export function Frame(p: SpillFrameProps) {
                 )}
               </span>
             </div>
+            {p.onHint && (
+              <button
+                type="button"
+                className="sl-sp-watch sl-sp-hint sl-sp-stone"
+                aria-label={`Show hint ${p.onHint.stage} of 2`}
+                onClick={p.onHint.onOpen}
+              >
+                {p.onHint.stage === 1 ? 'Hint' : 'Hint 2'}
+              </button>
+            )}
             {p.onWatch && (
               <button type="button" className="sl-sp-watch sl-sp-stone" onClick={p.onWatch}>
                 Watch

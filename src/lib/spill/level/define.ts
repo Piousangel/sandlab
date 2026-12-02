@@ -69,6 +69,11 @@ export interface LevelDef {
   dev?: ActionTuple[]
   hint?: string
   /**
+   * 2단 힌트(구역) — mid·hard 판에서 1단(`hint`, 원리)을 연 뒤 실패 4회부터 버튼으로 연다(카드 #199, D-1202-08).
+   * 동작이나 정답 칸을 말하지 않는다. 기존 판에 적으면 lh가 바뀌므로 새 판에만 쓴다.
+   */
+  hintZone?: string
+  /**
    * 난도 등급(D-1202-03, src/lib/spill/difficulty/rules.ts). 새 판은 필수, 기존 17판은 LEGACY_INTRO 목록으로 intro —
    * 기존 판 정의에 적으면 lh가 바뀌어 기록·리플레이가 깨진다.
    */
