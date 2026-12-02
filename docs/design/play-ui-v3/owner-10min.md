@@ -90,7 +90,9 @@
 | 도구 트레이 실루엣이 섞여 있다(Dig 사각·원형 돌·Run 알약, #179 r-6) | #163 HUD 설계 범위다. 트레이 문법을 하나로 정해야 한다 |
 
 ## 5. ① 준비: 생성 일러스트·텍스처 한 벌
-### 5-1. 목록 (최종 9장)
+한 벌은 샌드랩 9장(5-1)과 허브 4장(5-4)으로 이뤄진다.
+
+### 5-1. 샌드랩 목록 (최종 9장)
 기존 관례([GEMINI.md](../../team/GEMINI.md))를 따른다. 이미지 안에 글자를 넣지 않고, 배경은 단색 키잉(`key`)으로 뺀다. 결과는 webp로 `public/art/`에 저장한다. 팔레트는 제품 토큰의 사암 베이지·짙은 갈색·Ember 주황 하나로 고정한다. 기존 게임·브랜드를 흉내 내지 않는다. 표시 크기의 2배로 뽑는다.
 
 | # | id(제안) | 무엇 | 쓰는 곳 | 생성 크기 → 저장 | 형식·배경 | 용량 목표 |
@@ -115,6 +117,54 @@
 | **Recraft**(벡터·텍스처에 강함, 아직 연동 없음) | 래스터 약 $0.04/장, 벡터 약 $0.08/장(공개 API 가격, **확인 필요**) | 약 **$1.5 ~ $6**(₩2,000 ~ ₩9,000) | 최소 충전 단위·구독 필요 여부 **확인 필요**. 쓰려면 Actions에 Recraft 경로를 붙이는 별도 카드가 필요하다 |
 
 추천은 **Gemini 먼저**다. 키·파이프라인·장부가 이미 있어 추가 설정이 0이다. 텍스처 이음매가 안 맞을 때만 Recraft를 붙인다.
+
+**허브 묶음까지 합친 합계**(5-4, 오너 12-02 동의): 샌드랩 9장에 허브 4장을 더해 최종 13장이다. Gemini 기준 약 **₩6,300 ~ ₩12,700**(약 $4.4~8.8)이다. 샌드랩 9장이 ₩4,400~₩8,800, 허브 4장이 ₩1,900~₩3,900이다. 두 저장소는 장부와 월 한도를 따로 센다(샌드랩 150장/월, 허브 600장/월·실행당 24장, 오너 11-19 상향). 그래서 어느 쪽도 한도에 닿지 않는다. Recraft로 같은 장수를 뽑으면 약 $2~$9(확인 필요)이다.
+
+### 5-4. 허브 묶음 (quickminigames.site): 꽃담 정원·Garden Turf 썸네일과 OG 배경
+오너는 12-02에 같은 한 벌에 묶는 데 동의했다. 생성은 **허브 저장소(`Piousangel/minigames-hub`)의 `gen-assets` 경로**로 한다. 요청 JSON은 허브 저장소의 `docs/design/asset-requests/`에 PR로 올린다. 스타일 기준은 허브 `docs/design/asset-style-standard.md`(노을 정원)다. 이 문서는 목록과 프롬프트 초안만 담고, 허브 파일은 고치지 않았다.
+
+**선례.** 허브 썸네일 3개(`thumb-slime-slide`·`thumb-plop-landing`·`thumb-acorn-hop`)는 11-19 Gemini 생성(art-bot 커밋 `bacb6a0` 'chore(art): Gemini 에셋 생성 2026-11-19')으로 들어왔다. 요청은 `redesign-v2-batch2.json`이고 설정은 다음과 같다.
+- 모델 `gemini-3-pro-image`, aspect `1:1`, key `none`, size 512
+- refs는 그 게임의 표지 + `mallang-wave.webp` + `tori-cheer.webp`
+- 결과는 512×512 webp(26~31KB)
+- 144 판은 512에서 줄인 사본(`thumb-<slug>-144.webp`, 4~5KB)이다. 홈 `OriginalsToc`·`TodayCard`가 `-144`(72px 2x)와 512를 `srcSet`으로 쓴다
+- OG 배경은 표지 `public/art/<slug>-cover.webp`(1200×670, 31~39KB)다. 허브 `src/lib/og/assets/README.md`대로 `cover-<slug>.jpg`(1200×630)로 줄여 `COVER_SLUGS`에 넣는다
+
+| # | 파일 | 무엇 | 생성 → 저장 | 형식 | 용량 목표 |
+|---|---|---|---|---|---|
+| H1 | `public/art/thumb-fence-garden.webp` + `-144.webp` | 꽃담 정원 썸네일 | pro 1:1 512 → 512 / 144(줄인 사본) | webp, 불투명 | ≤32KB / ≤6KB |
+| H2 | `public/art/thumb-garden-turf.webp` + `-144.webp` | Garden Turf 썸네일 | pro 1:1 512 → 512 / 144 | webp, 불투명 | ≤32KB / ≤6KB |
+| H3 | `public/art/fence-garden-cover.webp` | 꽃담 정원 OG 배경 후보(표지) | 16:9 1200 → 1200×670 | webp → OG용 `cover-fence-garden.jpg` 1200×630 | ≤40KB |
+| H4 | `public/art/garden-turf-cover.webp` | Garden Turf OG 배경 후보(표지) | 16:9 1200 → 1200×670 | webp → `cover-garden-turf.jpg` 1200×630 | ≤40KB |
+
+- 장수: 초안은 flash로 4×3후보 = 12장, 최종은 pro 4장이다. 다시 뽑기까지 넣으면 최대 32장이다.
+- 순서: 썸네일(H1·H2)이 먼저다. 표지(H3·H4)는 썸네일 톤이 확정된 뒤 썸네일을 refs에 넣어 뽑는다.
+- Garden Turf는 #300(공개 리뷰 중)이 머지된 뒤에 붙인다.
+
+**프롬프트 초안**: 선례의 STYLE LOCK 문장을 글자 그대로 쓰고, 끝 한 줄만 바꾼다.
+
+```json
+[
+  {"id": "thumb-fence-garden", "model": "gemini-3-pro-image", "aspect": "1:1", "key": "none", "size": 512,
+   "refs": ["public/art/mallang-wave.webp", "public/art/thumb-slime-slide.webp", "public/art/thumb-acorn-hop.webp"],
+   "prompt": "STYLE LOCK — 'Sunset Garden' world. Cozy hand-drawn storybook illustration for a top-tier mobile casual game brand. Small floating garden islands above a lavender sea of clouds; the sun is always just above the horizon. Warm dark-brown ink outlines (#5b3a1e) of even weight, matte two-tone cel shading (light + one hard-edged shadow), no airbrush, no glow, no neon, no text, no watermark. Exactly match the art style of the references. Square game thumbnail icon, readable at 48px: Mallang the jelly standing inside a small square garden patch on a mossy island, ringed by short wooden fence posts, two tulips inside the fence and one round burr bush just outside it. Character and key prop centred and large, simple golden-hour sky background, thick clean silhouette."},
+  {"id": "thumb-garden-turf", "model": "gemini-3-pro-image", "aspect": "1:1", "key": "none", "size": 512,
+   "refs": ["public/art/mallang-wave.webp", "public/art/tori-cheer.webp", "public/art/thumb-plop-landing.webp"],
+   "prompt": "STYLE LOCK — (위와 같은 문장 그대로) … Square game thumbnail icon, readable at 48px: Mallang the jelly and Tori the squirrel astronaut facing each other across a single wooden log fence on a mossy island split into two soft-coloured patches of turf (coral on Mallang's side, mint on Tori's side). Characters and fence centred and large, simple sunset sky background, thick clean silhouette."},
+  {"id": "fence-garden-cover", "model": "gemini-3-pro-image", "aspect": "16:9", "key": "none", "size": 1200,
+   "refs": ["public/art/thumb-fence-garden.webp", "public/art/slime-slide-cover.webp"],
+   "prompt": "STYLE LOCK — (같은 문장) … Wide game cover, will be cropped to 1200x630: a 5x5 garden of mossy tiles on a floating island, a few wooden fences already standing, Mallang hopping between tiles, tulips inside and burr bushes outside. Keep everything important at least 8% away from all edges (safe area). SCENE: full-bleed illustration, no border, no frame, no UI elements, no text, no letters."},
+  {"id": "garden-turf-cover", "model": "gemini-3-pro-image", "aspect": "16:9", "key": "none", "size": 1200,
+   "refs": ["public/art/thumb-garden-turf.webp", "public/art/plop-landing-cover.webp"],
+   "prompt": "STYLE LOCK — (같은 문장) … Wide game cover, will be cropped to 1200x630: a meadow island divided by log fences into a coral turf and a mint turf, Mallang on the left side and Tori on the right side each claiming their patch, low sun behind. Keep everything important at least 8% away from all edges (safe area). SCENE: full-bleed illustration, no border, no frame, no UI elements, no text, no letters."}
+]
+```
+
+- 위 '(같은 문장)'은 초안을 줄여 쓴 표시다. 실제 요청에는 첫 항목의 STYLE LOCK 문장을 그대로 넣는다.
+- 허브 GEMINI.md의 규칙(글자 없음, 원작 이름·그림을 흉내 내지 않음)을 지킨다. Garden Turf는 규칙상 땅따먹기류라 기존 보드게임의 판·말 모양을 흉내 내지 않는다.
+- 요청 PR 본문에는 "기준: asset-style-standard.md" 한 줄을 적는다.
+
+**키**: 허브도 같은 관례다. 허브 저장소의 Actions 시크릿 `GEMINI_API_KEY`(허브 `.github/workflows/gen-assets.yml`)를 쓴다. 허브 장부에 11월 생성 기록이 80장 있어 이미 등록된 것으로 보인다. 바꿀 때만 오너 터미널에서 `gh secret set GEMINI_API_KEY --repo Piousangel/minigames-hub`를 실행해 프롬프트에 붙여 넣는다. 값은 어디에도 쓰지 않는다. 허브 `.gitignore`에도 `.env*`가 없어 파일로 두지 않는다.
 
 ### 5-3. 키 넣는 방법 (오너 터미널에서만)
 이 저장소의 관례는 **GitHub Actions 시크릿**이다. 팀 세션은 외부 API를 부르지 않는다. 요청 JSON을 PR로 올려 머지하면 `gen-assets` 워크플로가 `secrets.GEMINI_API_KEY`로 생성해 main에 커밋한다(`.github/workflows/gen-assets.yml`, `scripts/gen-assets.py`). 팀은 시크릿을 읽지도 설정하지도 않는다(CLAUDE.md).
@@ -147,4 +197,4 @@
 답은 결정 요청 형식(`D-MMDD-NN: <번호>`)으로 받는다. 계획·운영 루틴이 결정 창에 올린다.
 1. **사암 톤 방향 OK?** 따뜻한 베이지 사암 + 주황 Ember 버튼 하나 + 어두운 보드라는 지금 방향을 유지하고, ①은 이 톤의 텍스처·소품으로 '필터 한 장' 느낌만 걷어 낼까? (1. 유지 / 2. 톤부터 다시 / 3. 다른 방향)
 2. **길 주인공 구조를 원하나?** 390 지도 높이 예산 ≤2,300px를 풀어 길을 크게 드러낼까? (1. 지금처럼 카드 중심 / 2. 높이 예산 완화(약 2,800px까지) / 3. ① 결과를 보고 다시)
-3. **생성 도구·예산**: 이미 연결된 Gemini로 9장 한 벌(약 ₩4,400~₩8,800, 월 ₩40,000 안)을 먼저 뽑을까? (1. Gemini 먼저(추천) / 2. Recraft 키도 넣어 비교 / 3. 보류)
+3. **생성 도구·예산**: 이미 연결된 Gemini로 한 벌을 먼저 뽑을까? 샌드랩 9장과 허브 4장을 합쳐 약 ₩6,300~₩12,700이고, 월 ₩40,000 안이다. (1. Gemini 먼저(추천) / 2. Recraft 키도 넣어 비교 / 3. 보류)
