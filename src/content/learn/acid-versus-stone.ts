@@ -5,6 +5,9 @@ export const acidVersusStone: Article = {
   title: 'Acid versus stone: a race decided by two dice',
   description:
     'In Spill, each acid cell eats about four stone cells before it is used up. Why that average decides whether one drop bores through, measured on 32 salts.',
+  summary:
+    'Works out why one acid drop eats about four stone cells per acid cell, checks the prediction on 32 random seeds, and measures how slab thickness and a narrow well decide whether a single drop bores all the way through.',
+  cover: { src: '/learn/acid-versus-stone/through-by-thickness.svg', alt: 'Line chart of how often one acid drop bores through stone slabs of different thickness', width: 640, height: 300 },
   published: '2026-12-03',
   updated: '2026-12-03',
   sections: [
