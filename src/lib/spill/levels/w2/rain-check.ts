@@ -35,7 +35,7 @@ export default defineLevel({
     c.tile(24, 45, 14, 6, '.')
   }),
   spouts: { s1: { mat: 'water', rate: 16, total: 4000 } },
-  targets: [{ id: 'pot', kind: 'fill', rect: [24, 47, 14, 4], mat: 'water', need: 250 }, { id: 'skull', kind: 'bad', rect: [36, 28, 3, 2], mat: 'water', need: 16 }],
+  targets: [{ id: 'pot', kind: 'fill', rect: [24, 47, 14, 4], mat: 'water', need: 250 }, { id: 'skull', kind: 'bad', rect: [36, 28, 3, 2], mat: 'water', need: 32 }],
   gems: [],
   verbs: { drop: { kind: 'ice', charges: 1 }, trigger: ['g1'] },
   legalTiles: 'auto',
