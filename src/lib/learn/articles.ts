@@ -9,7 +9,7 @@ import { howSpillPuzzlesAreChecked } from '@/content/learn/how-spill-puzzles-are
 
 // learn-slot-2
 
-// learn-slot-3
+import { howSandPilesInSpill } from '@/content/learn/how-sand-piles-in-spill'
 
 // learn-slot-4
 
@@ -27,7 +27,7 @@ export const ARTICLES: Article[] = [
 
   // learn-slot-2
 
-  // learn-slot-3
+  howSandPilesInSpill,
 
   // learn-slot-4
 
