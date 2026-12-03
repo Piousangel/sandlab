@@ -14,6 +14,7 @@ import { parseLevel } from '../level/parse'
 import { Sim } from '../sim/sim'
 import { M } from '../sim/materials'
 import { failMessage } from './view'
+import { goalNames } from './dock'
 
 export type FailCause = 'other' | 'bad' | 'crate' | 'gates' | 'timeout' | 'acid' | 'spark' | 'dry' | 'short'
 
@@ -44,17 +45,9 @@ export interface FailObs {
 /** best가 need의 10% 미만이면 '안 닿았다'로 본다(튄 물방울 몇 셀은 닿은 게 아니다 — 1-3 왼쪽만: 오른쪽 4/300). */
 const DRY_FRAC = 0.1
 
+/** 목표 이름 — 칩과 같은 위치 명사(dock.ts goalNames, #215): 'the right pot'. 하나면 'the pot'. 문장 틀은 그대로(#216 범위). */
 function goalName(def: LevelDef, k: number): string {
-  const goals = def.targets.filter((t) => t.kind !== 'bad')
-  const t = def.targets[k]
-  const n = goals.indexOf(t) + 1
-  const many = goals.length > 1
-  switch (t.kind) {
-    case 'ignite': return many ? `Torch ${n}` : 'the torch'
-    case 'reach': return many ? `Bell ${n}` : 'the bell'
-    case 'protect': return many ? `Crate ${n}` : 'the crate'
-    default: return many ? `Pot ${n}` : 'the pot'
-  }
+  return `the ${goalNames(def)[k].toLowerCase()}`
 }
 
 function cap(s: string): string {

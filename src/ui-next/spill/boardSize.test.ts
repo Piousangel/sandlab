@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { computeLayout } from '@/lib/spill/render/layout'
-import { spillChrome, type HudDims, hudDims, chromeOf } from './chrome'
+import { spillChrome, type HudDims, hudDims, chromeOf, bandOf, bandPx } from './chrome'
 
 /** 실측 뷰포트(모바일 dpr 2, 데스크톱 dpr 1) → 보드 CSS 폭. D-1202-13 표. */
 const BOARD_INVARIANT = [
@@ -55,4 +55,36 @@ describe('보드 크기 불변식(4뷰포트)', () => {
     const c = chromeOf(d)
     expect(c.top + c.bottom).toBe(176)
   })
+})
+
+/** 메시지 판 단계(#215·D-1203-03 표) — 띠는 실측(12-03)과 같아야 하고, 판을 둬도 보드는 위 표 그대로다. */
+const BAND_TABLE = [
+  { name: '390x844', vw: 390, vh: 844, dpr: 2, band: 108, lines: 2 },
+  { name: '375x667', vw: 375, vh: 667, dpr: 2, band: 51, lines: 2 },
+  { name: '360x640', vw: 360, vh: 640, dpr: 2, band: 24, lines: 1 },
+  { name: '1280x720', vw: 1280, vh: 720, dpr: 1, band: 64, lines: 2 },
+  { name: '1366x768', vw: 1366, vh: 768, dpr: 1, band: 112, lines: 2 },
+  { name: '1440x900', vw: 1440, vh: 900, dpr: 1, band: 4, lines: 'inline' },
+] as const
+
+describe('메시지 판 단계(bandOf) — 최대 2줄', () => {
+  it('경계: 50 이상 2줄 48px, 22~49 1줄 24px, 22 미만 inline', () => {
+    expect(bandOf(50)).toEqual({ lines: 2, h: 48 })
+    expect(bandOf(49)).toEqual({ lines: 1, h: 24 })
+    expect(bandOf(22)).toEqual({ lines: 1, h: 24 })
+    expect(bandOf(21)).toEqual({ lines: 'inline', h: 0 })
+    expect(bandOf(0)).toEqual({ lines: 'inline', h: 0 })
+    expect(bandOf(400).h).toBeLessThanOrEqual(48) // 3줄 단계 없음
+  })
+  for (const v of BAND_TABLE) {
+    it(`${v.name} 띠 ${v.band}px = ${v.lines}, 판이 띠 안에 든다`, () => {
+      const d = hudDims(v.vw, v.vh, v.dpr)
+      const l = computeLayout({ vw: v.vw, vh: v.vh, dpr: v.dpr, chrome: chromeOf(d) })
+      const band = bandPx(l.trayH, d)
+      expect(band).toBe(v.band)
+      const b = bandOf(band)
+      expect(b.lines).toBe(v.lines)
+      expect(b.h).toBeLessThanOrEqual(band)
+    })
+  }
 })
