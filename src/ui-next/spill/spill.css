@@ -348,6 +348,10 @@
 .sl-sp-goal[data-state='hit'] {
   box-shadow: inset 0 0 0 2px var(--sl-warn), var(--sp-plate-lift);
 }
+/* 해골 냄비 임계 아래 튐(#216) — 실패(2px 실선)와 형태로 구분: 1px 실선. 숫자(5/32)가 임계 대비 진행을 말한다 */
+.sl-sp-goal[data-state='warn'] {
+  box-shadow: inset 0 0 0 1px var(--sl-warn), var(--sp-plate-lift);
+}
 /* 실패 원인 '물 미도달'의 마른 냄비(#199) — 해골 맞음(실선)과 형태로 구분: 점선 테 + 빈 항아리. 보드 위가 아니라 목표 칩에서만 */
 .sl-sp-goal[data-state='dry'] {
   outline: 2px dashed var(--sl-warn);

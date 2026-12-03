@@ -632,7 +632,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const canWatch = coach.canWatch
   const hintBtn = coach.hintButton && message === hintText ? coach.hintButton : null
   // 보드 아래 종이 판 두 줄(#215, D-1203-03 상태 표) — 실패·Retry 뒤 문장 체계는 #216이 같은 자리를 바꾼다
-  const plate = plateView({ phase: s.phase, moves: s.moves, fails: s.fails, mode, goal: brief.goal, verbs: brief.verbs, failText, toastText, hintText })
+  const plate = plateView({ phase: s.phase, moves: s.moves, fails: s.fails, mode, goal: brief.goal, verbs: brief.verbs, failText, toastText, hintText, cause: s.phase === 'failed' ? cause?.cause : null })
   // 설명 패널(LevelAside·DailyAside·본문)의 힌트·stuck 문(#187 ②) — 진행 줄과 같은 실패 수·연 단계를 쓴다
   const gate = { pull: coach.pull, fails: s.fails, opened, openHint }
   const gated = <CoachGateContext.Provider value={gate}>{children}</CoachGateContext.Provider>

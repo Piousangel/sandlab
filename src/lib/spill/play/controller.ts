@@ -368,6 +368,8 @@ export class SpillController {
   }
 
   private emit(e: PlayEvent): void {
+    // 이벤트는 상태가 바뀐 뒤에 온다 — 리스너가 getState()로 실패 직전 틱의 캐시를 읽지 않게 먼저 비운다(#216: 원인이 dry로 나옴)
+    this.state = null
     for (const fn of this.eventListeners) fn(e)
   }
 

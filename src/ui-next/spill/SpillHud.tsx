@@ -87,8 +87,9 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
 /** 목표 하나 = 항아리 게이지(채움 = DockRow.frac, 그림이 차오름) + 숫자 보조. 해골 항아리는 어두운 유약 + X. */
 function GoalJar({ row, named }: { row: DockRow; named: boolean }) {
   const bad = row.kind === 'bad'
-  const hit = bad && row.frac > 0
-  const state = row.done ? 'done' : hit ? 'hit' : row.dry ? 'dry' : undefined
+  // 'hit' = 실패 임계 도달(원인 문장 bad와 같은 순간), 'warn' = 임계 아래 튐(#216) — dockRows가 정한다
+  const hit = bad && row.value === 'hit'
+  const state = row.done ? 'done' : hit ? 'hit' : bad && row.warn ? 'warn' : row.dry ? 'dry' : undefined
   const [nm, mat] = row.label.split(' · ')
   return (
     <li
@@ -248,6 +249,7 @@ function MessagePlate({ plate, band, width }: { plate: Plate | null | undefined;
       className="sl-sp-plate"
       data-lines={band.lines}
       data-state={plate?.state}
+      data-cause={plate?.cause}
       data-empty={!l1 && !l2 ? '1' : undefined}
       style={band.lines === 'inline' ? undefined : { height: band.h, width }}
     >

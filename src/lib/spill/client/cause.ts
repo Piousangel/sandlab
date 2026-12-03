@@ -13,7 +13,9 @@ import type { FailReason } from '../play/failure'
 import { parseLevel } from '../level/parse'
 import { Sim } from '../sim/sim'
 import { M } from '../sim/materials'
+import { N, W } from '../sim/grid'
 import { failMessage } from './view'
+import { formatSecs } from '../play/score'
 import { goalNames } from './dock'
 
 export type FailCause = 'other' | 'bad' | 'crate' | 'gates' | 'timeout' | 'acid' | 'spark' | 'dry' | 'short'
@@ -40,6 +42,12 @@ export interface FailObs {
   /** 불꽃 판: 시작 대비 나무(wood·plank)가 그대로인가 */
   sparks: boolean
   woodIntact: boolean
+  /** 실패가 확정된 틱(해골 문장의 '몇 초 만에' — HUD 시계와 같은 값) */
+  tick?: number
+  /** 이 판의 탭 게이트 수(def.verbs.trigger) — 해골 문장의 게이트 사실 */
+  gates?: number
+  /** 놓은 얼음이 실패 순간 물과 한 칸도 맞닿지 않았나(얼음 떨구기 판, 시작 지도에 얼음 없음) — 2-8 넘침 구멍 봉인 같은 '헛수' */
+  iceDry?: boolean
 }
 
 /** best가 need의 10% 미만이면 '안 닿았다'로 본다(튄 물방울 몇 셀은 닿은 게 아니다 — 1-3 왼쪽만: 오른쪽 4/300). */
@@ -59,7 +67,7 @@ export function failCause(def: LevelDef, o: FailObs): CauseLine {
   const goals = def.targets.map((t, k) => ({ t, k, v: o.targets[k] })).filter((g) => g.t.kind !== 'bad' && g.t.kind !== 'protect' && g.v)
   const open = goals.filter((g) => !g.v.latched)
   const dry = open.filter((g) => g.v.best < g.v.need * DRY_FRAC).map((g) => g.k)
-  if (o.reason === 'bad') return { cause: 'bad', text: base, dry: [] }
+  if (o.reason === 'bad') return { cause: 'bad', text: skullText(def, o, goals) ?? base, dry: [] }
   if (o.reason === 'crate') return { cause: 'crate', text: base, dry: [] }
   if ((o.reason === 'stalled' || o.reason === 'sourcesStopped') && o.gatesClosed > 0) return { cause: 'gates', text: base, dry }
   if (o.reason === 'timeout') return { cause: 'timeout', text: base, dry }
@@ -87,24 +95,62 @@ export function failCause(def: LevelDef, o: FailObs): CauseLine {
   return { cause: 'other', text: base, dry: [] }
 }
 
+/**
+ * 해골 실패 문장(#216, D-1203-08) — 함정마다 같은 'It reached the skull pot'이던 것을 보드에서 보이는 사실 셋으로 가른다:
+ * 몇 초 만에(HUD 시계) · 게이트 상태(게이트 판) 또는 목표 진행(게이트 없는 판). 방향·좌표·명령형은 쓰지 않는다(D-1203-03 L1 = 사실).
+ * 예: 'Water reached the skull pot in 1.6s, before any reached the pot' / '…in 0.5s, after the gate opened'.
+ */
+function skullText(def: LevelDef, o: FailObs, goals: { t: TargetDef; k: number; v: FailObs['targets'][number] }[]): string | null {
+  if (o.tick === undefined) return null
+  const bad = def.targets.find((t) => t.kind === 'bad')
+  const mat = cap(bad?.mat ?? 'water')
+  const head = `${mat} reached the skull pot in ${formatSecs(o.tick)}`
+  // 놓은 얼음이 물에 안 닿았다 = 그 수가 물길을 바꾸지 않았다(아무것도 안 둔 것과 같은 실패) — 게이트·목표 사실보다 먼저
+  if (o.iceDry) return `${head}; the ice stayed dry`
+  const gates = o.gates ?? 0
+  if (gates > 0) {
+    const shut = Math.min(gates, o.gatesClosed)
+    if (shut === 0) return `${head}, after ${gates === 1 ? 'the gate' : gates === 2 ? 'both gates' : 'all gates'} opened`
+    if (shut === gates) return `${head}, with ${gates === 1 ? 'the gate' : 'every gate'} still shut`
+    return `${head}, with ${shut === 1 ? 'one gate' : `${shut} gates`} still shut`
+  }
+  const got = goals.filter((g) => g.v.best > 0 || g.v.latched)
+  if (got.length === 0) return `${head}, before any reached ${goals.length > 1 ? 'a pot' : 'the pot'}`
+  const g = goals.find((x) => !x.v.latched) ?? goals[0]
+  const pct = Math.min(100, Math.floor((g.v.best / Math.max(1, g.v.need)) * 100))
+  return `${head}, with ${goalName(def, g.k)} at ${pct}%`
+}
+
 function count(mat: Uint8Array | Uint16Array, ids: number[]): number {
   let n = 0
   for (let i = 0; i < mat.length; i++) if (ids.includes(mat[i])) n++
   return n
 }
 
-const startCounts = new WeakMap<LevelDef, { acid: number; wood: number }>()
+const startCounts = new WeakMap<LevelDef, { acid: number; wood: number; ice: number }>()
 
-/** 지도만 올린 시작 격자의 산·나무 수(판마다 한 번) */
-function startOf(def: LevelDef): { acid: number; wood: number } {
+/** 지도만 올린 시작 격자의 산·나무·얼음 수(판마다 한 번) */
+function startOf(def: LevelDef): { acid: number; wood: number; ice: number } {
   let c = startCounts.get(def)
   if (!c) {
     const sim = new Sim()
     sim.load(parseLevel(def))
-    c = { acid: count(sim.grid.mat, [M.acid]), wood: count(sim.grid.mat, [M.wood, M.plank]) }
+    c = { acid: count(sim.grid.mat, [M.acid]), wood: count(sim.grid.mat, [M.wood, M.plank]), ice: count(sim.grid.mat, [M.ice]) }
     startCounts.set(def, c)
   }
   return c
+}
+
+/** 얼음이 있고, 어느 얼음 칸도 물과 상하좌우로 맞닿지 않았나 */
+function iceStayedDry(mat: Uint8Array | Uint16Array): boolean {
+  let ice = 0
+  for (let i = 0; i < N; i++) {
+    if (mat[i] !== M.ice) continue
+    ice++
+    const x = i % W
+    if ((x > 0 && mat[i - 1] === M.water) || (x < W - 1 && mat[i + 1] === M.water) || (i >= W && mat[i - W] === M.water) || (i + W < N && mat[i + W] === M.water)) return false
+  }
+  return ice > 0
 }
 
 /** 실패가 확정된 컨트롤러에서 관찰값을 모은다(읽기만). */
@@ -121,6 +167,9 @@ export function observe(ctl: SpillController, def: LevelDef, s: PlayState = ctl.
     acidLeft: count(g, [M.acid]),
     sparks: def.verbs?.drop?.kind === 'spark',
     woodIntact: count(g, [M.wood, M.plank]) >= start.wood,
+    tick: s.tick,
+    gates: def.verbs?.trigger?.length ?? 0,
+    iceDry: def.verbs?.drop?.kind === 'ice' && start.ice === 0 && acts.some((a) => a.verb === 'drop') && iceStayedDry(g),
   }
 }
 

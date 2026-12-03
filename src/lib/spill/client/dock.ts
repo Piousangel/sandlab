@@ -20,6 +20,8 @@ export interface DockRow {
   dry?: boolean
   /** 화면 x(타일) — 칩을 보드의 왼쪽→오른쪽 순서로(#215). 없으면 지금 순서. */
   x?: number
+  /** 해골 냄비에 실패 임계(need) 아래로 튄 상태(#216) — 'hit'(실패)과 구분하는 경고 단계 */
+  warn?: boolean
 }
 
 export function dockMode(space: number, rows: number): DockMode {
@@ -77,7 +79,13 @@ export function dockRows(s: PlayState, def: LevelDef): DockRow[] {
     const progress = Math.max(0, v?.progress ?? 0)
     const frac = Math.min(1, progress / need)
     const x = goalX(t)
-    if (t.kind === 'bad') return { kind: 'bad', label: names[k], value: progress > 0 ? 'hit' : 'safe', frac, done: false, x }
+    // 해골 칩 = 실패 임계 대비 진행(#216, D-1203-08): 'hit'은 실패와 같은 순간(progress ≥ need)뿐. 그 아래 튐은 숫자 + 경고 단계
+    // (2-8 정답 중 물 5~11셀이 튀어도 need 32라 실패가 아닌데 'hit'으로 보여 판독 reviewer 2명이 1순위로 헷갈렸다)
+    if (t.kind === 'bad') {
+      if (progress >= need) return { kind: 'bad', label: names[k], value: 'hit', frac, done: false, x }
+      if (progress > 0) return { kind: 'bad', label: names[k], value: `${progress}/${need}`, frac, done: false, x, warn: true }
+      return { kind: 'bad', label: names[k], value: 'safe', frac, done: false, x }
+    }
     const value = t.kind === 'protect' ? `${(Math.min(progress, need) / 60).toFixed(1)}/${(need / 60).toFixed(1)}s` : `${Math.min(progress, need)}/${need}`
     const label = t.kind === 'fill' ? `${names[k]} · ${t.mat ?? ''}` : names[k]
     return { kind: 'goal', label, value, frac: v?.latched ? 1 : frac, done: !!v?.latched, x }

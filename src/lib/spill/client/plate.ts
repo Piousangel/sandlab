@@ -22,6 +22,8 @@ export interface PlateIn {
   failText: string | null
   toastText: string | null
   hintText: string | null
+  /** 실패 원인 코드(cause.ts FailCause) — 판에 data-cause로 노출, 캡처 대리 '원인 일치' 채점용(D-1203-03·#216) */
+  cause?: string | null
 }
 
 export interface PlateLine {
@@ -33,11 +35,13 @@ export interface Plate {
   state: PlateState
   l1: PlateLine | null
   l2: string | null
+  /** 실패 상태에서만 — 원인 코드 */
+  cause?: string
 }
 
 export function plateView(i: PlateIn): Plate {
   if (i.phase === 'cleared') return { state: 'clear', l1: null, l2: null }
-  if (i.phase === 'failed') return { state: 'fail', l1: i.failText ? { text: i.failText, tone: 'fail' } : null, l2: i.toastText ?? i.hintText }
+  if (i.phase === 'failed') return { state: 'fail', l1: i.failText ? { text: i.failText, tone: 'fail' } : null, l2: i.toastText ?? i.hintText, ...(i.cause ? { cause: i.cause } : {}) }
   if (i.phase === 'run' || i.phase === 'paused') {
     const replay = i.mode === 'autoplay' || i.mode === 'watch'
     return { state: 'run', l1: replay ? { text: 'Solution replay', tone: 'info' } : null, l2: i.toastText }
