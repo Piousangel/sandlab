@@ -86,6 +86,21 @@ export default async function Page({ params }: Props) {
             {s.paragraphs.map((p) => (
               <p key={p}>{p}</p>
             ))}
+            {s.figures?.map((f) => (
+              <figure key={f.src} style={{ margin: '4px 0 24px' }}>
+                <img src={f.src} alt={f.alt} width={f.width} height={f.height} loading="lazy" decoding="async" style={{ maxWidth: '100%', height: 'auto' }} />
+                <figcaption style={{ fontSize: 14, opacity: 0.7, marginTop: 8 }}>{f.caption}</figcaption>
+              </figure>
+            ))}
+            {s.links && (
+              <ul>
+                {s.links.map((l) => (
+                  <li key={l.href}>
+                    <Link href={l.href} style={{ color: '#eef1f6' }}>{l.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
             {s.code && (
               <pre
                 style={{
