@@ -2,7 +2,7 @@
 /**
  * /play 크롬 정리 결정적 단언(카드 #227, D-1203-07 수락 기준 11개) — prod 빌드(out/, ui-next 셸)를 3폭으로 연다.
  *
- *   pnpm run build:prod && npx tsx scripts/qa/play-chrome-e2e.mts [--out <dir>] [--json r.json] [--shots <dir>] [--mutate board|header|scroll|words] [--quick]
+ *   pnpm run build:prod && npx tsx scripts/qa/play-chrome-e2e.mts [--out <dir>] [--json r.json] [--shots <dir>] [--mutate board|header|scroll|words|dupbtn] [--quick]
  *
  * 390×844 DPR2(터치) · 1366×768 · 1440×900 × /play/1-1·1-3·2-5 × 준비(첫 화면)·실패(수 없이 Run)·클리어(1-1·1-3 dev 해답).
  * `/api/**`·분석·광고 요청은 route abort(서버도 /api를 404) — 라이브 분석 요청 0. 시계는 `page.clock`으로 고정.
@@ -18,6 +18,7 @@
  *   header = 헤더 CSS 높이 60(chrome.ts 44·52 그대로) → [9] 보드 rect(보드가 아래로 밀림)
  *   scroll = html·body overflow-x:hidden + 보드 칸 뒤 2000px 띠(숨은 가로 스크롤) → [9] 가로 스크롤
  *   words  = 서버 HTML `<main>`의 <p>를 지움 → [7] W1 단어 수
+ *   dupbtn = 헤더에 'Sound again' 버튼을 더함 → [4] 첫 단어 중복(PR2 — main은 #250 뒤 이미 초록이라 변이로 확인)
  * --shots <dir>: 전후 캡처 6장면(① 1-3 첫 화면 ② 1-3 수 없이 Run 실패 ③ 2-5 수 없이 Run ④ 1-1 클리어 ⑤ 1-3 클리어 ⑥ 1-3 Dig 선택) × 3폭.
  *   같은 시계·같은 입력이라 빌드 둘을 찍어 픽셀을 비교할 수 있다(0픽셀 PR 증명·PR2·3 전후 캡처).
  */
@@ -33,22 +34,36 @@ import { LEVELS } from '../../src/lib/spill/levels'
 import type { LevelDef } from '../../src/lib/spill/level/define'
 
 type State = 'on' | 'xfail' | 'elsewhere'
-/** 수락 기준 11개(#227 코멘트 순서). PR2·3은 여기 state만 바꾼다. */
-export const ASSERTIONS: { n: number; state: State; title: string; pr?: string; where?: string }[] = [
-  { n: 1, state: 'xfail', pr: 'PR2·3', title: '보이는 글자 font-size 집합 ⊆ {12,14,17,24}, h1 ≥22' },
-  { n: 2, state: 'xfail', pr: 'PR2·3', title: 'JetBrains 요소의 글자는 숫자 정규식만' },
-  { n: 3, state: 'xfail', pr: 'PR2·3', title: '버튼은 원형(w=h ≥44, r ≥h/2)이나 pill(w>h, r ≥h/2)뿐, box-shadow ≤1층' },
-  { n: 4, state: 'xfail', pr: 'PR2', title: '보이는 버튼 접근 이름 첫 단어 중복 0' },
-  { n: 5, state: 'xfail', pr: 'PR2·3', title: '.sl-sp-main 안 /\\bpar\\b/i 가시 노드 정확히 1' },
-  { n: 6, state: 'xfail', pr: 'PR3', title: 'aside 문장 중복 0', where: 'vitest src/ui-next/play/asideDup.test.tsx(전 레벨, it.fails) + 여기서 3판 기록' },
-  { n: 7, state: 'on', title: `W1 전 판 <main> ≥${THIN.w1Min}단어(1-6·1-10은 12-03 값 319·317 바닥만 on, 320은 xfail → PR3)`, where: '여기 + check:thin(CI)' },
+/**
+ * 수락 기준(#227 코멘트 순서 + D-1203-09 추가). PR2·3은 여기 state만 바꾼다.
+ * PR2(#227 C)는 [1]·[2]·[3]·[5]·[12]를 둘로 나눴다: 'HUD 범위'(.sl-sp-main에서 결과 판 .sl-rs·대화상자 제외 — PR2 파일 SpillHud.tsx·spill.css가 그리는 것)는 on,
+ * '전체'(+ 사이드바 Field notes·결과 판 — PR3 파일)는 n에 '+'를 붙여 xfail로 남긴다(PR3이 켠다).
+ */
+export const ASSERTIONS: { n: string; state: State; title: string; pr?: string; where?: string }[] = [
+  { n: '1', state: 'on', pr: 'PR2', title: 'HUD 범위: 보이는 글자 font-size 집합 ⊆ {12,14,17,24}, h1 ≥22' },
+  { n: '1+', state: 'xfail', pr: 'PR3', title: '전체(<main> — 사이드바·결과 판 포함): 글자 ⊆ {12,14,17,24}' },
+  { n: '1h', state: 'on', pr: 'PR2', title: '390 헤더 자식 bbox ⊆ 헤더 44(눈썹·h1 한 줄, D-1203-09 명세 정정)' },
+  { n: '2', state: 'on', pr: 'PR2', title: 'HUD 범위: JetBrains 요소의 글자는 숫자 정규식만' },
+  { n: '2+', state: 'xfail', pr: 'PR3', title: '전체: JetBrains 요소의 글자는 숫자 정규식만' },
+  { n: '3', state: 'on', pr: 'PR2', title: 'HUD 범위: 버튼은 원형(w=h ≥44, r ≥h/2)이나 pill(w>h, r ≥h/2)뿐, box-shadow ≤1층' },
+  { n: '3+', state: 'xfail', pr: 'PR3', title: '전체(결과 판 버튼 포함): 원형·pill뿐, box-shadow ≤1층' },
+  { n: '4', state: 'on', pr: 'PR2', title: '보이는 버튼 접근 이름 첫 단어 중복 0(전체)' },
+  { n: '5', state: 'on', pr: 'PR2', title: 'HUD 범위(준비·실패): .sl-sp-main 안 /\\bpar\\b/i 가시 노드 정확히 1' },
+  { n: '5+', state: 'xfail', pr: 'PR3', title: '전체(클리어 결과 판 포함): .sl-sp-main 안 par 가시 노드 정확히 1' },
+  { n: '6', state: 'xfail', pr: 'PR3', title: 'aside 문장 중복 0', where: 'vitest src/ui-next/play/asideDup.test.tsx(전 레벨, it.fails) + 여기서 3판 기록' },
+  { n: '7', state: 'on', title: `W1 전 판 <main> ≥${THIN.w1Min}단어(1-6·1-10은 12-03 값 319·317 바닥만 on, 320은 xfail → PR3)`, where: '여기 + check:thin(CI)' },
   // 12-03 main에서 이미 3폭 통과(결과 판 v3) — PR3(결과 판 정리)이 깨지 않게 지금 켠다
-  { n: 8, state: 'on', title: '1-1 클리어: 별과 Next 1개가 보이고 Next의 elementFromPoint가 자기 자신' },
-  { n: 9, state: 'on', title: '보드 rect 정확값·진행 줄/도구 줄 = 예산(준비·실패; 클리어는 변환 전 레이아웃 크기) + 숨은 가로 스크롤 0(전 상태)' },
-  { n: 10, state: 'elsewhere', title: 'chrome.ts hudDims 표(390·360·375·414·1366·1440) 불변', where: 'vitest src/ui-next/spill/chrome.test.ts' },
-  { n: 11, state: 'elsewhere', title: '하네스 계약 15/15', where: 'pnpm qa:blind:selftest · vitest scripts/qa/blind' },
+  { n: '8', state: 'on', title: '1-1 클리어: 별과 Next 1개가 보이고 Next의 elementFromPoint가 자기 자신' },
+  { n: '9', state: 'on', title: '보드 rect 정확값·진행 줄/도구 줄 = 예산(준비·실패; 클리어는 변환 전 레이아웃 크기) + 숨은 가로 스크롤 0(전 상태)' },
+  { n: '10', state: 'elsewhere', title: 'chrome.ts hudDims 표(390·360·375·414·1366·1440) 불변', where: 'vitest src/ui-next/spill/chrome.test.ts' },
+  { n: '11', state: 'elsewhere', title: '하네스 계약 15/15', where: 'pnpm qa:blind:selftest · vitest scripts/qa/blind' },
+  // D-1203-09 재질 정리(PR2 둘째 커밋)
+  { n: '12', state: 'xfail', pr: 'PR2', title: 'HUD 범위: box-shadow ≤2층(보드 액자 .sl-sp-glass만 ≤3), border-radius 값 ≤5종' },
+  { n: '12+', state: 'xfail', pr: 'PR3', title: '전체(결과 판 포함): box-shadow ≤2층, border-radius 값 ≤5종' },
+  { n: '12i', state: 'on', pr: 'PR2', title: 'HUD 아이콘(svg) 렌더 높이 20 하나 + 스프라이트 아이콘 stroke 2·round' },
 ]
 const STATE = new Map(ASSERTIONS.map((a) => [a.n, a.state]))
+type N = string | number
 
 const argv = process.argv.slice(2)
 const opt = (k: string, d: string) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d)
@@ -78,11 +93,12 @@ const MUT_CSS: Record<string, string> = {
 }
 
 // ---------- 결과 모음 ----------
-const results: { n: number; state: State; name: string; ok: boolean; detail: string }[] = []
+const results: { n: string; state: State; name: string; ok: boolean; detail: string }[] = []
 const fails: string[] = []
-const xpass = new Set<number>()
-const xfailSeen = new Set<number>()
-const check = (n: number, name: string, ok: boolean, detail = '', force?: State) => {
+const xpass = new Set<string>()
+const xfailSeen = new Set<string>()
+const check = (nn: N, name: string, ok: boolean, detail = '', force?: State) => {
+  const n = String(nn)
   const state = force ?? STATE.get(n) ?? 'on'
   results.push({ n, state, name, ok, detail })
   const tag = ok ? (state === 'xfail' ? 'XPASS' : 'OK   ') : state === 'xfail' ? 'xfail' : 'FAIL '
@@ -138,6 +154,14 @@ async function open(view: View, path: string) {
   await page.goto(BASE + path, { waitUntil: 'load' })
   await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
   await page.clock.runFor(3000)
+  // [4] 오답 검사: 헤더에 'Sound'로 시작하는 보이는 버튼을 하나 더(main은 #250 뒤 이미 중복 0이라 이 변이로 빨간지 본다)
+  if (MUTATE === 'dupbtn')
+    await page.evaluate(() => {
+      const b = document.createElement('button')
+      b.setAttribute('aria-label', 'Sound again')
+      b.textContent = '♪'
+      document.querySelector('.sl-sp-hdr')?.appendChild(b)
+    })
   return { ctx, page }
 }
 
@@ -177,27 +201,89 @@ async function measure(page: any) {
       if (typeof (el as any).checkVisibility === 'function' && !(el as any).checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false
       return !el.closest('[hidden],[inert],[aria-hidden="true"]')
     }
+    // 눈에 보이는가(PR2 HUD 범위 행) — aria-hidden 장식(눈썹·아이콘)도 화면에 그려지면 센다
+    const seen = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      if (r.width === 0 || r.height === 0) return false
+      if (typeof (el as any).checkVisibility === 'function' && !(el as any).checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false
+      return !el.closest('[hidden],[inert]')
+    }
+    // HUD 범위(PR2): .sl-sp-main 안에서 결과 판(.sl-rs)·대화상자 밖 — SpillHud.tsx·spill.css가 그리는 것
+    const spMain = document.querySelector('.sl-sp-main')
+    const inHud = (el: Element) => !!spMain?.contains(el) && !el.closest('.sl-rs, [role=dialog]')
     // 1·2·5: 보이는 글자 노드
     const sizes: Record<string, number> = {}
     const mono: string[] = []
     const par: string[] = []
+    const hudSizes: Record<string, number> = {}
+    const hudMono: string[] = []
+    const hudPar: string[] = []
     const walk = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT)
-    const spMain = document.querySelector('.sl-sp-main')
     while (walk.nextNode()) {
       const t = walk.currentNode as Text
       const el = t.parentElement
       const txt = (t.textContent ?? '').trim()
-      if (!el || !txt || !vis(el)) continue
+      if (!el || !txt || !seen(el)) continue
+      const aria = vis(el)
       const rg = document.createRange()
       rg.selectNodeContents(t)
       const rr = rg.getBoundingClientRect()
       if (rr.width === 0 || rr.height === 0) continue
       const cs = getComputedStyle(el)
       const fs = String(Math.round(parseFloat(cs.fontSize) * 100) / 100)
-      sizes[fs] = (sizes[fs] ?? 0) + 1
-      if (/JetBrains/i.test(cs.fontFamily.split(',')[0])) mono.push(txt)
-      if (spMain?.contains(el) && /\bpar\b/i.test(txt)) par.push(txt)
+      const isMono = /JetBrains/i.test(cs.fontFamily.split(',')[0])
+      if (aria) {
+        sizes[fs] = (sizes[fs] ?? 0) + 1
+        if (isMono) mono.push(txt)
+        if (spMain?.contains(el) && /\bpar\b/i.test(txt)) par.push(txt)
+      }
+      if (inHud(el)) {
+        hudSizes[fs] = (hudSizes[fs] ?? 0) + 1
+        if (isMono) hudMono.push(txt)
+        if (/\bpar\b/i.test(txt)) hudPar.push(txt)
+      }
     }
+    // 12: 그림자 층·모서리 값(HUD 범위 / 전체 .sl-sp-main) — 보이는 요소만, 0 모서리는 세지 않는다
+    const layers = (v: string) => (v === 'none' ? 0 : v.split(/,(?![^(]*\))/).length)
+    const shadowBad: string[] = []
+    const hudShadowBad: string[] = []
+    const radii = new Set<string>()
+    const hudRadii = new Set<string>()
+    for (const el of spMain ? [spMain, ...spMain.querySelectorAll('*')] : []) {
+      if (el.closest('svg') && el.tagName.toLowerCase() !== 'svg') continue
+      if (!seen(el)) continue
+      const cs = getComputedStyle(el)
+      const n = layers(cs.boxShadow)
+      const cap = (el as HTMLElement).classList?.contains('sl-sp-glass') ? 3 : 2
+      const cls = `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className?.baseVal ?? (el as HTMLElement).className ?? '').split(' ')[0]}`
+      if (n > cap) {
+        shadowBad.push(`${cls} ${n}`)
+        if (inHud(el)) hudShadowBad.push(`${cls} ${n}`)
+      }
+      for (const v of [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius]) {
+        if (parseFloat(v) === 0) continue
+        radii.add(v)
+        if (inHud(el)) hudRadii.add(v)
+      }
+    }
+    // 12i: HUD 아이콘 — 크롬(헤더·목표 띠·트레이)의 보이는 svg 렌더 높이, <use> 스프라이트 획 굵기·끝. 보드 위 온보딩 손(overlay)은 크롬이 아니다
+    const icons = [...(spMain?.querySelectorAll('.sl-sp-hdr svg, .sl-sp-strip svg, .sl-sp-tray svg') ?? [])].filter((e) => inHud(e) && seen(e))
+    const iconBad = icons.map((e) => ({ c: String(e.getAttribute('class') ?? e.querySelector('use')?.getAttribute('href') ?? 'svg'), h: Math.round(e.getBoundingClientRect().height * 10) / 10 })).filter((x) => Math.abs(x.h - 20) > 0.5).map((x) => `${x.c} ${x.h}`)
+    const strokeBad: string[] = []
+    for (const u of icons.flatMap((e) => [...e.querySelectorAll('use')])) {
+      const id = (u.getAttribute('href') ?? '').slice(1)
+      const sym = id ? document.getElementById(id) : null
+      for (const sh of sym ? [...sym.querySelectorAll('[stroke]')] : []) {
+        if (sh.getAttribute('stroke-width') !== '2' || sh.getAttribute('stroke-linecap') !== 'round' || sh.getAttribute('stroke-linejoin') !== 'round') strokeBad.push(id)
+      }
+    }
+    // 1h: 헤더 자식 bbox ⊆ 헤더
+    const hdr = document.querySelector('.sl-sp-hdr')
+    const hr = hdr?.getBoundingClientRect()
+    // 제목 칸(눈썹·배지·h1)의 보이는 글자가 h1 한 줄 안에 — 눈썹을 h1 위에 쌓으면 빨강(D-1203-09 '눈썹을 h1과 같은 줄에')
+    const h1r = document.querySelector('h1')?.getBoundingClientRect()
+    const titleRow = [...document.querySelectorAll('.sl-sp-titles *')].filter((e) => seen(e) && e.children.length === 0 && (e.textContent ?? '').trim()).map((e) => [e, e.getBoundingClientRect()] as const).filter(([, r]) => !h1r || r.top < h1r.top - 0.5 || r.bottom > h1r.bottom + 0.5).map(([e, r]) => `'${(e.textContent ?? '').trim().slice(0, 20)}' ${r.top.toFixed(1)}~${r.bottom.toFixed(1)}`)
+    const hdrOut = hdr && hr ? [...hdr.querySelectorAll('*')].filter((e) => seen(e) && !e.closest('[role=dialog]')).map((e) => [e, e.getBoundingClientRect()] as const).filter(([, r]) => r.top < hr.top - 0.5 || r.bottom > hr.bottom + 0.5).map(([e, r]) => `${e.tagName.toLowerCase()}.${String((e as HTMLElement).className?.baseVal ?? (e as HTMLElement).className ?? '').split(' ')[0]} ${r.top.toFixed(1)}~${r.bottom.toFixed(1)}`) : ['헤더 없음']
     const h1 = document.querySelector('h1')
     const h1Size = h1 ? parseFloat(getComputedStyle(h1).fontSize) : 0
     // 3·4·8: 보이는 버튼
@@ -212,7 +298,8 @@ async function measure(page: any) {
       const cx = r.left + r.width / 2
       const cy = r.top + r.height / 2
       const hit = cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight ? document.elementFromPoint(cx, cy) : null
-      return { name, next: b.hasAttribute('data-rs-next') || /^Next\b/.test(name), cls: String((b as HTMLElement).className || ''), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, radius: Math.round(radius * 10) / 10, shadow, self: !!hit && (hit === b || b.contains(hit)) }
+      const hitCls = hit && !(hit === b || b.contains(hit)) ? `${hit.tagName.toLowerCase()}.${String((hit as HTMLElement).className?.baseVal ?? (hit as HTMLElement).className ?? '').split(' ')[0]}` : ''
+      return { hud: inHud(b), hitCls, name, next: b.hasAttribute('data-rs-next') || /^Next\b/.test(name), cls: String((b as HTMLElement).className || ''), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, radius: Math.round(radius * 10) / 10, shadow, self: !!hit && (hit === b || b.contains(hit)) }
     })
     // 6: aside 문장
     const aside = document.querySelector('.sl-sp-aside') as HTMLElement | null
@@ -241,7 +328,7 @@ async function measure(page: any) {
       .filter(([, e]) => !!e)
       .map(([s, e]) => ({ s, sw: e!.scrollWidth, cw: e!.clientWidth }))
     const hscroll = scrollers.filter((x) => x.sw > Math.max(x.cw, x.s === 'html' || x.s === 'body' ? cw : x.cw) + 1).map((x) => `${x.s} ${x.sw}/${x.cw}`)
-    return { sizes, h1Size, h1Text: h1?.textContent ?? '', mono, par, btns, dupSentences, stars, board, boardLayout, lineBudget, toolsBudget, hscroll, docScroll: { sw: document.documentElement.scrollWidth, cw } }
+    return { sizes, hudSizes, h1Size, h1Text: h1?.textContent ?? '', h1Name: h1?.textContent?.replace(/\s+/g, ' ').trim() ?? '', mono, hudMono, par, hudPar, shadowBad, hudShadowBad, radii: [...radii], hudRadii: [...hudRadii], iconBad, strokeBad: [...new Set(strokeBad)], hdrH: hr?.height ?? 0, hdrOut, titleRow, btns, dupSentences, stars, board, boardLayout, lineBudget, toolsBudget, hscroll, docScroll: { sw: document.documentElement.scrollWidth, cw } }
   })
 }
 
@@ -253,20 +340,39 @@ const raw: Record<string, M> = {}
 function judge(view: View, id: string, st: string, m: M) {
   const tag = `${view.name} ${id} ${st}`
   raw[tag] = m
-  const bad = Object.keys(m.sizes).filter((s) => !ALLOWED.has(s))
-  check(1, `${tag} 글자 단 ⊆ {12,14,17,24}·h1 ≥22`, bad.length === 0 && m.h1Size >= 22, `단 ${Object.keys(m.sizes).sort((a, b) => +a - +b).join('/')} (${Object.keys(m.sizes).length}단) · h1 ${m.h1Size}`)
-  const monoBad = m.mono.filter((t: string) => !NUMERIC.test(t))
-  check(2, `${tag} mono 글자 = 숫자만`, monoBad.length === 0, monoBad.slice(0, 6).join(' | '))
-  const shapeBad = m.btns.filter((b: M['btns'][number]) => {
-    const round = Math.abs(b.w - b.h) < 1 && b.w >= 44 && b.radius >= b.h / 2 - 0.5
-    const pill = b.w > b.h && b.radius >= b.h / 2 - 0.5
-    return !(round || pill) || b.shadow > 1
-  })
-  check(3, `${tag} 버튼 원형·pill뿐, 그림자 ≤1층`, shapeBad.length === 0, `${shapeBad.length}/${m.btns.length}: ` + shapeBad.slice(0, 5).map((b: M['btns'][number]) => `${b.name || b.cls} ${b.w}×${b.h} r${b.radius} sh${b.shadow}`).join(', '))
-  const first = m.btns.map((b: M['btns'][number]) => b.name.split(/[\s,(·]/)[0]).filter(Boolean)
+  type B = M['btns'][number]
+  const sizeRow = (n: string, label: string, sz: Record<string, number>) => {
+    const bad = Object.keys(sz).filter((s) => !ALLOWED.has(s))
+    check(n, `${tag} ${label}글자 단 ⊆ {12,14,17,24}·h1 ≥22`, bad.length === 0 && m.h1Size >= 22, `단 ${Object.keys(sz).sort((a, b) => +a - +b).join('/')} (${Object.keys(sz).length}단) · h1 ${m.h1Size}`)
+  }
+  sizeRow('1', 'HUD ', m.hudSizes)
+  sizeRow('1+', '전체 ', m.sizes)
+  if (view.name === '390')
+    check('1h', `${tag} 헤더 ${m.hdrH} 자식 bbox ⊆ 헤더 · 제목 글자 h1 한 줄 · h1 '${m.h1Name}'`, m.hdrOut.length === 0 && Math.abs(m.hdrH - 44) < 0.5 && m.titleRow.length === 0 && m.h1Name.startsWith(`${id} `), [...m.hdrOut, ...m.titleRow].slice(0, 4).join(', '))
+  const monoRow = (n: string, label: string, list: string[]) => {
+    const monoBad = list.filter((t: string) => !NUMERIC.test(t))
+    check(n, `${tag} ${label}mono 글자 = 숫자만`, monoBad.length === 0, monoBad.slice(0, 6).join(' | '))
+  }
+  monoRow('2', 'HUD ', m.hudMono)
+  monoRow('2+', '전체 ', m.mono)
+  const shapeRow = (n: string, label: string, list: B[]) => {
+    const shapeBad = list.filter((b: B) => {
+      const round = Math.abs(b.w - b.h) < 1 && b.w >= 44 && b.radius >= b.h / 2 - 0.5
+      const pill = b.w > b.h && b.radius >= b.h / 2 - 0.5
+      return !(round || pill) || b.shadow > 1
+    })
+    check(n, `${tag} ${label}버튼 원형·pill뿐, 그림자 ≤1층`, shapeBad.length === 0, `${shapeBad.length}/${list.length}: ` + shapeBad.slice(0, 5).map((b: B) => `${b.name || b.cls} ${b.w}×${b.h} r${b.radius} sh${b.shadow}`).join(', '))
+  }
+  shapeRow('3', 'HUD ', m.btns.filter((b: B) => b.hud))
+  shapeRow('3+', '전체 ', m.btns)
+  const first = m.btns.map((b: B) => b.name.split(/[\s,(·]/)[0]).filter(Boolean)
   const dup = [...new Set(first.filter((n: string, i: number) => first.indexOf(n) !== i))]
   check(4, `${tag} 버튼 이름 첫 단어 중복 0`, dup.length === 0, dup.join(', '))
-  check(5, `${tag} .sl-sp-main 'par' 가시 노드 = 1`, m.par.length === 1, `${m.par.length}: ${m.par.slice(0, 4).join(' | ')}`)
+  if (st !== '클리어') check('5', `${tag} HUD 'par' 가시 노드 = 1`, m.hudPar.length === 1, `${m.hudPar.length}: ${m.hudPar.slice(0, 4).join(' | ')}`)
+  check('5+', `${tag} .sl-sp-main 'par' 가시 노드 = 1`, m.par.length === 1, `${m.par.length}: ${m.par.slice(0, 4).join(' | ')}`)
+  check('12', `${tag} HUD 그림자 ≤2층(액자 ≤3)·모서리 ≤5종`, m.hudShadowBad.length === 0 && m.hudRadii.length <= 5, `그림자 초과 ${m.hudShadowBad.slice(0, 4).join(', ') || 0} · 모서리 ${m.hudRadii.length}종 ${m.hudRadii.join(' ')}`)
+  check('12+', `${tag} 전체 그림자 ≤2층·모서리 ≤5종`, m.shadowBad.length === 0 && m.radii.length <= 5, `그림자 초과 ${m.shadowBad.slice(0, 4).join(', ') || 0} · 모서리 ${m.radii.length}종 ${m.radii.join(' ')}`)
+  check('12i', `${tag} HUD 아이콘 높이 20·stroke 2 round`, m.iconBad.length === 0 && m.strokeBad.length === 0, `높이 ≠20: ${m.iconBad.slice(0, 5).join(', ') || 0} · 획: ${m.strokeBad.join(' ') || 0}`)
   check(6, `${tag} aside 문장 중복 0`, m.dupSentences.length === 0, m.dupSentences.slice(0, 3).join(' | '))
   const b = m.board
   const near = (a: number, e: number) => Math.abs(a - e) < 0.5
@@ -320,11 +426,13 @@ for (const view of VIEWS) {
       const cleared = await until(page, clearedJs, 500, 90_000)
       if (!cleared) check(0, `${view.name} ${id} dev 해답 → 클리어 도달`, false)
       await page.clock.runFor(1500)
+      // 390 결과 시트의 올라옴(CSS 전환)은 실제 시간으로 돈다(page.clock 밖) — 부하가 크면 시트가 아직 화면 아래라 [8]이 흔들렸다(main에서도 재현)
+      await page.waitForTimeout(600)
       const m = await measure(page)
       judge(view, id, '클리어', m)
       if (id === '1-1') {
         const next = m.btns.filter((b: M['btns'][number]) => b.next)
-        check(8, `${view.name} 1-1 클리어: 별 보임·Next 1개·elementFromPoint = Next`, m.stars > 0 && next.length === 1 && next[0].self, `별 ${m.stars} · Next ${next.length}(${next.map((b: M['btns'][number]) => `${b.cls} self=${b.self}`).join(', ')})`)
+        check(8, `${view.name} 1-1 클리어: 별 보임·Next 1개·elementFromPoint = Next`, m.stars > 0 && next.length === 1 && next[0].self, `별 ${m.stars} · Next ${next.length}(${next.map((b: M['btns'][number]) => `${b.cls} self=${b.self}${b.hitCls ? ` 덮은 것 ${b.hitCls}` : ''}`).join(', ')})`)
       }
       await shot(page, `${view.name}-s${id === '1-1' ? '4' : '5'}-${id}-clear`)
       await ctx.close()

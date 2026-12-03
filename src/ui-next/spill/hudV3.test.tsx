@@ -83,7 +83,7 @@ describe('② 별 조건 상태 to 별 모양', () => {
     const s = c.getState()
     const conds = starConds({ phase: s.phase, gemsGot: s.gems.filter(Boolean).length, gemTotal: s.gems.length, moves: s.moves, ticks: s.tick, par: s.par ?? null })
     expect(conds[0].state).toBe('got')
-    const html = renderToStaticMarkup(<StarConds conds={conds} wide={false} />)
+    const html = renderToStaticMarkup(<StarConds conds={conds} />)
     expect(html).toMatch(/data-star="clear" data-state="got"[\s\S]*?sl-sp-star-face/)
   })
   it('모양이 다르다: open = 윤곽 1개, got = 채운 면 + 그늘 + 깎은 윗면(#168), lost = 음각 윤곽 + 빗금(#168, 색만 바꾸기 금지)', () => {
@@ -104,10 +104,11 @@ describe('② 별 조건 상태 to 별 모양', () => {
     expect(l).toContain('sl-sp-star-lost-lo')
     expect(css).toMatch(/\.sl-sp-star-lost-lo \{[^}]*stroke:/)
   })
-  it('칩에 상태 이름이 접근 이름으로(색·모양을 못 보는 사람)', () => {
-    const html = renderToStaticMarkup(<StarConds conds={starConds({ ...base, phase: 'run', moves: 3 })} wide />)
+  it('별 묶음: 상태 이름은 접근 이름으로만(글자 없음, #227 PR2 — Par 숫자는 진행 줄 한 곳)', () => {
+    const html = renderToStaticMarkup(<StarConds conds={starConds({ ...base, phase: 'run', moves: 3 })} />)
     expect(html).toContain('Par: 1 move in 4.7s, missed this run')
-    expect(html).toContain('Par<span class="sl-sp-star-d"> 1/4.7s</span>')
+    // 보이는 글자 0: 태그를 지우면 빈 문자열
+    expect(html.replace(/<[^>]+>/g, '').trim()).toBe('')
   })
 })
 
@@ -118,28 +119,20 @@ describe('③ 크기·재질 규칙(CSS 정적 검사 — 실측은 PR의 390 e2
     if (!m) throw new Error(`no rule ${sel}`)
     return m[1]
   }
-  it('별 조건 글자 ≥13px(라벨·par 조건 둘 다)', () => {
-    for (const sel of ['.sl-sp-star-l', '.sl-sp-star-d']) {
-      const px = Number(rule(sel).match(/font-size:\s*(\d+)px/)![1])
-      expect(px, sel).toBeGreaterThanOrEqual(13)
-    }
+  it('HUD 글자는 /play 4단 토큰만(#227 PR2 — 13·15·19px 같은 중간 값 0)', () => {
+    for (const sel of ['.sl-sp-goal-v', '.sl-sp-prog', '.sl-sp-l1', '.sl-sp-l2', '.sl-sp-verb', '.sl-sp-eyebrow', '.sl-sp-title'])
+      expect([...css.matchAll(new RegExp(`\\n${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join(''), sel).toMatch(/font-size:\s*var\(--sl-play-fs-(cap|body|lead|title)\)/)
   })
-  it('Undo·Retry·속도 돌 지름 ≥48(누름 ≥44), 비활성은 opacity 없이 소켓 모양', () => {
-    const t = rule('.sl-sp-tool')
-    expect(Number(t.match(/\bwidth:\s*(\d+)px/)![1])).toBeGreaterThanOrEqual(48)
-    expect(Number(t.match(/\bheight:\s*(\d+)px/)![1])).toBeGreaterThanOrEqual(48)
-    const off = rule('.sl-sp-tool:disabled')
-    expect(off).not.toMatch(/opacity/)
-    expect(off).toMatch(/box-shadow:\s*var\(--sp-sunk\)/)
-    // 솟은 돌의 아랫턱(0 2px 0 …)이 비활성에는 없다 = 모양이 바뀐다
-    expect(off).not.toMatch(/--sp-stone-lift/)
+  it('Undo·Reset·속도 비활성은 opacity 없이 점선 테(controls.css .sl-btn-round:disabled)', () => {
+    const controls = readFileSync('src/ui-next/spill/controls.css', 'utf8')
+    expect(controls).toMatch(/\.sl-btn-round:disabled \{[^}]*border: 1px dashed/)
+    expect(rule('.sl-sp-tool:disabled')).not.toMatch(/opacity/)
   })
-  it('누름 면에 기본 베이지 알약(var(--sl-lift)·bone-2 면) 없음', () => {
-    expect(css).not.toMatch(/var\(--sl-lift\)/)
-    for (const sel of ['.sl-sp-tool', '.sl-sp-verb', '.sl-sp-hdr .sl-icon-btn']) expect(rule(sel), sel).not.toMatch(/--sl-bone-2/)
+  it('누름 면 그림자는 한 겹(--sl-lift·--sl-lift-ember) — 다층 돌 그림자(--sp-stone-lift) 0', () => {
+    for (const sel of ['.sl-sp-verb', '.sl-sp-run', '.sl-sp-hintbtn', '.sl-sp-icon,\n.sl-sp-hdr .sl-icon-btn']) expect(rule(sel), sel).not.toMatch(/--sp-stone-lift/)
   })
   it('World · Room 위 줄', () => {
-    expect(worldRoom('1-3')).toBe('World 1 · Room 3')
+    expect(worldRoom('1-3')).toBe('World 1 · Flow · Room 3')
     expect(worldRoom('No.42')).toBe('No.42')
     expect(worldRoom(null)).toBeNull()
   })

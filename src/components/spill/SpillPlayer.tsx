@@ -737,7 +737,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           goals={dockRows(s, level).map((r, k) => (dryRows.includes(k) ? { ...r, dry: true } : r))}
           gems={{ got: gemGot, total: gemTotal }}
           stars={{ phase: s.phase, gemsGot: gemGot, gemTotal, moves: s.moves, ticks: s.tick, par: s.par ?? null }}
-          progress={showMovesFor(level.id) ? { moves: s.moves, par: s.par, over: parts.movesOver || parts.timeOver } : null}
+          // Par 숫자는 진행 줄 한 곳(#227 PR2 — HUD Par 칩 삭제). 수를 숨기는 판(1-1·1-2)도 Par는 보인다(moves만 null)
+          progress={{ moves: showMovesFor(level.id) ? s.moves : null, par: s.par, over: parts.movesOver || parts.timeOver }}
           message={message ? { text: message, tone: failText && message === failText ? 'fail' : 'info' } : null}
           plate={plate}
           // 헤더 Solution(#187 ①): 문 수치는 그대로(coach.ts) — 토스트가 잠깐 뜰 때 헤더 버튼이 깜박이지 않게 hintText 기준
