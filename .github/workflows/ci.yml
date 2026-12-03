@@ -156,6 +156,8 @@ jobs:
       # deploy 스크립트와 같은 prod 빌드(build:prod — 컷오버 P12부터 새 셸, READ_ONLY·NOINDEX 비움) → 광고·색인·UI 검사
       - run: pnpm run build:prod
       - run: node scripts/verify-ads.mjs
+      # 얇은 페이지(D-1202-09 #205): sitemap 전 URL <main>·<h1> 1개, 300단어 미만 ≤3, 홈 ≥350, 레벨 화면 Jaccard ≤0.35(>0.30 경고)
+      - run: pnpm check:thin
       # 갤러리 API 종단 검사(CLAUDE.md 검증 절): 로컬 D1에 스키마를 깔고 wrangler dev --local로 워커+out/을 띄운다.
       - name: 로컬 D1 스키마
         run: |
