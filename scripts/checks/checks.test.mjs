@@ -8,7 +8,7 @@ import { LIMITS, checkBudget, findModelNames, run } from './docs-budget.mjs'
 import { parseOwnerReply, validateOpenDecisions } from './decisions.mjs'
 import {
   classifyHighRisk, findOverlaps, gateDecision, overlapComment, OVERLAP_MARKER,
-  FREEZE_FILE, parseFreeze, previewLockDecision, renderDecision, renderExceptions,
+  FREEZE_FILE, changedPaths, parseFreeze, previewLockDecision, renderDecision, renderExceptions,
 } from './pr-guard.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -159,6 +159,8 @@ describe('pr-guard: 고위험 분류·관문·겹침', () => {
       'src/lib/spill/levels/w1/index.ts — 레벨 id 목록(기존 id 변경·삭제)',
     ])
     expect(classifyHighRisk([{ filename: 'scripts/checks/pr-guard.mjs' }, { filename: '.github/workflows/pr-guard.yml' }])).toHaveLength(2)
+    expect(classifyHighRisk([{ filename: '.github/workflows/render-guard.yml' }])).toHaveLength(1)
+    expect(classifyHighRisk([{ filename: '.github/blind-freeze' }])[0]).toMatch(/블라인드 동결 표식/)
     expect(classifyHighRisk([{ filename: 'docs/x.md', previous_filename: '.claude/team/charter.md' }])[0]).toMatch(/^\.claude\/team\/charter\.md/)
   })
 
@@ -216,6 +218,15 @@ describe('pr-guard: 렌더·크롬 동결(#231)', () => {
     expect(pr(PR2).ok).toBe(true)
     expect(pr(['src/lib/spill/render/render.test.ts']).ok).toBe(true)
     expect(pr(['src/lib/spill/x.ts', 'src/lib/spill/render/old.ts']).ok).toBe(false)
+    // 이름 변경으로 render 밖으로 빼도 이전 이름(previous_filename)으로 잡는다(PR files API 형식)
+    expect(changedPaths([{ filename: 'src/lib/spill/moved.ts', previous_filename: 'src/lib/spill/render/board.ts' }, 'a.ts'])).toEqual(['src/lib/spill/moved.ts', 'src/lib/spill/render/board.ts', 'a.ts'])
+    expect(pr([{ filename: 'src/lib/spill/moved.ts', previous_filename: 'src/lib/spill/render/board.ts' }]).ok).toBe(false)
+    expect(pr([{ filename: 'src/ui-next/home/moved.css', previous_filename: 'src/ui-next/spill/spill.css' }], { freeze: ON }).ok).toBe(false)
+  })
+
+  it('테스트 제외는 확장자에 고정 — 제품 코드가 import할 수 있는 test 데이터·__tests__ 픽스처는 센다', () => {
+    for (const f of ['src/ui-next/spill/a.test.tsx', 'src/ui-next/spill/a.spec.ts', 'src/lib/spill/render/a.test.mjs']) expect(pr([f], { freeze: ON }).ok, f).toBe(true)
+    for (const f of ['src/ui-next/spill/palette.test.data.ts', 'src/lib/spill/render/__tests__/fixture.ts']) expect(pr([f], { freeze: ON }).ok, f).toBe(false)
   })
 
   it('동결 켜짐: render·크롬 경로는 라벨·판독/버그 예외로도 실패, zero-pixel 줄만 통과', () => {
@@ -225,15 +236,28 @@ describe('pr-guard: 렌더·크롬 동결(#231)', () => {
     const r = pr(['src/lib/spill/render/board.ts'], { freeze: ON, labels: ['render-card'], body: 'render-exception: bugfix' })
     expect(r.ok).toBe(false)
     expect(r.why).toMatch(/동결/)
-    expect(pr(PR2, { freeze: ON, body: 'render-exception: zero-pixel' }).ok).toBe(true)
-    // 줄이 따로 있어야 한다(문장 속 언급은 예외가 아니다)
-    expect(pr(PR2, { freeze: ON, body: '여기서는 render-exception: zero-pixel 을 쓰지 않는다' }).ok).toBe(false)
+    // zero-pixel은 본문 줄 + 리뷰어 render-zero-pixel 라벨이 함께 있어야 통과(둘 중 하나만은 실패)
+    const ZP = 'render-exception: zero-pixel'
+    expect(pr(PR2, { freeze: ON, body: ZP, labels: ['render-zero-pixel'] }).ok).toBe(true)
+    expect(pr(PR2, { freeze: ON, body: ZP }).why).toMatch(/render-zero-pixel 라벨이 없다/)
+    expect(pr(PR2, { freeze: ON, body: ZP }).ok).toBe(false)
+    expect(pr(PR2, { freeze: ON, labels: ['render-zero-pixel'] }).ok).toBe(false)
+    // 줄이 따로 있어야 하고, HTML 주석·코드 펜스 안의 줄은 세지 않는다
+    const L = ['render-zero-pixel']
+    expect(pr(PR2, { freeze: ON, labels: L, body: '여기서는 render-exception: zero-pixel 을 쓰지 않는다' }).ok).toBe(false)
+    expect(pr(PR2, { freeze: ON, labels: L, body: `요약\n<!--\n${ZP}\n-->\n끝` }).ok).toBe(false)
+    expect(pr(PR2, { freeze: ON, labels: L, body: `요약\n\`\`\`\n${ZP}\n\`\`\`\n끝` }).ok).toBe(false)
+    expect(pr(PR2, { freeze: ON, labels: L, body: `\`\`\`\nx\n\`\`\`\n${ZP}` }).ok).toBe(true) // 펜스 밖 줄은 센다
+    expect(renderExceptions(`<!-- ${ZP}`)).toEqual(new Set()) // 닫히지 않은 주석도 본문 끝까지 숨김
   })
 
   it('동결 켜짐: 열린 PR2·PR3는 잡고 #218·문서·테스트만 바꾼 PR은 통과', () => {
     const d2 = pr(PR2, { freeze: ON })
     expect(d2.ok).toBe(false)
-    expect(d2.hits).toEqual(['src/components/spill/SpillPlayer.tsx', 'src/ui-next/spill/SpillHud.tsx', 'src/ui-next/spill/spill.css'])
+    expect(d2.hits).toEqual(['src/components/spill/SpillPlayer.tsx', 'src/ui-next/icons/icons.ts', 'src/ui-next/spill/SpillHud.tsx', 'src/ui-next/spill/spill.css'])
+    // /play 픽셀을 같이 바꾸는 공용 자산(아이콘·토큰·폰트)도 동결, shell·home은 아니다
+    for (const f of ['public/ui-next/icons.svg', 'src/ui-next/tokens.css', 'src/ui-next/fonts.css', 'src/ui-next/fonts/a.woff2']) expect(pr([f], { freeze: ON }).ok, f).toBe(false)
+    for (const f of ['src/ui-next/shell/ShellHeader.tsx', 'src/ui-next/home/home.css']) expect(pr([f], { freeze: ON }).ok, f).toBe(true)
     expect(pr(PR3, { freeze: ON }).ok).toBe(false)
     expect(pr(PR218, { freeze: ON }).ok).toBe(true)
     expect(pr(['docs/learn/x.md', 'src/content/learn/x.ts', 'src/ui-next/spill/spill.test.tsx'], { freeze: ON }).ok).toBe(true)
@@ -246,6 +270,8 @@ describe('pr-guard: 렌더·크롬 동결(#231)', () => {
     expect(parseFreeze('')).toEqual({ renderFreeze: false, previewLock: '' })
     expect(parseFreeze('# RENDER_FREEZE=1\nRENDER_FREEZE=0\n').renderFreeze).toBe(false)
     expect(parseFreeze('RENDER_FREEZE = 1 \nPREVIEW_LOCK=card/186-level-2-8').previewLock).toBe('card/186-level-2-8')
+    // 줄 끝 주석 허용 — '1 # on'이 꺼짐으로 읽히면 안 된다
+    expect(parseFreeze('RENDER_FREEZE=1 # 12-04 대리 시작\nPREVIEW_LOCK=abcdef1  # #218')).toEqual({ renderFreeze: true, previewLock: 'abcdef1' })
     expect(renderExceptions('render-exception: Zero-Pixel\nrender-exception: bugfix')).toEqual(new Set(['zero-pixel', 'bugfix']))
   })
 

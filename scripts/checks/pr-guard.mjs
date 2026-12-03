@@ -3,9 +3,10 @@
 //   node scripts/checks/pr-guard.mjs high-risk <PR번호>  → 고위험 경로면 `high-risk` 라벨을 붙이고,
 //        `high-risk`인데 `owner-ok`·`team-2review` 라벨도 승인 리뷰 2개도 없으면 exit 1(머지 차단 표시. 필수 체크 지정은 오너 몫)
 //   node scripts/checks/pr-guard.mjs overlap <PR번호>    → 다른 열린 PR과 같은 파일을 바꾸면 경고 코멘트(exit 0)
-//   node scripts/checks/pr-guard.mjs render <PR번호>     → 렌더·크롬 경로 규칙(#231) 판정을 PR head 커밋 상태 `pr-guard/render`로 올린다
+//   node scripts/checks/pr-guard.mjs render <PR번호> [SHA] → 렌더·크롬 경로 규칙(#231) 판정을 커밋 상태 `pr-guard/render`로 올린다
 //   node scripts/checks/pr-guard.mjs render-sync         → 열린 PR 전부에 같은 판정을 다시 올린다(동결 표식이 main에서 바뀔 때)
 //   node scripts/checks/pr-guard.mjs preview-lock        → deploy-preview가 잠긴 ref 외로 dispatch되면 exit 1
+//   (render·render-sync는 .github/workflows/render-guard.yml이 main 체크아웃으로 부른다 — PR이 바꾼 판정 코드는 돌지 않는다)
 // 판정 로직은 순수 함수(classifyHighRisk·gateDecision·findOverlaps)로 두고 테스트한다. gh CLI와 GH_TOKEN·GITHUB_REPOSITORY가 필요하다.
 // 같은 파일이 minigames-hub·sandlab 두 저장소에 있다(규칙은 두 저장소의 경로 합집합).
 
@@ -29,6 +30,8 @@ const PATH_RULES = [
   [/^schema\.sql$/, 'D1 schema'],
   [/^scripts\/checks\/pr-guard\.mjs$/, 'PR 가드 판정 로직(머지 관문 자체)'],
   [/^\.github\/workflows\/pr-guard\.ya?ml$/, 'PR 가드 워크플로(머지 관문 자체)'],
+  [/^\.github\/workflows\/render-guard\.ya?ml$/, '렌더 동결 가드 워크플로(머지 관문 자체, #231)'],
+  [/^\.github\/blind-freeze$/, '블라인드 동결 표식(켜기·해제도 2중 리뷰, #231)'],
 ]
 
 const TEST_RE = /(\.test\.|\.spec\.|^e2e\/|__tests__\/)/
@@ -112,43 +115,61 @@ export const RENDER_STATUS_CONTEXT = 'pr-guard/render'
 /** 동결 표식 파일. PR이 아니라 main(기준 브랜치)에 있는 값을 읽는다 — PR이 표식을 바꿔 자기 자신을 풀 수 없다. */
 export const FREEZE_FILE = '.github/blind-freeze'
 
+/** 리뷰어가 픽셀 비교를 확인한 뒤 붙이는 라벨. 동결 중 zero-pixel 예외는 본문 줄 + 이 라벨이 함께 있어야 유효하다. */
+export const ZERO_PIXEL_LABEL = 'render-zero-pixel'
+
 const RENDER_RE = /^src\/lib\/spill\/render\// // BOARD_STYLE 기본값(render/canvas.ts) 포함
-const CHROME_RE = /^src\/(ui-next\/(spill|result|play)|components\/spill)\//
+// D-1203-10 크롬 경로 + /play 픽셀을 같이 바꾸는 공용 자산(아이콘·토큰·폰트 — 같은 결정의 '0픽셀 PR(토큰·preload)' 예외가 전제하는 범위)
+const CHROME_RE = /^(src\/(ui-next\/(spill|result|play|icons|fonts)|components\/spill)\/|src\/ui-next\/(tokens|fonts)\.css$|public\/ui-next\/icons\.svg$)/
+/** 렌더 판정에서 빼는 테스트 파일 — 확장자에 고정(제품 코드가 import할 수 있는 `x.test.data.ts`·`__tests__/fixture.ts`는 센다). */
+const RENDER_TEST_RE = /\.(test|spec)\.[cm]?[jt]sx?$/
 const EXCEPTION_RE = /^[ \t>*-]*render-exception:[ \t]*([a-z0-9-]+)[ \t]*$/gim
 /** 동결이 꺼져 있을 때 render-card 라벨 대신 통과시키는 예외(리뷰가 확인). */
 const OPEN_EXCEPTIONS = ['2-8-readability', 'bugfix']
-/** 동결 중에도 통과시키는 예외 — 0픽셀 PR(토큰·preload). 리뷰가 픽셀 비교를 확인한다. */
+/** 동결 중에도 통과시키는 예외 — 0픽셀 PR(토큰·preload). 본문 줄 + 리뷰어 라벨 ZERO_PIXEL_LABEL. */
 const FREEZE_EXCEPTION = 'zero-pixel'
 
 /** `KEY=VALUE` 줄(# 주석·빈 줄 무시)을 읽는다. 파일이 없으면 text=''로 부른다 → 동결 꺼짐·잠금 없음. */
 export function parseFreeze(text) {
   const kv = {}
   for (const raw of String(text ?? '').split('\n')) {
-    const line = raw.trim()
+    const line = raw.replace(/\s#.*$/, '').trim() // 줄 끝 주석 허용(`RENDER_FREEZE=1 # on`)
     const m = /^([A-Z_]+)\s*=\s*(.*)$/.exec(line)
     if (m && !line.startsWith('#')) kv[m[1]] = m[2].trim()
   }
   return { renderFreeze: kv.RENDER_FREEZE === '1', previewLock: kv.PREVIEW_LOCK ?? '' }
 }
 
+/** 본문의 `render-exception: <이름>` 줄. HTML 주석·코드 펜스 안의 줄은 보이지 않거나 인용이라 세지 않는다. */
 export function renderExceptions(body) {
-  return new Set([...String(body ?? '').matchAll(EXCEPTION_RE)].map((m) => m[1].toLowerCase()))
+  const visible = String(body ?? '')
+    .replace(/<!--[\s\S]*?(-->|$)/g, '')
+    .replace(/^[ \t]*(```|~~~)[\s\S]*?(^[ \t]*\1|(?![\s\S]))/gm, '')
+  return new Set([...visible.matchAll(EXCEPTION_RE)].map((m) => m[1].toLowerCase()))
+}
+
+/** PR files API 형식({filename, previous_filename}) 또는 경로 문자열 → 바뀐 경로(이전 이름 포함). */
+export function changedPaths(files) {
+  return files.flatMap((f) => (typeof f === 'string' ? [f] : [f.filename, f.previous_filename].filter(Boolean)))
 }
 
 /**
- * @param {{files: string[], labels: string[], body: string, freeze: {renderFreeze: boolean}}} pr  files = 바뀐 파일(이전 이름 포함)
+ * @param {{files: (string|{filename: string, previous_filename?: string})[], labels: string[], body: string, freeze: {renderFreeze: boolean}}} pr
  * @returns {{ok: boolean, why: string, hits: string[]}}
  */
 export function renderDecision({ files, labels, body, freeze }) {
-  const code = [...new Set(files)].filter((f) => !TEST_RE.test(f)).sort() // 테스트만 바꾸면 화면이 안 바뀐다
+  const code = [...new Set(changedPaths(files))].filter((f) => !RENDER_TEST_RE.test(f)).sort() // 테스트만 바꾸면 화면이 안 바뀐다
   const render = code.filter((f) => RENDER_RE.test(f))
   const chrome = code.filter((f) => CHROME_RE.test(f))
   const ex = renderExceptions(body)
   if (freeze.renderFreeze) {
     const hits = [...new Set([...render, ...chrome])].sort()
     if (!hits.length) return { ok: true, why: '블라인드 동결 중 — render·크롬 경로 변경 없음', hits }
-    if (ex.has(FREEZE_EXCEPTION)) return { ok: true, why: `블라인드 동결 중이지만 render-exception: ${FREEZE_EXCEPTION}(리뷰가 픽셀 비교 확인)`, hits }
-    return { ok: false, why: `블라인드 동결 중 render·크롬 경로 ${hits.length}개 변경 — 해제 뒤 머지(0픽셀이면 본문에 render-exception: ${FREEZE_EXCEPTION})`, hits }
+    const line = ex.has(FREEZE_EXCEPTION)
+    const label = labels.includes(ZERO_PIXEL_LABEL)
+    if (line && label) return { ok: true, why: `블라인드 동결 중이지만 render-exception: ${FREEZE_EXCEPTION} + ${ZERO_PIXEL_LABEL} 라벨(리뷰가 픽셀 비교 확인)`, hits }
+    const need = line ? `리뷰어 ${ZERO_PIXEL_LABEL} 라벨이 없다` : `0픽셀이면 본문 render-exception: ${FREEZE_EXCEPTION} + 리뷰어 ${ZERO_PIXEL_LABEL} 라벨`
+    return { ok: false, why: `블라인드 동결 중 render·크롬 경로 ${hits.length}개 변경 — 해제 뒤 머지(${need})`, hits }
   }
   if (!render.length) return { ok: true, why: 'render 경로 변경 없음', hits: [] }
   if (labels.includes(RENDER_CARD_LABEL)) return { ok: true, why: `${RENDER_CARD_LABEL} 라벨`, hits: render }
@@ -238,31 +259,44 @@ function readFreeze(ref = 'main') {
   }
 }
 
-function renderOne(n, freeze) {
-  const files = prFiles(n).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean))
+function renderOne(n, freeze, sha) {
   const view = gh(['pr', 'view', String(n), '-R', repo(), '--json', 'labels,body,headRefOid'])
-  const d = renderDecision({ files, labels: view.labels.map((l) => l.name), body: view.body, freeze })
-  console.log(`#${n} ${view.headRefOid.slice(0, 7)} ${d.ok ? '통과' : '실패'} — ${d.why}${d.hits.length ? `\n${d.hits.map((h) => `    ${h}`).join('\n')}` : ''}`)
+  const head = sha || view.headRefOid // render 잡은 이벤트의 head SHA를 넘긴다(실행 중 새 푸시와의 경합 방지)
+  const d = renderDecision({ files: prFiles(n), labels: view.labels.map((l) => l.name), body: view.body, freeze })
+  console.log(`#${n} ${head.slice(0, 7)} ${d.ok ? '통과' : '실패'} — ${d.why}${d.hits.length ? `\n${d.hits.map((h) => `    ${h}`).join('\n')}` : ''}`)
   const runUrl = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repo()}/actions/runs/${process.env.GITHUB_RUN_ID}` : ''
-  gh(['api', '-X', 'POST', `repos/${repo()}/statuses/${view.headRefOid}`,
+  gh(['api', '-X', 'POST', `repos/${repo()}/statuses/${head}`,
     '-f', `state=${d.ok ? 'success' : 'failure'}`, '-f', `context=${RENDER_STATUS_CONTEXT}`,
     '-f', `description=${d.why.slice(0, 140)}`, ...(runUrl ? ['-f', `target_url=${runUrl}`] : [])], { json: false })
   return d
 }
 
-function cmdRender(n) {
+function cmdRender(n, sha) {
   const base = gh(['pr', 'view', String(n), '-R', repo(), '--json', 'baseRefName']).baseRefName
   const freeze = readFreeze(base)
   console.log(`동결 표식(${base}:${FREEZE_FILE}): RENDER_FREEZE=${freeze.renderFreeze ? 1 : 0}`)
-  renderOne(n, freeze)
+  renderOne(n, freeze, sha)
 }
+
+const SYNC_LIMIT = 300
 
 function cmdRenderSync() {
   const freeze = readFreeze('main')
   console.log(`동결 표식(main:${FREEZE_FILE}): RENDER_FREEZE=${freeze.renderFreeze ? 1 : 0}`)
-  const open = gh(['pr', 'list', '-R', repo(), '--state', 'open', '--base', 'main', '--limit', '100', '--json', 'number'])
-  const bad = open.map((p) => [p.number, renderOne(p.number, freeze)]).filter(([, d]) => !d.ok)
-  console.log(`열린 PR ${open.length}개 중 실패 ${bad.length}개${bad.length ? `: ${bad.map(([n]) => `#${n}`).join(' ')}` : ''}`)
+  const open = gh(['pr', 'list', '-R', repo(), '--state', 'open', '--base', 'main', '--limit', String(SYNC_LIMIT), '--json', 'number'])
+  if (open.length >= SYNC_LIMIT) console.log(`::warning::열린 PR이 ${SYNC_LIMIT}개 이상 — 목록 밖 PR은 재판정되지 않았다`)
+  const bad = []
+  const errors = []
+  for (const p of open) {
+    try {
+      if (!renderOne(p.number, freeze).ok) bad.push(p.number)
+    } catch (e) {
+      errors.push(p.number) // 하나가 실패해도 나머지 PR 상태는 다시 쓴다
+      console.log(`::error::#${p.number} 재판정 실패: ${String(e.stderr || e.message).trim().split('\n')[0]}`)
+    }
+  }
+  console.log(`열린 PR ${open.length}개 중 실패 ${bad.length}개${bad.length ? `: ${bad.map((n) => `#${n}`).join(' ')}` : ''}, 오류 ${errors.length}개${errors.length ? `: ${errors.map((n) => `#${n}`).join(' ')}` : ''}`)
+  if (errors.length) process.exit(1) // 옛 상태가 남은 PR이 있다 — 잡을 빨강으로
 }
 
 function cmdPreviewLock() {
@@ -283,7 +317,7 @@ if (isMain) {
     console.error('사용법: pr-guard.mjs high-risk|overlap|render <PR번호> | render-sync | preview-lock')
     process.exit(2)
   } else if (cmd === 'high-risk') cmdHighRisk(n)
-  else if (cmd === 'render') cmdRender(n)
+  else if (cmd === 'render') cmdRender(n, process.argv[4])
   else if (cmd === 'overlap') cmdOverlap(n)
   else {
     console.error(`알 수 없는 명령: ${cmd}`)
