@@ -96,29 +96,28 @@ export function failCause(def: LevelDef, o: FailObs): CauseLine {
 }
 
 /**
- * 해골 실패 문장(#216, D-1203-08) — 함정마다 같은 'It reached the skull pot'이던 것을 보드에서 보이는 사실 셋으로 가른다:
- * 몇 초 만에(HUD 시계) · 게이트 상태(게이트 판) 또는 목표 진행(게이트 없는 판). 방향·좌표·명령형은 쓰지 않는다(D-1203-03 L1 = 사실).
- * 예: 'Water reached the skull pot in 1.6s, before any reached the pot' / '…in 0.5s, after the gate opened'.
+ * 해골 실패 문장(#216, D-1203-08) — 함정마다 같은 'It reached the skull pot'이던 것을 보드에서 보이는 사실로 가른다:
+ * 몇 초 만에(HUD 시계) · 놓은 얼음이 젖지 않음(헛수) · 게이트 상태(게이트 판) 또는 목표 진행(게이트 없는 판).
+ * 칩과 같은 말('hit')로, 390 메시지 판 L1 한 줄(≈40자)에 들게 짧게. 방향·좌표·명령형은 쓰지 않는다(D-1203-03 L1 = 사실).
+ * 예: 'Skull pot hit at 1.6s · pot empty' / 'Skull pot hit at 0.5s · gate open' / 'Skull pot hit at 4.8s · ice stayed dry'.
  */
 function skullText(def: LevelDef, o: FailObs, goals: { t: TargetDef; k: number; v: FailObs['targets'][number] }[]): string | null {
   if (o.tick === undefined) return null
-  const bad = def.targets.find((t) => t.kind === 'bad')
-  const mat = cap(bad?.mat ?? 'water')
-  const head = `${mat} reached the skull pot in ${formatSecs(o.tick)}`
+  const head = `Skull pot hit at ${formatSecs(o.tick)} · `
   // 놓은 얼음이 물에 안 닿았다 = 그 수가 물길을 바꾸지 않았다(아무것도 안 둔 것과 같은 실패) — 게이트·목표 사실보다 먼저
-  if (o.iceDry) return `${head}; the ice stayed dry`
+  if (o.iceDry) return `${head}ice stayed dry`
   const gates = o.gates ?? 0
   if (gates > 0) {
     const shut = Math.min(gates, o.gatesClosed)
-    if (shut === 0) return `${head}, after ${gates === 1 ? 'the gate' : gates === 2 ? 'both gates' : 'all gates'} opened`
-    if (shut === gates) return `${head}, with ${gates === 1 ? 'the gate' : 'every gate'} still shut`
-    return `${head}, with ${shut === 1 ? 'one gate' : `${shut} gates`} still shut`
+    if (shut === 0) return `${head}${gates === 1 ? 'gate' : gates === 2 ? 'both gates' : 'all gates'} open`
+    if (shut === gates) return `${head}${gates === 1 ? 'gate' : 'gates'} shut`
+    return `${head}${shut} ${shut === 1 ? 'gate' : 'gates'} shut`
   }
   const got = goals.filter((g) => g.v.best > 0 || g.v.latched)
-  if (got.length === 0) return `${head}, before any reached ${goals.length > 1 ? 'a pot' : 'the pot'}`
+  if (got.length === 0) return `${head}${goals.length > 1 ? 'pots' : 'pot'} empty`
   const g = goals.find((x) => !x.v.latched) ?? goals[0]
   const pct = Math.min(100, Math.floor((g.v.best / Math.max(1, g.v.need)) * 100))
-  return `${head}, with ${goalName(def, g.k)} at ${pct}%`
+  return `${head}${goalNames(def)[g.k].toLowerCase()} ${pct}%`
 }
 
 function count(mat: Uint8Array | Uint16Array, ids: number[]): number {

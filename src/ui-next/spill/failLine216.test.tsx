@@ -52,7 +52,7 @@ describe('#216 실패 판 data-cause', () => {
 describe('#216 Frame: 메시지 판 data-cause', () => {
   it.each([[390, 844, 2], [1366, 768, 1], [1440, 900, 1]] as const)('%s: 실패 판에 data-cause="bad"', (vw, vh, dpr) => {
     const s = new SpillController(def).getState()
-    const plate = plateView({ phase: 'failed', moves: 0, fails: 1, mode: 'play', goal: 'g', verbs: 'v', failText: 'Water reached the skull pot in 1.6s, before any reached the pot', toastText: null, hintText: null, cause: 'bad' })
+    const plate = plateView({ phase: 'failed', moves: 0, fails: 1, mode: 'play', goal: 'g', verbs: 'v', failText: 'Skull pot hit at 1.6s · pot empty', toastText: null, hintText: null, cause: 'bad' })
     const p = {
       layout: computeLayout({ vw, vh, dpr, chrome: spillChrome(vw, vh, dpr) }),
       title: { badge: '2-5', name: def.name, backHref: '/play', backLabel: 'All levels' },

@@ -232,7 +232,7 @@ export const W1_GUIDES: LevelGuide[] = [
       {
         heading: 'Reading a failed run',
         paragraphs: [
-          'Spill tells you why a run ended, and on this level there are only two answers. “Water reached the skull pot … after the gate opened” means water got into the pit before the sand had filled it, so the sand needs a head start. “Everything settled” means the scene went quiet with the pot still short, usually because the water gate stayed shut too long, so open it sooner. Either way, Retry puts you back at the start with nothing to rebuild, because there was nothing to dig in the first place.',
+          'Spill tells you why a run ended, and on this level there are only two answers. “Skull pot hit … gate open” means water got into the pit before the sand had filled it, so the sand needs a head start. “Everything settled” means the scene went quiet with the pot still short, usually because the water gate stayed shut too long, so open it sooner. Either way, Retry puts you back at the start with nothing to rebuild, because there was nothing to dig in the first place.',
           'Roughly half of all the timing pairs we simulated cleared, which makes this one of the friendlier levels once the order clicks.',
         ],
       },

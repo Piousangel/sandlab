@@ -53,24 +53,25 @@ describe('#216 ② 해골 실패 문장 — 함정마다 다르고, 보이는 �
     expect(texts.map((t) => t.cause)).toEqual(texts.map(() => 'bad'))
     expect(new Set(texts.map((t) => t.text)).size).toBe(texts.length)
   })
-  it('모양: "<재료> reached the skull pot in N.Ns, <사실>" — 방향·좌표·명령형 없음', () => {
+  it('모양: "Skull pot hit at N.Ns · <사실>"(칩과 같은 말, ≤40자 — 390 L1 한 줄) — 방향·좌표·명령형 없음', () => {
     for (const t of texts) {
-      expect(t.text).toMatch(/^Water reached the skull pot in \d+\.\ds, /)
+      expect(t.text).toMatch(/^Skull pot hit at \d+\.\ds · /)
+      expect(t.text.length).toBeLessThanOrEqual(40)
       expect(t.text).not.toMatch(/\b(left|right|up|down|above|below|tile|open the|dig|tap|try|use)\b/i)
     }
   })
   it('게이트 사실: 2-5(게이트 없음) 목표 진행 · 1-5 탭 → 열린 뒤 · 1-7 g2만 → 하나는 닫힘', () => {
     const [noGate, opened, oneShut, bothOpen] = texts
-    expect(noGate.text).toMatch(/before any reached the pot$/)
-    expect(opened.text).toMatch(/after the gate opened$/)
-    expect(oneShut.text).toMatch(/with one gate still shut$/)
-    expect(bothOpen.text).toMatch(/after both gates opened$/)
+    expect(noGate.text).toMatch(/ · pot empty$/)
+    expect(opened.text).toMatch(/ · gate open$/)
+    expect(oneShut.text).toMatch(/ · 1 gate shut$/)
+    expect(bothOpen.text).toMatch(/ · both gates open$/)
   })
   it('헛수: 2-5 얼음을 실패 순간 물과 맞닿지 않은 자리(11,10)에 → "the ice stayed dry"(아무것도 안 둔 실패와 다른 문장)', () => {
     const idle = failRun('2-5', []).atEvent!
     const wasted = failRun('2-5', [['drop', 11, 10, 11, 10, 'ice']]).atEvent!
     expect(wasted.cause).toBe('bad')
-    expect(wasted.text).toMatch(/^Water reached the skull pot in \d+\.\ds; the ice stayed dry$/)
+    expect(wasted.text).toMatch(/^Skull pot hit at \d+\.\ds · ice stayed dry$/)
     expect(wasted.text).not.toBe(idle.text)
   })
 })
