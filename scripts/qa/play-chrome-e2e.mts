@@ -19,6 +19,10 @@
  *   scroll = html·body overflow-x:hidden + 보드 칸 뒤 2000px 띠(숨은 가로 스크롤) → [9] 가로 스크롤
  *   words  = 서버 HTML `<main>`의 <p>를 지움 → [7] W1 단어 수
  *   dupbtn = 헤더에 'Sound again' 버튼을 더함 → [4] 첫 단어 중복(PR2 — main은 #250 뒤 이미 초록이라 변이로 확인)
+ *   keys   = window 캡처 단계에서 keydown 전파를 끊는다(노트 아래 배치의 Space·방향키 막기 처리기가 못 돈다) → [17] 키 스크롤
+ * --expect side|below|fill: 이 빌드의 데스크톱 노트 배치(#227 PR3b, D-1203-13 — 기본 = NEXT_PUBLIC_PLAY_DESK 또는 deskLayout.ts 기본값).
+ *   below·fill이면 [16] SEO·[17] 스크롤 위험을, fill이면 [18] 무대 채움을 켠다. PR3 빌드(6ba9ef2)에 기본값(fill)으로 돌리면 빨강 = 오답 검사.
+ * --ref <dir>: 390 스크린숏 diff 0 기준 빌드(PR3 6ba9ef2 out) — [16] '390 diff 0'. 없으면 그 행은 건너뛴다.
  * --shots <dir>: 전후 캡처 6장면(① 1-3 첫 화면 ② 1-3 수 없이 Run 실패 ③ 2-5 수 없이 Run ④ 1-1 클리어 ⑤ 1-3 클리어 ⑥ 1-3 Dig 선택) × 3폭.
  *   같은 시계·같은 입력이라 빌드 둘을 찍어 픽셀을 비교할 수 있다(0픽셀 PR 증명·PR2·3 전후 캡처).
  */
@@ -32,6 +36,7 @@ import { serve } from './lib/server.mjs'
 import { mainText, words, LIMITS as THIN, isW1Level, w1MinFor } from '../checks/thin.mjs'
 import { LEVELS } from '../../src/lib/spill/levels'
 import type { LevelDef } from '../../src/lib/spill/level/define'
+import { deskLayout, type DeskLayout } from '../../src/ui-next/spill/deskLayout'
 
 type State = 'on' | 'xfail' | 'elsewhere'
 /**
@@ -44,6 +49,17 @@ const STAGE_MIN = 0.55
 const LIGHT_MAX = 0.45
 /** [15] 보상 연출 상한 = --sl-t-reward-max */
 const REWARD_MS = 900
+/** [18] D-1203-13 ㉰: 무대 면 ≥ 뷰포트 88% · 첫 화면 L*≥85 ≤15% · L*≥95 점광원(16×16 칸이 전부 L*≥95) 0 */
+const FILL_STAGE_MIN = 0.88
+const FILL_LIGHT_MAX = 0.15
+/** [16] PR3 빌드(6ba9ef2) 서버 HTML <main> 실측 — 단어 수(check:thin 계산식)·<details>·hidden 속성 수. 노트 배치는 CSS만이라 같아야 한다 */
+const PR3_MAIN: Record<string, { words: number; details: number; hidden: number }> = {
+  '1-1': { words: 350, details: 1, hidden: 1 },
+  '1-3': { words: 339, details: 1, hidden: 1 },
+  '2-5': { words: 541, details: 1, hidden: 1 },
+}
+/** [18] 레벨 카드 폭(D-1203-13: 왼쪽·오른쪽 짝 카드 같은 폭) */
+const CARD_W: Record<string, number> = { '1366': 307, '1440': 264 }
 export const ASSERTIONS: { n: string; state: State; title: string; pr?: string; where?: string }[] = [
   { n: '1', state: 'on', pr: 'PR2', title: 'HUD 범위: 보이는 글자 font-size 집합 ⊆ {12,14,17,24}, h1 ≥22' },
   { n: '1+', state: 'on', pr: 'PR3', title: '전체(<main> — 사이드바·결과 판 포함): 글자 ⊆ {12,14,17,24}' },
@@ -70,6 +86,9 @@ export const ASSERTIONS: { n: string; state: State; title: string; pr?: string; 
   { n: '13', state: 'on', pr: 'PR2', title: '390 실패 화면: 보이는 버튼 rect ⊆ 뷰포트(1-1·1-3·2-5 + 도구 2개 판 1-5·2-8)' },
   // #227 PR3 — reviewer 3/3 공통 지적 ①('1366·1440이 웹 문서 + 작은 게임 창')·②('클리어 순간 연출 없음')를 숫자로
   { n: '14', state: 'on', pr: 'PR3', title: `데스크톱 첫 화면 = 게임 무대(D-1203-11 ⑧): 무대 면 ≥ 뷰포트 ${STAGE_MIN * 100}% · 첫 화면 L*≥85 픽셀 ≤ ${LIGHT_MAX * 100}% · 무대–사이드바 ≥24 · 카드 right ≤ 액자 left − 12 · 보드 조상 transform/filter/zoom/contain 0 · dashed 테 0 · 1440 L2·Hint 중복 0` },
+  { n: '16', state: 'on', pr: 'PR3b', title: '노트 첫 화면 아래(D-1203-13 SEO 조건): 서버 <main> 단어 수 ≥ PR3·<details>·hidden 수 = PR3 · aside 보임(높이>0)·top ≥ 뷰포트 · aside 안 order≠0·display:contents 0 · 첫 화면 <a href="#field-notes"> → aside 안 대상 · h1·목표 첫 화면 · 390 스크린숏 diff 0(--ref)' },
+  { n: '17', state: 'on', pr: 'PR3b', title: '스크롤 전환 위험(D-1203-13): 무대 하단 = 뷰포트 · 1366·1440 결과 판·실패 카드 ⊆ 뷰포트 · Space·방향키 scrollY 0 · Retry 뒤 scrollY 0 · Next 뒤 scrollY 0 · 앵커 뒤 포커스 노트 안 → Shift+Tab으로 나감 · 뒤로가기 복원 · 첫 화면 CLS 0' },
+  { n: '18', state: 'on', pr: 'PR3b', title: `㉰ 무대 채움: 무대 면 ≥ ${FILL_STAGE_MIN * 100}% · L*≥85 ≤ ${FILL_LIGHT_MAX * 100}% · L*≥95 점광원 0 · 짝 카드 같은 폭(1366 307·1440 264)·같은 top · 헤더 띠 배경 합침(무대 top 0, 헤더 52 그대로)` },
   { n: '15', state: 'on', pr: 'PR3', title: `클리어 연출: 별이 하나씩 찍히고(판 등장 때 < 3) 판 등장 + ${REWARD_MS}ms 안에 3개·완료 · 액자 뒤 햇살 애니메이션 ≤ ${REWARD_MS}ms · 데스크톱 보드 조상 transform none · reduced-motion은 애니메이션 0` },
 ]
 const STATE = new Map(ASSERTIONS.map((a) => [a.n, a.state]))
@@ -82,6 +101,10 @@ const JSON_OUT = opt('--json', '')
 const SHOTS = opt('--shots', '')
 const MUTATE = opt('--mutate', '')
 const QUICK = argv.includes('--quick')
+const EXPECT: DeskLayout = deskLayout(opt('--expect', process.env.NEXT_PUBLIC_PLAY_DESK ?? ''))
+const BELOW = EXPECT !== 'side'
+const FILL = EXPECT === 'fill'
+const REF = opt('--ref', '')
 const BLOCK = /\/api\/|cdn-cgi\/(rum|beacon)|googlesyndication|googletagmanager|google-analytics|doubleclick|adtrafficquality/
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 
@@ -100,6 +123,10 @@ const MUT_CSS: Record<string, string> = {
   board: '.sl-spill[data-desk] .sl-sp-line{height:29px!important}',
   header: '.sl-sp-hdr{height:auto!important;min-height:60px!important}',
   scroll: 'html,body{overflow-x:hidden!important}.sl-sp-stage::after{content:"";position:absolute;left:0;top:0;width:2000px;height:1px}',
+}
+/** 스크립트 변이(오답 검사) */
+const MUT_JS: Record<string, string> = {
+  keys: "addEventListener('keydown', (e) => e.stopImmediatePropagation(), true)",
 }
 
 // ---------- 결과 모음 ----------
@@ -134,12 +161,24 @@ for (const p of w1) {
   if (floor < THIN.w1Min) check(7, `${p} <main> ≥${THIN.w1Min}단어(PR3)`, n >= THIN.w1Min, `${n}`)
 }
 
+// ---------- 16: 서버 HTML <main>(노트 배치는 CSS만 — 단어·details·hidden 그대로) ----------
+if (BELOW)
+  for (const id of IDS) {
+    const html = readFileSync(join(OUT, `play/${id}.html`), 'utf8')
+    const main = html.match(/<main[\s\S]*<\/main>/)?.[0] ?? ''
+    const n = (words(mainText(html)) as string[]).length
+    const det = (main.match(/<details/g) ?? []).length
+    const hid = (main.match(/\shidden(=|\s|>)/g) ?? []).length
+    const b = PR3_MAIN[id]
+    check(16, `/play/${id} 서버 <main> 단어 ${n} ≥ PR3 ${b.words} · details ${det} = ${b.details} · hidden ${hid} = ${b.hidden}`, n >= b.words && det === b.details && hid === b.hidden)
+  }
+
 const srv = await serve(OUT, 0, { api: 'none' })
 const BASE: string = srv.base
 const browser = await launch()
-console.log(`base ${BASE} (out ${OUT})${MUTATE ? ` [mutate ${MUTATE}]` : ''}`)
+console.log(`base ${BASE} (out ${OUT}) expect ${EXPECT}${MUTATE ? ` [mutate ${MUTATE}]` : ''}`)
 
-async function open(view: View, path: string) {
+async function open(view: View, path: string, cls = false) {
   const { name: _n, board: _b, ...ctxOpt } = view
   const ctx = await browser.newContext(ctxOpt)
   await ctx.route(BLOCK, (r: { abort(): Promise<void> }) => r.abort())
@@ -150,6 +189,7 @@ async function open(view: View, path: string) {
       localStorage.setItem('spill.v1.sound', '0')
     } catch {}
   })
+  if (MUT_JS[MUTATE]) await ctx.addInitScript({ content: MUT_JS[MUTATE] })
   if (MUT_CSS[MUTATE]) {
     await ctx.addInitScript((c: string) => {
       addEventListener('DOMContentLoaded', () => {
@@ -159,6 +199,16 @@ async function open(view: View, path: string) {
       })
     }, MUT_CSS[MUTATE])
   }
+  // [17] 첫 화면 CLS — 로드 처음부터 layout-shift 합(입력 직후 제외)
+  if (cls)
+    await ctx.addInitScript(() => {
+      ;(window as any).__cls = 0
+      try {
+        new PerformanceObserver((l) => {
+          for (const e of l.getEntries() as any[]) if (!e.hadRecentInput) (window as any).__cls += e.value
+        }).observe({ type: 'layout-shift', buffered: true })
+      } catch {}
+    })
   const page = await ctx.newPage()
   await page.clock.install({ time: new Date('2026-12-03T00:00:00Z') })
   await page.goto(BASE + path, { waitUntil: 'load' })
@@ -356,7 +406,19 @@ async function measure(page: any) {
     const hints = [...document.querySelectorAll('.sl-sp-hintbtn')].filter((e) => seen(e)).length
     const cardR = rectOf('.sl-sp-card')?.right ?? null
     const glassL = rectOf('.sl-sp-glass')?.left ?? null
-    return { gameArea, planeGap, ancBad, dashed, l2Dup: l2s.length - new Set(l2s).size, hints, cardR, glassL, vh: innerHeight, sizes, hudSizes, h1Size, h1Text: h1?.textContent ?? '', h1Name: h1?.textContent?.replace(/\s+/g, ' ').trim() ?? '', mono, hudMono, par, hudPar, shadowBad, hudShadowBad, radii: [...radii], hudRadii: [...hudRadii], iconBad, strokeBad: [...new Set(strokeBad)], hdrH: hr?.height ?? 0, hdrOut, titleRow, btns, dupSentences, stars, board, boardLayout, lineBudget, toolsBudget, hscroll, docScroll: { sw: document.documentElement.scrollWidth, cw } }
+    // 16·17·18(PR3b): 노트 자리·앵커·첫 화면 경계·카드 짝
+    const asideEl = document.querySelector('.sl-sp-aside') as HTMLElement | null
+    const ar = asideEl?.getBoundingClientRect()
+    const asideInfo = asideEl && ar ? { top: ar.top + scrollY, h: ar.height, vis: typeof (asideEl as any).checkVisibility === 'function' ? (asideEl as any).checkVisibility({ visibilityProperty: true, opacityProperty: true }) : true, display: getComputedStyle(asideEl).display } : null
+    const orderBad = asideEl ? [asideEl, ...asideEl.querySelectorAll('*')].map((e) => [e, getComputedStyle(e)] as const).filter(([, cs]) => cs.order !== '0' || cs.display === 'contents').map(([e, cs]) => `${e.tagName.toLowerCase()}.${String((e as HTMLElement).className?.baseVal ?? (e as HTMLElement).className ?? '').split(' ')[0]} order ${cs.order} ${cs.display}`) : []
+    const anchorEl = document.querySelector('a[href="#field-notes"]') as HTMLElement | null
+    const anr = anchorEl && seen(anchorEl) ? anchorEl.getBoundingClientRect() : null
+    const anchor = anr ? { top: anr.top + scrollY, bottom: anr.bottom + scrollY, target: !!asideEl?.querySelector('#field-notes') } : null
+    const abs = (s: string) => { const r = rectOf(s); return r ? { l: r.left, t: r.top + scrollY, r: r.right, b: r.bottom + scrollY, w: r.width, h: r.height } : null }
+    const cards = [...document.querySelectorAll('.sl-sp-card')].filter(seen).map((e) => { const r = e.getBoundingClientRect(); return { side: (e as HTMLElement).dataset.side ?? 'l', l: r.left, t: r.top + scrollY, w: r.width, h: r.height } })
+    const firstScreen = { h1: abs('h1'), goals: abs('.sl-sp-card .sl-sp-goals') ?? abs('.sl-sp-goals'), main: abs('.sl-sp-main'), tray: abs('.sl-sp-tray'), plane: abs('.sl-sp-stageplane'), hdr: abs('.sl-sp-hdr'), rs: abs('.sl-rs'), failCard: abs('.sl-sp-card:not([data-side])') }
+    const layout = { notes: (document.querySelector('.sl-spill') as HTMLElement | null)?.dataset.notes ?? null, fill: !!document.querySelector('.sl-spill[data-fill]') }
+    return { asideInfo, orderBad, anchor, cards, firstScreen, layout, scrollY, gameArea, planeGap, ancBad, dashed, l2Dup: l2s.length - new Set(l2s).size, hints, cardR, glassL, vh: innerHeight, sizes, hudSizes, h1Size, h1Text: h1?.textContent ?? '', h1Name: h1?.textContent?.replace(/\s+/g, ' ').trim() ?? '', mono, hudMono, par, hudPar, shadowBad, hudShadowBad, radii: [...radii], hudRadii: [...hudRadii], iconBad, strokeBad: [...new Set(strokeBad)], hdrH: hr?.height ?? 0, hdrOut, titleRow, btns, dupSentences, stars, board, boardLayout, lineBudget, toolsBudget, hscroll, docScroll: { sw: document.documentElement.scrollWidth, cw } }
   })
 }
 
@@ -415,9 +477,12 @@ function judge(view: View, id: string, st: string, m: M) {
     check(14, `${tag} L2 문장 중복 0 · Hint ≤1`, m.l2Dup === 0 && m.hints <= 1, `L2 중복 ${m.l2Dup} · Hint ${m.hints}`)
   }
   if (view.name !== '390' && st !== '클리어') {
-    check(14, `${tag} 무대 면 ${(m.gameArea * 100).toFixed(1)}% ≥ ${STAGE_MIN * 100}% · 사이드바와 ${m.planeGap.toFixed(0)} ≥ 24`, m.gameArea >= STAGE_MIN && m.planeGap >= 24 - 0.5)
+    // 노트가 첫 화면 아래(PR3b)면 '무대–사이드바 간격'은 첫 화면에 사이드바가 없어 해당 없음
+    const asideBelow = !!m.asideInfo && m.asideInfo.top >= m.vh - 0.5
+    check(14, `${tag} 무대 면 ${(m.gameArea * 100).toFixed(1)}% ≥ ${STAGE_MIN * 100}% · 사이드바와 ${asideBelow ? '(노트 아래 — 해당 없음)' : m.planeGap.toFixed(0)} ≥ 24`, m.gameArea >= STAGE_MIN && (asideBelow || m.planeGap >= 24 - 0.5))
     check(14, `${tag} 레벨 카드 right ${m.cardR?.toFixed(1)} ≤ 액자 left ${m.glassL?.toFixed(1)} − 12`, m.cardR !== null && m.glassL !== null && m.cardR <= m.glassL - 12 + 0.5)
   }
+  if (view.name !== '390' && BELOW) judgeBelow(view, id, st, m)
   check(6, `${tag} aside 문장 중복 0`, m.dupSentences.length === 0, m.dupSentences.slice(0, 3).join(' | '))
   const b = m.board
   const near = (a: number, e: number) => Math.abs(a - e) < 0.5
@@ -431,8 +496,189 @@ function judge(view: View, id: string, st: string, m: M) {
   if (st !== '클리어') check(9, `${tag} 진행 줄·도구 줄 높이 = chrome.ts 예산`, !!lb && !!tb && near(lb.h, lb.budget) && near(tb.h, tb.budget), `line ${lb?.h}/${lb?.budget} tools ${tb?.h}/${tb?.budget}`)
 }
 
+/** [16][17][18] 데스크톱 노트 아래 배치(#227 PR3b) — 한 상태의 DOM 실측으로 */
+function judgeBelow(view: View, id: string, st: string, m: M) {
+  const tag = `${view.name} ${id} ${st}`
+  const vh = m.vh
+  const fs = m.firstScreen
+  const inV = (r: { l: number; t: number; r: number; b: number } | null) => !!r && r.l >= -0.5 && r.t >= -0.5 && r.r <= m.docScroll.cw + 0.5 && r.b <= vh + 0.5
+  const fmt = (r: { l: number; t: number; r: number; b: number } | null) => (r ? `[${r.l.toFixed(0)}→${r.r.toFixed(0)}]×[${r.t.toFixed(0)}→${r.b.toFixed(0)}]` : '없음')
+  check(16, `${tag} 배치 data-notes=${m.layout.notes}${m.layout.fill ? '·fill' : ''} = 기대 ${EXPECT}`, m.layout.notes === 'below' && m.layout.fill === FILL)
+  const a = m.asideInfo
+  check(16, `${tag} 노트(aside) 보임·높이 ${a?.h.toFixed(0)} > 0·display ${a?.display} · top ${a?.top.toFixed(0)} ≥ 뷰포트 ${vh}`, !!a && a.vis && a.h > 0 && a.display !== 'none' && a.top >= vh - 0.5)
+  check(16, `${tag} aside 안 order≠0·display:contents 0(읽기·Tab 순서 = DOM)`, m.orderBad.length === 0, m.orderBad.slice(0, 4).join(', '))
+  check(16, `${tag} 첫 화면 <a href="#field-notes"> → aside 안 대상`, !!m.anchor && m.anchor.bottom <= vh + 0.5 && m.anchor.target, m.anchor ? `${m.anchor.top.toFixed(0)}~${m.anchor.bottom.toFixed(0)} 대상 ${m.anchor.target}` : '앵커 없음')
+  if (st !== '클리어') check(16, `${tag} h1 ${fmt(fs.h1)}·목표 ${fmt(fs.goals)} 첫 화면 안`, inV(fs.h1) && inV(fs.goals))
+  // 17: 무대 하단 경계 — 게임 열이 정확히 첫 화면 한 장, 트레이가 그 안
+  check(17, `${tag} 무대 하단 = 뷰포트(.sl-sp-main ${fs.main?.t.toFixed(0)}~${fs.main?.b.toFixed(1)} · 트레이 bottom ${fs.tray?.b.toFixed(1)})`, !!fs.main && Math.abs(fs.main.t) < 0.5 && Math.abs(fs.main.b - vh) < 0.5 && !!fs.tray && fs.tray.b <= vh + 0.5)
+  if (st === '실패') check(17, `${tag} 실패 카드 ${fmt(fs.failCard)} ⊆ 뷰포트`, fs.failCard ? inV(fs.failCard) : true, fs.failCard ? '' : '카드 없는 폭')
+  if (st === '클리어') check(17, `${tag} 결과 판 ${fmt(fs.rs)} ⊆ 뷰포트`, inV(fs.rs))
+  if (FILL && st === '준비') {
+    check(18, `${tag} 무대 면 ${(m.gameArea * 100).toFixed(1)}% ≥ ${FILL_STAGE_MIN * 100}% · 무대 top ${fs.plane?.t.toFixed(1)} = 0(헤더 띠 합침) · 헤더 ${fs.hdr?.h} = 52`, m.gameArea >= FILL_STAGE_MIN && !!fs.plane && Math.abs(fs.plane.t) < 0.5 && !!fs.hdr && Math.abs(fs.hdr.h - 52) < 0.5)
+    const l = m.cards.find((c: M['cards'][number]) => c.side === 'l')
+    const r = m.cards.find((c: M['cards'][number]) => c.side === 'r')
+    const want = CARD_W[view.name]
+    check(18, `${tag} 짝 카드 폭 ${l?.w}·${r?.w} = ${want} · top ${l?.t}·${r?.t} 같음`, !!l && !!r && Math.abs(l.w - want) < 0.5 && Math.abs(r.w - want) < 0.5 && Math.abs(l.t - r.t) < 0.5)
+  }
+}
+
+/** [17] 스크롤 전환 위험 — 노트가 첫 화면 아래인 데스크톱에서 실제로 굴려 본다 */
+async function scrollRisk(view: View) {
+  const v = view.name
+  const scrollable = (page: any) => page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 100)
+  // CLS·키
+  {
+    const { ctx, page } = await open(view, '/play/1-3', true)
+    const cls = await page.evaluate(() => (window as any).__cls as number)
+    check(17, `${v} 1-3 첫 화면 CLS ${cls} = 0`, cls === 0)
+    const can = await scrollable(page)
+    const keyOut: string[] = []
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
+    for (const k of ['Space', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']) {
+      await page.keyboard.press(k)
+      await page.clock.runFor(300)
+      await page.waitForTimeout(150)
+      const y = await page.evaluate(() => scrollY)
+      if (y !== 0) keyOut.push(`${k}→${y}`)
+      if (y) await page.evaluate(() => scrollTo(0, 0))
+    }
+    // 게임 버튼(Run)에 포커스가 있을 때 방향키도
+    await page.locator('[data-spill-run]').focus()
+    await page.keyboard.press('ArrowDown')
+    await page.clock.runFor(300)
+    await page.waitForTimeout(150)
+    const y2 = await page.evaluate(() => scrollY)
+    if (y2 !== 0) keyOut.push(`Run 포커스 ArrowDown→${y2}`)
+    check(17, `${v} 1-3 Space·방향키 → scrollY 0(페이지 스크롤 가능 ${can})`, can && keyOut.length === 0, keyOut.join(', '))
+    // 앵커 → 포커스 노트 안 → Shift+Tab으로 나감 → 뒤로가기 복원
+    await page.locator('a[href="#field-notes"]').focus().catch(() => {})
+    await page.keyboard.press('Enter')
+    await page.clock.runFor(300)
+    await page.waitForTimeout(300)
+    const at = await page.evaluate(() => ({ y: scrollY, inAside: !!document.activeElement?.closest('.sl-sp-aside'), id: document.activeElement?.id ?? '', hash: location.hash }))
+    await page.keyboard.press('Tab')
+    const tab = await page.evaluate(() => ({ inMain: !!document.activeElement?.closest('main'), tag: document.activeElement?.tagName ?? '' }))
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Shift+Tab')
+    const back = await page.evaluate(() => ({ inAside: !!document.activeElement?.closest('.sl-sp-aside'), tag: document.activeElement?.tagName ?? '', cls: String((document.activeElement as HTMLElement | null)?.className ?? '') }))
+    check(17, `${v} 1-3 앵커 → scrollY ${at.y} > 0 · 포커스 #${at.id} 노트 안 ${at.inAside} · Tab ${tab.tag} · Shift+Tab ×2 → 노트 밖 ${back.tag}.${back.cls.split(' ')[0]}`, at.y > 0 && at.inAside && at.hash === '#field-notes' && tab.inMain && tab.tag !== 'BODY' && !back.inAside && back.tag !== 'BODY')
+    await page.goBack()
+    await page.waitForTimeout(400)
+    const yb = await page.evaluate(() => ({ y: scrollY, hash: location.hash }))
+    check(17, `${v} 1-3 앵커 뒤 뒤로가기 → scrollY ${yb.y} = 0 · hash '${yb.hash}'`, at.y > 0 && yb.y === 0 && yb.hash === '')
+    // 노트 안 링크로 다른 쪽 → 뒤로가기 → 노트 자리 복원
+    const y0 = await page.evaluate(() => { const t = document.querySelector('#field-notes') as HTMLElement | null; if (t) scrollTo(0, t.getBoundingClientRect().top + scrollY - 40); return scrollY })
+    await page.waitForTimeout(200)
+    const link = page.locator('.sl-sp-aside a[href$="/guide"]').first()
+    if (y0 > 0 && (await link.count())) {
+      // locator.click()은 링크를 화면 안으로 굴린 뒤 누른다(떠날 때 scrollY가 바뀜) — 노트 자리 그대로 누른다
+      await Promise.all([page.waitForURL(/\/guide/), link.evaluate((e: HTMLElement) => e.click())])
+      await page.goBack()
+      await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
+      await page.clock.runFor(1000)
+      await page.waitForTimeout(500)
+      const yr = await page.evaluate(() => scrollY)
+      check(17, `${v} 1-3 노트(scrollY ${y0}) → 공략 링크 → 뒤로가기 scrollY ${yr} 복원(±4)`, Math.abs(yr - y0) <= 4)
+    } else check(17, `${v} 1-3 노트 자리로 스크롤 ${y0} > 0 · 공략 링크`, false)
+    await ctx.close()
+  }
+  // Retry 뒤 맨 위
+  {
+    const { ctx, page } = await open(view, '/play/1-3')
+    await page.locator('[data-spill-run]').click()
+    await until(page, `${runLabel} === 'Retry'`, 500, 90_000)
+    await page.clock.runFor(600)
+    const y0 = await page.evaluate(() => { scrollTo(0, 300); return scrollY })
+    await page.evaluate(() => (document.querySelector('[data-spill-run]') as HTMLElement).click())
+    await page.clock.runFor(300)
+    await page.waitForTimeout(200)
+    const r = await page.evaluate(() => ({ y: scrollY, label: (document.querySelector('[data-spill-run]') as HTMLElement).innerText.trim() }))
+    check(17, `${v} 1-3 실패 → scrollY ${y0} → Retry → '${r.label}' scrollY ${r.y} = 0`, y0 > 0 && r.y === 0 && r.label !== 'Retry')
+    await ctx.close()
+  }
+  // Next 뒤 맨 위
+  {
+    const { ctx, page } = await open(view, '/play/1-1')
+    await playDev(page, level('1-1'))
+    await page.locator('[data-spill-run]').click()
+    await until(page, clearedJs, 500, 90_000)
+    await page.clock.runFor(1500)
+    const y0 = await page.evaluate(() => { scrollTo(0, 300); return scrollY })
+    await page.evaluate(() => (document.querySelector('a[data-rs-next]') as HTMLElement | null)?.click())
+    await page.waitForURL(/\/play\/1-2/).catch(() => {})
+    await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
+    const r = await page.evaluate(() => ({ y: scrollY, path: location.pathname }))
+    check(17, `${v} 1-1 클리어 → scrollY ${y0} → Next → ${r.path} scrollY ${r.y} = 0`, y0 > 0 && r.path === '/play/1-2' && r.y === 0)
+    await ctx.close()
+  }
+}
+
+/** [16] 390 스크린숏 diff 0 — 기준 빌드(--ref)와 같은 시계·입력으로 1-3 첫 화면·실패를 찍어 픽셀 비교 */
+async function diff390() {
+  const ref = await serve(resolve(ROOT, REF), 0, { api: 'none' })
+  const grab = async (base: string, fail: boolean) => {
+    const { name: _n, board: _b, ...ctxOpt } = VIEWS[0]
+    const ctx = await browser.newContext(ctxOpt)
+    await ctx.route(BLOCK, (r: { abort(): Promise<void> }) => r.abort())
+    await ctx.addInitScript({ content: 'window.__name = (f) => f' })
+    await ctx.addInitScript(() => { try { localStorage.setItem('spill.v1.sound', '0') } catch {} })
+    const page = await ctx.newPage()
+    await page.clock.install({ time: new Date('2026-12-03T00:00:00Z') })
+    await page.goto(base + '/play/1-3', { waitUntil: 'load' })
+    await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
+    await page.clock.runFor(3000)
+    if (fail) {
+      await page.locator('[data-spill-run]').click()
+      await until(page, `${runLabel} === 'Retry'`, 500, 90_000)
+      await page.clock.runFor(600)
+    }
+    await page.waitForTimeout(900)
+    const png: Buffer = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' })
+    await ctx.close()
+    return png
+  }
+  // 픽셀 비교(PNG 바이트는 인코더 차이로 흔들릴 수 있다) — 같은 빌드 두 번 찍기의 잡음도 함께 재서 보고한다
+  const pdiff = async (x: Buffer, y: Buffer) => {
+    const ctx = await browser.newContext()
+    await ctx.addInitScript({ content: 'window.__name = (f) => f' })
+    const p = await ctx.newPage()
+    await p.goto('about:blank')
+    const r = await p.evaluate(async ([a, b]: string[]) => {
+      const load = async (src: string) => { const img = new Image(); img.src = src; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d')!; g.drawImage(img, 0, 0); return { w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data } }
+      const A = await load(a)
+      const B = await load(b)
+      if (A.w !== B.w || A.h !== B.h) return { size: `${A.w}×${A.h} / ${B.w}×${B.h}`, n: -1 }
+      let n = 0
+      let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1
+      for (let i = 0, j = 0; i < A.d.length; i += 4, j++)
+        if (A.d[i] !== B.d[i] || A.d[i + 1] !== B.d[i + 1] || A.d[i + 2] !== B.d[i + 2]) {
+          n++
+          const x = j % A.w, y = (j / A.w) | 0
+          x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y)
+        }
+      return { size: `${A.w}×${A.h}${n ? ` 다른 곳 (${x0},${y0})~(${x1},${y1})` : ''}`, n }
+    }, [`data:image/png;base64,${x.toString('base64')}`, `data:image/png;base64,${y.toString('base64')}`])
+    await ctx.close()
+    return r
+  }
+  for (const fail of [false, true]) {
+    // 실제 시간으로 도는 글자 나타남(opacity) 때문에 같은 빌드 두 번 찍기도 가끔 다르다 → 양쪽 3장씩, 어느 한 쌍이라도 0이면 같은 그림
+    const as = [await grab(BASE, fail), await grab(BASE, fail), await grab(BASE, fail)]
+    const bs = [await grab(ref.base, fail), await grab(ref.base, fail), await grab(ref.base, fail)]
+    let best = { size: '', n: Infinity as number }
+    for (const a of as) for (const b of bs) { const d = await pdiff(a, b); if (d.n >= 0 && d.n < best.n) best = d; if (d.n < 0) best = best.n === Infinity ? { size: d.size, n: Infinity } : best }
+    const noise = await pdiff(bs[0], bs[1])
+    check(16, `390 1-3 ${fail ? '실패' : '첫 화면'} 스크린숏(전체 쪽 ${best.size}) 기준 빌드와 다른 픽셀 최소 ${best.n} = 0(3×3쌍 · 같은 빌드 두 번 잡음 ${noise.n})`, best.n === 0)
+  }
+  ref.close()
+}
+
 /** [14] 첫 화면 L*≥85 픽셀 비율 — 뷰포트 스크린숏을 빈 페이지 canvas로 풀어 CIE L*를 센다(외부 의존 0) */
 async function lightShare(page: any): Promise<number> {
+  return (await lightStats(page)).l85
+}
+/** 첫 화면 L*≥85 비율 + L*≥95 점광원 칸(16×16 칸이 전부 L*≥95) 수 */
+async function lightStats(page: any): Promise<{ l85: number; spots95: number }> {
   const png: Buffer = await page.screenshot({ animations: 'disabled', caret: 'hide' })
   const ctx = await browser.newContext()
   await ctx.addInitScript({ content: 'window.__name = (f) => f' })
@@ -450,15 +696,24 @@ async function lightShare(page: any): Promise<number> {
     const d = g.getImageData(0, 0, c.width, c.height).data
     const lin = (u: number) => (u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4)
     let n = 0
-    for (let i = 0; i < d.length; i += 4) {
+    const hi = new Uint8Array(c.width * c.height)
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) {
       const y = 0.2126 * lin(d[i] / 255) + 0.7152 * lin(d[i + 1] / 255) + 0.0722 * lin(d[i + 2] / 255)
       const L = y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y
       if (L >= 85) n++
+      if (L >= 95) hi[j] = 1
     }
-    return n / (d.length / 4)
+    let spots = 0
+    for (let by = 0; by + 16 <= c.height; by += 16)
+      for (let bx = 0; bx + 16 <= c.width; bx += 16) {
+        let all = true
+        for (let yy = by; yy < by + 16 && all; yy++) for (let xx = bx; xx < bx + 16; xx++) if (!hi[yy * c.width + xx]) { all = false; break }
+        if (all) spots++
+      }
+    return { l85: n / (d.length / 4), spots95: spots }
   }, `data:image/png;base64,${png.toString('base64')}`)
   await ctx.close()
-  return v
+  return v as { l85: number; spots95: number }
 }
 
 async function shot(page: any, name: string) {
@@ -476,8 +731,10 @@ for (const view of VIEWS) {
       judge(view, id, '준비', await measure(page))
       if (view.name !== '390') {
         await page.waitForTimeout(300)
-        const light = await lightShare(page)
+        const ls = await lightStats(page)
+        const light = ls.l85
         check(14, `${view.name} ${id} 준비 첫 화면 L*≥85 ${(light * 100).toFixed(1)}% ≤ ${LIGHT_MAX * 100}%`, light <= LIGHT_MAX)
+        if (FILL) check(18, `${view.name} ${id} 준비 첫 화면 L*≥85 ${(light * 100).toFixed(1)}% ≤ ${FILL_LIGHT_MAX * 100}% · L*≥95 점광원 칸 ${ls.spots95} = 0`, light <= FILL_LIGHT_MAX && ls.spots95 === 0)
       }
       if (id === '1-3') {
         await shot(page, `${view.name}-s1-1-3-ready`)
@@ -571,6 +828,13 @@ async function clearMoment(view: View, reduced: boolean) {
 for (const view of VIEWS) {
   await clearMoment(view, false)
   await clearMoment(view, true)
+}
+
+// [16][17] PR3b 노트 아래 배치
+if (BELOW) {
+  for (const view of VIEWS.slice(1)) await scrollRisk(view)
+  if (REF) await diff390()
+  else console.log('skip  [16] 390 스크린숏 diff — --ref 없음')
 }
 
 // [13] 390 실패 — 도구 2개 판(1-5·2-8; 이 빌드에 없는 판은 건너뜀)

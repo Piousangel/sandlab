@@ -23,6 +23,7 @@ import { bandOf, bandPx, hudDims, spillChrome, type Band } from './chrome'
 import type { Plate } from '@/lib/spill/client/plate'
 import { JarGauge, StarMark } from './HudArt'
 import { hudConds, jarFill, worldRoom, type StarCond } from './hudModel'
+import { DESK_LAYOUT } from './deskLayout'
 
 /** HUD 아이콘 렌더 크기 하나(D-1203-09 재질 정리) — 도구·헤더·칩·별·메시지 아이콘 모두 20px. */
 export const HUD_ICON = 20
@@ -384,6 +385,10 @@ export function Frame(p: SpillFrameProps) {
   // 마운트 표시(data-ready)가 붙기 전에는 900px 이상에서 숨긴다(spill.css) — 나타나는 것은 레이아웃 이동이 아니다. 모바일(390)은 그대로 보인다.
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
+  // #227 PR3b(D-1203-13): 데스크톱 노트 자리 — 'side'(㉮ PR3) · 'below'(㉯ 첫 화면 아래) · 'fill'(㉰ ㉯ + 무대 채움). CSS 배치만, DOM 순서·문장 그대로
+  const below = desk && DESK_LAYOUT !== 'side'
+  const fill = desk && DESK_LAYOUT === 'fill'
+  useBelowFold(below, phase)
   return (
     <div
       className="sl-spill"
@@ -391,6 +396,8 @@ export function Frame(p: SpillFrameProps) {
       data-ready={ready ? '1' : undefined}
       data-tier={d.tier}
       data-card={card ? '1' : undefined}
+      data-notes={desk ? (below ? 'below' : 'side') : undefined}
+      data-fill={fill ? '1' : undefined}
       style={card ? ({ '--sl-card-w': `${cardW}px` } as CSSProperties) : undefined}
     >
       {/* JS가 없으면 측정도 없다 — 숨김(spill.css data-ready)을 푼다 */}
@@ -512,6 +519,12 @@ export function Frame(p: SpillFrameProps) {
         </div>
         {p.overlay}
       </div>
+      {/* 노트가 첫 화면 아래일 때 첫 화면의 길잡이 — 토글이 아니라 기존 #field-notes로 가는 앵커(D-1203-13 SEO 조건) */}
+      {below && (
+        <a className="sl-sp-notes-a" href="#field-notes">
+          Field notes <Icon name="next" />
+        </a>
+      )}
       <aside className="sl-sp-aside">
         {/* inline 판(1440)의 L2 — 사이드바 맨 위, 같은 종이 판 */}
         {inline && !card && (
@@ -526,7 +539,7 @@ export function Frame(p: SpillFrameProps) {
           </div>
         )}
         {desk && (
-          <p className="sl-sp-notes-h" id="field-notes">
+          <p className="sl-sp-notes-h" id="field-notes" tabIndex={below ? -1 : undefined}>
             Field notes
           </p>
         )}
@@ -534,6 +547,38 @@ export function Frame(p: SpillFrameProps) {
       </aside>
     </div>
   )
+}
+
+/** 페이지 스크롤로 넘기는 키(Space·방향키) — 노트가 첫 화면 아래일 때 게임 화면에서 누르면 페이지가 내려가 보드가 밀린다 */
+const SCROLL_KEYS = new Set([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
+
+/**
+ * 노트가 첫 화면 아래(㉯·㉰)일 때의 스크롤 안전장치(D-1203-13 '스크롤 전환 위험'):
+ *  - 첫 화면(scrollY 0)에서 게임 쪽 Space·방향키는 페이지를 굴리지 않는다(preventDefault). 노트 안·입력칸·대화상자·이미 내려가 읽는 중이면 그대로.
+ *    버튼·링크 위 Space는 누르기라 건드리지 않는다.
+ *  - Retry(실패·클리어 → 준비)로 판이 다시 시작되면 맨 위로 — 보드·도구가 첫 화면에 온전히 보이게. 첫 마운트는 건드리지 않는다(뒤로가기 복원).
+ *  - 뒤로가기 복원은 브라우저 기본에 맡긴다(e2e [17]: 노트 자리 → 공략 링크 → 뒤로가기 scrollY 복원).
+ */
+function useBelowFold(on: boolean, phase: string) {
+  useEffect(() => {
+    if (!on) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !SCROLL_KEYS.has(e.key)) return
+      if (window.scrollY > 0) return
+      const t = e.target instanceof Element ? e.target : null
+      if (t?.closest('.sl-sp-aside, input, textarea, select, [contenteditable], [role=dialog]')) return
+      if (e.key === ' ' && t?.closest('button, a, summary, [role=button]')) return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [on])
+  const prev = useRef(phase)
+  useEffect(() => {
+    const was = prev.current
+    prev.current = phase
+    if (on && phase === 'setup' && was !== 'setup' && window.scrollY > 0) window.scrollTo({ top: 0 })
+  }, [on, phase])
 }
 
 export const SpillHud: SpillHudKit = { chrome: spillChrome, Frame }

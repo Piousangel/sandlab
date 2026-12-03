@@ -1357,7 +1357,7 @@
     background: var(--sl-bone-2);
   }
   /* 사이드바(bone) — 맨 위 Field notes 제목 → 그 판 Notes 첫 문단(.sl-la-lead) → 틀 문장. 화면 순서만(order), DOM·문장 그대로 */
-  .sl-spill[data-desk] .sl-sp-aside {
+  .sl-spill[data-notes='side'] .sl-sp-aside {
     height: 100dvh;
     overflow-y: auto;
     max-width: none;
@@ -1368,14 +1368,14 @@
     box-shadow: none;
     padding: 24px 24px 40px;
   }
-  .sl-spill[data-desk] .sl-sp-aside .sl-la {
+  .sl-spill[data-notes='side'] .sl-sp-aside .sl-la {
     display: contents;
   }
-  .sl-spill[data-desk] .sl-sp-aside > .sl-sp-notes-h {
+  .sl-spill[data-notes='side'] .sl-sp-aside > .sl-sp-notes-h {
     order: -3;
     margin: 0 0 8px;
   }
-  .sl-spill[data-desk] .sl-sp-aside .sl-la-lead {
+  .sl-spill[data-notes='side'] .sl-sp-aside .sl-la-lead {
     order: -2;
     margin: 0 0 16px;
     font-size: var(--sl-play-fs-lead);
@@ -1654,8 +1654,132 @@
 
 /* 수정 1회(D-1203-11 ⑦): 사이드바 아래 끝은 잘린 글이 아니라 스크롤로 읽히게 흐림 */
 @media (min-width: 900px) {
-  .sl-spill[data-desk] .sl-sp-aside {
+  .sl-spill[data-notes='side'] .sl-sp-aside {
     -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent);
     mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent);
+  }
+}
+
+/* ======================================================================================================
+ * #227 PR3b(D-1203-13): 데스크톱(≥900) 노트를 첫 화면 아래 일반 흐름으로 — CSS 배치만(DOM 순서·문장·hidden·details·display:none 0).
+ *  - data-notes='below'(㉯·㉰): 1행 = 게임 무대 100dvh(오른쪽 320 열은 남긴다 — render/layout.ts stageW = vw − 320, 보드 rect 불변),
+ *    2행 = 노트 전체 폭 한 단(읽기 폭 720). aside 안 order·display:contents 없음 → 읽기·Tab 순서 = DOM 순서.
+ *  - 첫 화면 길잡이 'Field notes' = #field-notes로 가는 <a href>(오른쪽 열 아래).
+ *  - data-fill(㉰): 무대 면이 헤더 띠·오른쪽 열까지(무대 ≥ 뷰포트 88%), 밝은 면(L*≥85) ≤15%, 해 원반 같은 점광원 0.
+ * ==================================================================================================== */
+.sl-sp-notes-a {
+  display: none;
+}
+@media (min-width: 900px) {
+  .sl-spill[data-notes='below'] {
+    height: auto;
+    overflow: visible;
+    grid-template-rows: 100dvh auto;
+  }
+  .sl-spill[data-notes='below'] > .sl-sp-main {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .sl-spill[data-notes='below'] > .sl-sp-aside {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    max-width: none;
+    margin: 0;
+    padding: 48px max(24px, calc((100% - 720px) / 2)) 64px;
+    background: var(--sl-bone);
+    border-top: 1px solid var(--sl-bone-line);
+  }
+  .sl-spill[data-notes='below'] > .sl-sp-aside > .sl-sp-notes-h {
+    margin: 0 0 8px;
+  }
+  .sl-spill[data-notes='below'] > .sl-sp-notes-a {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: end;
+    justify-self: center;
+    position: relative;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sl-s-1);
+    min-height: var(--sl-hit);
+    margin: 0 0 24px;
+    padding: 0 12px 0 16px;
+    border-radius: var(--sl-r-pill);
+    background: var(--sl-bone-2);
+    color: var(--sl-ink);
+    font-size: var(--sl-play-fs-body);
+    line-height: var(--sl-play-lh-body);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .sl-spill[data-notes='below'] > .sl-sp-notes-a svg {
+    width: 20px;
+    height: 20px;
+    transform: rotate(90deg);
+  }
+}
+/* ㉰ 무대 채움(data-fill): 게임 열(.sl-sp-main)이 오른쪽 열까지 걸치되 오른쪽 320은 padding — 내용 상자(헤더·보드·트레이) 폭 = vw − 320 그대로(보드 rect 불변).
+ * 무대 면은 padding 상자 기준 inset 0 → 헤더 띠·오른쪽 열까지 한 면(헤더 높이는 그대로 — 배경만 합친다). 비네트 가운데 = 보드 가운데.
+ * 레벨 카드 면은 사암 종이(L* 84 → 80): 밝은 면(L*≥85) 몫을 줄이고 ink-2 5.06:1 · warn-text 4.89:1 유지 */
+@media (min-width: 900px) {
+  .sl-spill[data-fill] > .sl-sp-main {
+    grid-column: 1 / -1;
+    padding-right: 320px;
+  }
+  .sl-spill[data-fill] .sl-sp-main > .sl-sp-dunes {
+    display: none;
+  }
+  .sl-spill[data-fill] .sl-sp-stageplane {
+    inset: 0;
+    border-radius: 0;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 120' preserveAspectRatio='none'%3E%3Cpath d='M0 60 C160 20 330 24 520 52 S860 96 1000 48 V120 H0Z' fill='black' fill-opacity='0.35'/%3E%3C/svg%3E") 0 100% / 100% 20% no-repeat,
+      radial-gradient(ellipse 78% 92% at calc(50% - 160px) 40%, var(--stage-c) 0%, var(--stage-c) 42%, var(--stage-e) 100%);
+    background-blend-mode: soft-light, normal;
+  }
+  /* 무대 위 헤더 글자: ink(무대 가운데 5.60:1) — ink-2 눈썹은 무대 위 2.76이라 ink로 */
+  .sl-spill[data-fill] .sl-sp-hdr .sl-sp-eyebrow {
+    color: var(--sl-ink);
+  }
+  .sl-spill[data-fill] .sl-sp-card {
+    background: linear-gradient(180deg, #e3cea6 0%, #dfc9a0 100%);
+  }
+  .sl-spill[data-fill] .sl-sp-card .sl-sp-goal::after,
+  .sl-spill[data-fill] .sl-sp-card .sl-sp-gem::after {
+    background: linear-gradient(90deg, var(--bar, #3c8de8) calc(var(--f, 0) * 100%), #c4a87c 0);
+  }
+  .sl-spill[data-fill] .sl-sp-plate[data-lines='card'] {
+    border-bottom-color: rgba(110, 74, 34, 0.28);
+  }
+  .sl-spill[data-fill] > .sl-sp-notes-a {
+    margin: 0 0 24px;
+  }
+}
+/* ㉰ 수정 1회(같은 회차 채점 지적: '오른쪽 1/3이 비었다'·'탄색 카드가 무대에 묻힌다'·'Field notes 버튼이 떠 있다'):
+ *  - 오른쪽 날개(보드 열 밖 320)에 바위 언덕 실루엣 두 겹 + 가장자리 어둠 — 빈 칸이 아니라 무대 옆 풍경으로(밝은 면 0, 점광원 0)
+ *  - 레벨 카드 테를 보드 액자와 같은 사암(밝은 테 + 짙은 턱)으로 — 무대 위에서 판이 떠 보이게(그림자 2층 그대로)
+ *  - Field notes 앵커는 트레이 돌 버튼과 같은 재질·같은 줄 높이 */
+@media (min-width: 900px) {
+  .sl-spill[data-fill] .sl-sp-stageplane {
+    background:
+      linear-gradient(90deg, transparent calc(100% - 420px), rgba(52, 30, 12, 0.32) 100%),
+      linear-gradient(270deg, transparent calc(100% - 160px), rgba(52, 30, 12, 0.18) 100%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300' preserveAspectRatio='none'%3E%3Cpath d='M0 300 C40 290 70 200 96 156 L120 92 C130 80 168 78 176 92 L196 150 C240 156 270 120 300 118 L322 70 C330 58 362 58 370 72 L392 132 C396 140 400 150 400 160 V300Z' fill='%237d5a3c' fill-opacity='0.55'/%3E%3Cpath d='M0 300 C60 286 110 238 150 214 C190 190 230 206 270 196 C320 184 360 200 400 190 V300Z' fill='%236b4b31' fill-opacity='0.6'/%3E%3C/svg%3E") 100% 100% / 400px 58% no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 120' preserveAspectRatio='none'%3E%3Cpath d='M0 60 C160 20 330 24 520 52 S860 96 1000 48 V120 H0Z' fill='black' fill-opacity='0.35'/%3E%3C/svg%3E") 0 100% / 100% 20% no-repeat,
+      radial-gradient(ellipse 78% 92% at calc(50% - 160px) 40%, var(--stage-c) 0%, var(--stage-c) 42%, var(--stage-e) 100%);
+    background-blend-mode: normal, normal, normal, soft-light, normal;
+  }
+  .sl-spill[data-fill] .sl-sp-card {
+    border: 3px solid #e9cf9c;
+    box-shadow: 0 4px 0 #7a5426, 0 18px 30px -16px rgba(40, 22, 8, 0.7);
+  }
+  .sl-spill[data-fill] .sl-sp-stage[data-scene='fail'] .sl-sp-card:not([data-side]) {
+    border-color: var(--sl-warn);
+  }
+  .sl-spill[data-fill] > .sl-sp-notes-a {
+    background: var(--sp-stone);
+    box-shadow: 0 2px 0 #b48a52;
+    margin: 0 0 16px;
   }
 }
