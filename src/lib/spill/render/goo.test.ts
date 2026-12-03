@@ -31,10 +31,15 @@ describe('gooUpscale — 공유 이미지 끈적 필터', () => {
     const c = o[60 * s * DW + X]
     expect(((c >>> 16) & 0xff) - (c & 0xff)).toBeGreaterThan(100)
     expect(((c >>> 16) & 0xff)).toBeGreaterThan(200)
-    // 알약/줄기 윤곽: 줄기 옆 기기 픽셀 중 반투명(0<α<255) 가장자리가 있다 — 셀 계단(전부 0 또는 255)이 아니다
-    let soft = 0
-    for (let Y = 41 * s; Y < 98 * s; Y++) for (let X2 = 79 * s; X2 < 84 * s; X2++) { const a = o[Y * DW + X2] >>> 24; if (a > 0 && a < 255) soft++ }
-    expect(soft).toBeGreaterThan(50)
+    // 윤곽(카드 #234가 #198의 '알약 윤곽'을 뒤집었다): 떨어지는 물도 고인 물처럼 셀 계단 — 줄기 폭은 셀 1칸(s 픽셀) 그대로,
+    // 반투명 가장자리 픽셀은 거의 없다(2-8 판독 '연한 매끈한 덩어리 vs 셀 계단' 두 재질 1/3)
+    let soft = 0, edge = 0
+    for (let Y = 41 * s; Y < 98 * s; Y++) {
+      let w = 0
+      for (let X2 = 79 * s; X2 < 84 * s; X2++) { const a = o[Y * DW + X2] >>> 24; if (a > 0 && a < 255) soft++; if (a > 128) w++; edge++ }
+      expect(w).toBe(s)
+    }
+    expect(soft / edge).toBeLessThan(0.05)
   })
   it('외톨이 반투명 방울(α 0.4)은 문턱 아래로 사라진다 — 화면 필터와 같다', () => {
     const liq = new Uint32Array(W * H)
