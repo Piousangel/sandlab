@@ -237,11 +237,10 @@ describe('check:thin', () => {
     expect(r.failures.join()).toMatch(/\/play\/1-3: W1 레벨 <main> 319단어/)
     const other = analyze(okSite([{ path: '/play/2-3', html: page(lorem('e', 310)) }, { path: '/play/1-3/guide', html: page(lorem('f', 310)) }]))
     expect(other.failures).toEqual([])
-    // 래칫: 12-03에 모자란 판(1-6 319·1-10 317)은 그 값 아래로만 실패
-    expect(analyze(okSite([{ path: '/play/1-6', html: page(lorem('g', 319)) }, { path: '/play/1-10', html: page(lorem('h', 317)) }])).failures).toEqual([])
-    expect(analyze(okSite([{ path: '/play/1-6', html: page(lorem('g', 318)) }])).failures.join()).toMatch(/1-6: W1 레벨 <main> 318단어 < 319/)
-    expect(analyze(okSite([{ path: '/play/1-10', html: page(lorem('h', 316)) }])).failures.join()).toMatch(/1-10: W1 레벨 <main> 316단어 < 317/)
-    for (const v of Object.values(W1_FLOOR)) expect(v).toBeLessThan(THIN.w1Min)
+    // 래칫(12-03 1-6 319·1-10 317)은 #227 PR3에서 320을 채워 지웠다 — 이제 1-6·1-10도 320 미만이면 실패
+    expect(Object.keys(W1_FLOOR)).toEqual([])
+    expect(analyze(okSite([{ path: '/play/1-6', html: page(lorem('g', 319)) }])).failures.join()).toMatch(/1-6: W1 레벨 <main> 319단어 < 320/)
+    expect(analyze(okSite([{ path: '/play/1-10', html: page(lorem('h', 319)) }])).failures.join()).toMatch(/1-10: W1 레벨 <main> 319단어 < 320/)
   })
   it('홈 350단어 미만이면 실패', () => {
     const r = analyze([{ path: '/', html: page(lorem('h', 340)) }])

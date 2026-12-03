@@ -114,6 +114,8 @@ function goalsOnce(goals: string[]): string[] {
   return [...n].map(([g, k]) => (k === 1 ? g : g.startsWith('Fill the pot ') ? g.replace('Fill the pot ', `Fill each of the ${k} pots `) : `${g} (${k} times)`))
 }
 
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
+
 export function describeLevel(def: LevelDef): LevelDescription {
   const goals = def.targets.filter((t) => t.kind !== 'bad').map(goalText)
   const warnings = def.targets.filter((t) => t.kind === 'bad').map(goalText)
@@ -123,8 +125,9 @@ export function describeLevel(def: LevelDef): LevelDescription {
   const gems = def.gems?.length ?? 0
   const lines = [
     `${def.id} ${def.name} is a falling-sand physics puzzle in Sandlab Spill, world ${def.world}.`,
-    `${goalsOnce(goals).join('. ')}${goals.length ? '.' : ''}`,
-    warnings.length ? `${warnings.join('. ')}.` : '',
+    // 목표·피할 것은 How to win 줄과 같은 문장을 되풀이하지 않게 이어 쓴다(#227 PR3 단언 6, D-1203-07 'About의 중복 문장은 고유 문장으로')
+    goals.length ? `Your goal: ${lowerFirst(goalsOnce(goals).join(', then '))}.` : '',
+    warnings.length ? `Watch out: ${lowerFirst(warnings.join(', and '))}.` : '',
     materials.length ? `The scene is built from ${materials.join(', ')}.` : '',
     `Plan your moves while the scene is frozen, then press Run and watch the materials do the work. Every action counts as one move, Undo is free before you run, and Retry keeps your placements.`,
     gems ? `Collect ${gems === 1 ? 'the gem' : `all ${gems} gems`} for the second star.` : '',

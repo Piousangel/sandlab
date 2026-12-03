@@ -64,11 +64,18 @@
   transform: translateY(var(--sl-press-y));
   box-shadow: none;
 }
+/* 비활성(#227 PR3): 점선 테가 '미완성 자리표시'로 읽혔다(reviewer 2/3) → 솟은 돌이 아니라 오목한 소켓 — 실선 1px + 면 없음 + 안쪽 그늘 한 겹 + ink-2 글리프.
+   흐림(opacity)만으로 표시하지 않는다(형태로) */
 .sl-btn-primary:disabled,
 .sl-btn-round:disabled {
   cursor: default;
+  /* D-1203-11 ⑥: 실선 1px ink-2 40% */
+  border: 1px solid rgba(94, 80, 64, 0.4);
   box-shadow: none;
-  border: 1px dashed var(--sl-stone-line);
+}
+.sl-btn-round:disabled {
+  background: var(--sl-bone-2);
+  color: var(--sl-ink-2);
 }
 .sl-btn-primary:disabled {
   background: var(--sl-stone);

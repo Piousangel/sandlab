@@ -7,7 +7,7 @@
  * 뷰포트 390×844 DPR2 · 375×667 DPR2 · 1366×768 · 1440×900(+ 판 단계 표만 360×640), 레벨 1-1·1-3·1-5·2-2·2-7.
  * `/api/**`·분석·광고 요청은 route abort(서버도 /api를 404). 시계는 `page.clock`으로 고정한다(첫 화면 = runFor(3000)).
  *   1 보드 rect = 320×480 / 240×360 / 320×480 / 480×720, 그린 진행 줄·도구 줄 높이 = 예산(chrome.ts)
- *   2 판 rect: top ≥ 액자 bottom, bottom ≤ 진행 줄 top(inline은 진행 줄 안), bottom ≤ vh, data-lines = 2/2/2/inline(360×640 = 1)
+ *   2 판 rect: top ≥ 액자 bottom, bottom ≤ 진행 줄 top, bottom ≤ vh, data-lines = 2/2/2/card(360×640 = 1). card(1440) = 레벨 카드 안·카드 right ≤ 액자 left − 12
  *   3 runFor(3000) 뒤 L1 = goalBrief(level), L2에 그 판의 모든 동사 이름(1440은 사이드바 맨 위 L2)
  *   4 390 2-2·1-5: 모든 .sl-sp-verb innerText에 라벨
  *   5 가로 넘침 0: 문서·목표 칩 줄·.sl-sp-tools(scrollWidth ≤ clientWidth), 판 글자 줄도 잘림 0
@@ -44,8 +44,9 @@ interface View { name: string; viewport: { width: number; height: number }; devi
 const VIEWS: View[] = [
   { name: '390', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, board: 320, lines: '2' },
   { name: '375x667', viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, board: 240, lines: '2' },
-  { name: '1366', viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, board: 320, lines: '2' },
-  { name: '1440', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, board: 480, lines: 'inline' },
+  { name: '1366', viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, board: 320, lines: 'card' },
+  // 1440(띠 4px): #227 PR3부터 진행 줄 안(inline)이 아니라 보드 왼쪽 레벨 카드 머리(data-lines="card")
+  { name: '1440', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, board: 480, lines: 'card' },
 ]
 /** 판 단계 표만 보는 뷰포트(1줄 판) */
 const V360: View = { name: '360x640', viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, board: 0, lines: '1' }
@@ -135,6 +136,7 @@ async function snap(page: any) {
     return {
       board: r(q('[data-spill-board]')),
       glass: r(q('.sl-sp-glass')),
+      card: r(q('.sl-sp-card')),
       line: r(q('.sl-sp-line')),
       lineBudget: parseFloat((q('.sl-sp-line') as HTMLElement | null)?.style.height || 'NaN'),
       toolsH: (q('.sl-sp-tools') as HTMLElement | null)?.getBoundingClientRect().height ?? NaN,
@@ -276,6 +278,10 @@ for (const view of VIEWS) {
     else {
       const inline = g.plateLines === 'inline'
       check(2, `${tag} data-lines = ${view.lines}`, g.plateLines === view.lines, `${g.plateLines}`)
+      if (g.plateLines === 'card') {
+        const c = g.card
+        check(2, `${tag} 판 ⊆ 레벨 카드 · 카드 right ≤ 액자 left − 12 · 카드 bottom ≤ vh`, !!c && g.plate.top >= c.top - 0.5 && g.plate.bottom <= c.bottom + 0.5 && g.plate.left >= c.left - 0.5 && g.plate.right <= c.right + 0.5 && c.right <= g.glass.left - 12 + 0.5 && c.bottom <= g.vh, c ? `판 ${g.plate.left}~${g.plate.right}×${g.plate.top}~${g.plate.bottom} / 카드 ${c.left}~${c.right}×${c.top}~${c.bottom} · 액자 left ${g.glass.left}` : '카드 없음')
+      } else {
       check(2, `${tag} 판 top ≥ 액자 bottom`, g.plate.top >= g.glass.bottom - 0.5, `${g.plate.top} / ${g.glass.bottom}`)
       check(
         2,
@@ -285,6 +291,7 @@ for (const view of VIEWS) {
       )
       check(2, `${tag} 판 bottom ≤ vh`, g.plate.bottom <= g.vh + 0.5, `${g.plate.bottom} / ${g.vh}`)
       if (!inline) check(2, `${tag} 판 폭 = 액자 폭`, near(g.plate.width, g.glass.width), `${g.plate.width} / ${g.glass.width}`)
+      }
     }
     // 3
     const goal = goalBrief(def)

@@ -9,7 +9,7 @@
  *
  * 단언마다 상태가 있다(아래 ASSERTIONS):
  *  - on    : 지금 켜져 있다. 틀리면 exit 1.
- *  - xfail : 기대 실패 — PR2(C: HUD·도구바·글자·버튼)·PR3(D: 레벨 카드·결과 판·사이드바)가 통과시킬 항목. 지금 값을 기록만 하고
+ *  - xfail : 기대 실패 — PR2(C: HUD·도구바·글자·버튼)·PR3(D: 레벨 카드·결과 판·사이드바)가 통과시킬 항목(PR3에서 [1+][2+][3+][5+][6][12+]을 켰다). 지금 값을 기록만 하고
  *            exit에 영향 없다. 통과하면 XPASS로 알린다 → 그 PR에서 `on`으로 바꾼다(한 번 켠 단언은 다시 끄지 않는다).
  *  - 다른 곳 : 이 스크립트 밖에서 도는 단언(vitest·하네스) — 목록에만 있다.
  *
@@ -39,19 +39,24 @@ type State = 'on' | 'xfail' | 'elsewhere'
  * PR2(#227 C)는 [1]·[2]·[3]·[5]·[12]를 둘로 나눴다: 'HUD 범위'(.sl-sp-main에서 결과 판 .sl-rs·대화상자 제외 — PR2 파일 SpillHud.tsx·spill.css가 그리는 것)는 on,
  * '전체'(+ 사이드바 Field notes·결과 판 — PR3 파일)는 n에 '+'를 붙여 xfail로 남긴다(PR3이 켠다).
  */
+/** [14] D-1203-11 ⑧: 무대 면 ≥ 뷰포트 55% · 첫 화면 L*≥85 면적 ≤45%(PR2 849976f 1366 77.8%·1440 65.4%) */
+const STAGE_MIN = 0.55
+const LIGHT_MAX = 0.45
+/** [15] 보상 연출 상한 = --sl-t-reward-max */
+const REWARD_MS = 900
 export const ASSERTIONS: { n: string; state: State; title: string; pr?: string; where?: string }[] = [
   { n: '1', state: 'on', pr: 'PR2', title: 'HUD 범위: 보이는 글자 font-size 집합 ⊆ {12,14,17,24}, h1 ≥22' },
-  { n: '1+', state: 'xfail', pr: 'PR3', title: '전체(<main> — 사이드바·결과 판 포함): 글자 ⊆ {12,14,17,24}' },
+  { n: '1+', state: 'on', pr: 'PR3', title: '전체(<main> — 사이드바·결과 판 포함): 글자 ⊆ {12,14,17,24}' },
   { n: '1h', state: 'on', pr: 'PR2', title: '390 헤더 자식 bbox ⊆ 헤더 44(눈썹·h1 한 줄, D-1203-09 명세 정정)' },
   { n: '2', state: 'on', pr: 'PR2', title: 'HUD 범위: JetBrains 요소의 글자는 숫자 정규식만' },
-  { n: '2+', state: 'xfail', pr: 'PR3', title: '전체: JetBrains 요소의 글자는 숫자 정규식만' },
+  { n: '2+', state: 'on', pr: 'PR3', title: '전체: JetBrains 요소의 글자는 숫자 정규식만' },
   { n: '3', state: 'on', pr: 'PR2', title: 'HUD 범위: 버튼은 원형(w=h ≥44, r ≥h/2)이나 pill(w>h, r ≥h/2)뿐, box-shadow ≤1층' },
-  { n: '3+', state: 'xfail', pr: 'PR3', title: '전체(결과 판 버튼 포함): 원형·pill뿐, box-shadow ≤1층' },
+  { n: '3+', state: 'on', pr: 'PR3', title: '전체(결과 판 버튼 포함): 원형·pill뿐, box-shadow ≤1층' },
   { n: '4', state: 'on', pr: 'PR2', title: '보이는 버튼 접근 이름 첫 단어 중복 0(전체)' },
   { n: '5', state: 'on', pr: 'PR2', title: 'HUD 범위(준비·실패): .sl-sp-main 안 /\\bpar\\b/i 가시 노드 정확히 1' },
-  { n: '5+', state: 'xfail', pr: 'PR3', title: '전체(클리어 결과 판 포함): .sl-sp-main 안 par 가시 노드 정확히 1' },
-  { n: '6', state: 'xfail', pr: 'PR3', title: 'aside 문장 중복 0', where: 'vitest src/ui-next/play/asideDup.test.tsx(전 레벨, it.fails) + 여기서 3판 기록' },
-  { n: '7', state: 'on', title: `W1 전 판 <main> ≥${THIN.w1Min}단어(1-6·1-10은 12-03 값 319·317 바닥만 on, 320은 xfail → PR3)`, where: '여기 + check:thin(CI)' },
+  { n: '5+', state: 'on', pr: 'PR3', title: '전체(클리어 결과 판 포함): .sl-sp-main 안 par 가시 노드 정확히 1' },
+  { n: '6', state: 'on', pr: 'PR3', title: 'aside 문장 중복 0', where: 'vitest src/ui-next/play/asideDup.test.tsx(전 레벨) + 여기서 3판' },
+  { n: '7', state: 'on', title: `W1 전 판 <main> ≥${THIN.w1Min}단어(1-6·1-10 바닥 319·317 + 320 모두 on, PR3)`, where: '여기 + check:thin(CI)' },
   // 12-03 main에서 이미 3폭 통과(결과 판 v3) — PR3(결과 판 정리)이 깨지 않게 지금 켠다
   { n: '8', state: 'on', title: '1-1 클리어: 별과 Next 1개가 보이고 Next의 elementFromPoint가 자기 자신' },
   { n: '9', state: 'on', title: '보드 rect 정확값·진행 줄/도구 줄 = 예산(준비·실패; 클리어는 변환 전 레이아웃 크기) + 숨은 가로 스크롤 0(전 상태)' },
@@ -59,10 +64,13 @@ export const ASSERTIONS: { n: string; state: State; title: string; pr?: string; 
   { n: '11', state: 'elsewhere', title: '하네스 계약 15/15', where: 'pnpm qa:blind:selftest · vitest scripts/qa/blind' },
   // D-1203-09 재질 정리(PR2 둘째 커밋)
   { n: '12', state: 'on', pr: 'PR2', title: 'HUD 범위: box-shadow ≤2층(보드 액자 .sl-sp-glass만 ≤3), border-radius 값 ≤5종' },
-  { n: '12+', state: 'xfail', pr: 'PR3', title: '전체(결과 판 포함): box-shadow ≤2층, border-radius 값 ≤5종' },
+  { n: '12+', state: 'on', pr: 'PR3', title: '전체(결과 판 포함): box-shadow ≤2층, border-radius 값 ≤5종' },
   { n: '12i', state: 'on', pr: 'PR2', title: 'HUD 아이콘(svg) 렌더 높이 20 하나 + 스프라이트 아이콘 stroke 2·round' },
   // #218 리허설에서 발견(390 실패, 도구 2개 판의 Retry가 [286→391.4] — 1.4px 화면 밖). 코디네이터 지시로 PR2에 추가
   { n: '13', state: 'on', pr: 'PR2', title: '390 실패 화면: 보이는 버튼 rect ⊆ 뷰포트(1-1·1-3·2-5 + 도구 2개 판 1-5·2-8)' },
+  // #227 PR3 — reviewer 3/3 공통 지적 ①('1366·1440이 웹 문서 + 작은 게임 창')·②('클리어 순간 연출 없음')를 숫자로
+  { n: '14', state: 'on', pr: 'PR3', title: `데스크톱 첫 화면 = 게임 무대(D-1203-11 ⑧): 무대 면 ≥ 뷰포트 ${STAGE_MIN * 100}% · 첫 화면 L*≥85 픽셀 ≤ ${LIGHT_MAX * 100}% · 무대–사이드바 ≥24 · 카드 right ≤ 액자 left − 12 · 보드 조상 transform/filter/zoom/contain 0 · dashed 테 0 · 1440 L2·Hint 중복 0` },
+  { n: '15', state: 'on', pr: 'PR3', title: `클리어 연출: 별이 하나씩 찍히고(판 등장 때 < 3) 판 등장 + ${REWARD_MS}ms 안에 3개·완료 · 액자 뒤 햇살 애니메이션 ≤ ${REWARD_MS}ms · 데스크톱 보드 조상 transform none · reduced-motion은 애니메이션 0` },
 ]
 const STATE = new Map(ASSERTIONS.map((a) => [a.n, a.state]))
 type N = string | number
@@ -121,9 +129,9 @@ for (const p of w1) {
   if (MUTATE === 'words') html = html.replace(/<p[\s>][\s\S]*?<\/p>/g, '')
   const n = (words(mainText(html)) as string[]).length
   const floor: number = w1MinFor(p)
-  // 12-03 main에서 이미 320 미만인 판(thin.mjs W1_FLOOR)은 바닥(래칫)을 켜고, 320은 xfail(PR3이 채운다)
+  // 12-03 main에서 이미 320 미만인 판(thin.mjs W1_FLOOR)은 바닥(래칫), 그리고 320 — PR3(About 요약 'Your goal:' 문장)에서 켰다
   check(7, `${p} <main> ≥${floor}단어`, n >= floor, `${n}`)
-  if (floor < THIN.w1Min) check(7, `${p} <main> ≥${THIN.w1Min}단어(PR3)`, n >= THIN.w1Min, `${n}`, 'xfail')
+  if (floor < THIN.w1Min) check(7, `${p} <main> ≥${THIN.w1Min}단어(PR3)`, n >= THIN.w1Min, `${n}`)
 }
 
 const srv = await serve(OUT, 0, { api: 'none' })
@@ -330,7 +338,25 @@ async function measure(page: any) {
       .filter(([, e]) => !!e)
       .map(([s, e]) => ({ s, sw: e!.scrollWidth, cw: e!.clientWidth }))
     const hscroll = scrollers.filter((x) => x.sw > Math.max(x.cw, x.s === 'html' || x.s === 'body' ? cw : x.cw) + 1).map((x) => `${x.s} ${x.sw}/${x.cw}`)
-    return { sizes, hudSizes, h1Size, h1Text: h1?.textContent ?? '', h1Name: h1?.textContent?.replace(/\s+/g, ' ').trim() ?? '', mono, hudMono, par, hudPar, shadowBad, hudShadowBad, radii: [...radii], hudRadii: [...hudRadii], iconBad, strokeBad: [...new Set(strokeBad)], hdrH: hr?.height ?? 0, hdrOut, titleRow, btns, dupSentences, stars, board, boardLayout, lineBudget, toolsBudget, hscroll, docScroll: { sw: document.documentElement.scrollWidth, cw } }
+    // 14: 첫 화면 게임 영역 — 레벨 카드·보드 액자·트레이의 합친 bbox(뷰포트로 자름) / 뷰포트, 노트 글(aside) 위치, 카드·액자 간격
+    const rectOf = (s: string) => { const e = document.querySelector(s) as HTMLElement | null; if (!e || !seen(e)) return null; return e.getBoundingClientRect() }
+    const plane = rectOf('.sl-sp-stageplane')
+    const gameArea = plane ? (Math.max(0, Math.min(innerWidth, plane.right) - Math.max(0, plane.left)) * Math.max(0, Math.min(innerHeight, plane.bottom) - Math.max(0, plane.top))) / (innerWidth * innerHeight) : 0
+    const asideLeft = (document.querySelector('.sl-sp-aside') as HTMLElement | null)?.getBoundingClientRect().left ?? 0
+    const planeGap = plane ? asideLeft - plane.right : -1
+    // 보드 조상(D-1203-09·11): transform·filter·zoom·contain 0
+    const ancBad: string[] = []
+    for (let e = document.querySelector('[data-spill-board]')?.parentElement ?? null; e && e !== document.documentElement; e = e.parentElement) {
+      const cs = getComputedStyle(e)
+      const bad = [cs.transform !== 'none' && `transform ${cs.transform}`, cs.filter !== 'none' && `filter ${cs.filter}`, (cs as any).zoom && (cs as any).zoom !== '1' && `zoom ${(cs as any).zoom}`, cs.contain !== 'none' && `contain ${cs.contain}`].filter(Boolean)
+      if (bad.length) ancBad.push(`${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]} ${bad.join(' ')}`)
+    }
+    const dashed = [...(document.querySelector('main') ?? document.body).querySelectorAll('*')].filter((e) => seen(e) && /dashed/.test(getComputedStyle(e).borderStyle)).map((e) => `${e.tagName.toLowerCase()}.${String((e as HTMLElement).className?.baseVal ?? (e as HTMLElement).className ?? '').split(' ')[0]}`)
+    const l2s = [...document.querySelectorAll('.sl-sp-l2')].filter((e) => seen(e) && (e.textContent ?? '').trim()).map((e) => (e.textContent ?? '').trim())
+    const hints = [...document.querySelectorAll('.sl-sp-hintbtn')].filter((e) => seen(e)).length
+    const cardR = rectOf('.sl-sp-card')?.right ?? null
+    const glassL = rectOf('.sl-sp-glass')?.left ?? null
+    return { gameArea, planeGap, ancBad, dashed, l2Dup: l2s.length - new Set(l2s).size, hints, cardR, glassL, vh: innerHeight, sizes, hudSizes, h1Size, h1Text: h1?.textContent ?? '', h1Name: h1?.textContent?.replace(/\s+/g, ' ').trim() ?? '', mono, hudMono, par, hudPar, shadowBad, hudShadowBad, radii: [...radii], hudRadii: [...hudRadii], iconBad, strokeBad: [...new Set(strokeBad)], hdrH: hr?.height ?? 0, hdrOut, titleRow, btns, dupSentences, stars, board, boardLayout, lineBudget, toolsBudget, hscroll, docScroll: { sw: document.documentElement.scrollWidth, cw } }
   })
 }
 
@@ -383,6 +409,15 @@ function judge(view: View, id: string, st: string, m: M) {
   check('12+', `${tag} 전체 그림자 ≤2층·모서리 ≤5종`, m.shadowBad.length === 0 && m.radii.length <= 5, `그림자 초과 ${m.shadowBad.slice(0, 4).join(', ') || 0} · 모서리 ${m.radii.length}종 ${m.radii.join(' ')}`)
   check('12i', `${tag} HUD 아이콘 높이 20·stroke 2 round`, m.iconBad.length === 0 && m.strokeBad.length === 0, `높이 ≠20: ${m.iconBad.slice(0, 5).join(', ') || 0} · 획: ${m.strokeBad.join(' ') || 0}`)
   if (view.name === '390' && st === '실패') checkInView(tag, m)
+  if (st !== '클리어') {
+    check(14, `${tag} 보드 조상 transform·filter·zoom·contain 0`, m.ancBad.length === 0, m.ancBad.join(', '))
+    check(14, `${tag} dashed 테 0`, m.dashed.length === 0, m.dashed.slice(0, 4).join(', '))
+    check(14, `${tag} L2 문장 중복 0 · Hint ≤1`, m.l2Dup === 0 && m.hints <= 1, `L2 중복 ${m.l2Dup} · Hint ${m.hints}`)
+  }
+  if (view.name !== '390' && st !== '클리어') {
+    check(14, `${tag} 무대 면 ${(m.gameArea * 100).toFixed(1)}% ≥ ${STAGE_MIN * 100}% · 사이드바와 ${m.planeGap.toFixed(0)} ≥ 24`, m.gameArea >= STAGE_MIN && m.planeGap >= 24 - 0.5)
+    check(14, `${tag} 레벨 카드 right ${m.cardR?.toFixed(1)} ≤ 액자 left ${m.glassL?.toFixed(1)} − 12`, m.cardR !== null && m.glassL !== null && m.cardR <= m.glassL - 12 + 0.5)
+  }
   check(6, `${tag} aside 문장 중복 0`, m.dupSentences.length === 0, m.dupSentences.slice(0, 3).join(' | '))
   const b = m.board
   const near = (a: number, e: number) => Math.abs(a - e) < 0.5
@@ -394,6 +429,36 @@ function judge(view: View, id: string, st: string, m: M) {
   const lb = m.lineBudget
   const tb = m.toolsBudget
   if (st !== '클리어') check(9, `${tag} 진행 줄·도구 줄 높이 = chrome.ts 예산`, !!lb && !!tb && near(lb.h, lb.budget) && near(tb.h, tb.budget), `line ${lb?.h}/${lb?.budget} tools ${tb?.h}/${tb?.budget}`)
+}
+
+/** [14] 첫 화면 L*≥85 픽셀 비율 — 뷰포트 스크린숏을 빈 페이지 canvas로 풀어 CIE L*를 센다(외부 의존 0) */
+async function lightShare(page: any): Promise<number> {
+  const png: Buffer = await page.screenshot({ animations: 'disabled', caret: 'hide' })
+  const ctx = await browser.newContext()
+  await ctx.addInitScript({ content: 'window.__name = (f) => f' })
+  const p = await ctx.newPage()
+  await p.goto('about:blank')
+  const v = await p.evaluate(async (src: string) => {
+    const img = new Image()
+    img.src = src
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = img.width
+    c.height = img.height
+    const g = c.getContext('2d')!
+    g.drawImage(img, 0, 0)
+    const d = g.getImageData(0, 0, c.width, c.height).data
+    const lin = (u: number) => (u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4)
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) {
+      const y = 0.2126 * lin(d[i] / 255) + 0.7152 * lin(d[i + 1] / 255) + 0.0722 * lin(d[i + 2] / 255)
+      const L = y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y
+      if (L >= 85) n++
+    }
+    return n / (d.length / 4)
+  }, `data:image/png;base64,${png.toString('base64')}`)
+  await ctx.close()
+  return v
 }
 
 async function shot(page: any, name: string) {
@@ -409,6 +474,11 @@ for (const view of VIEWS) {
     {
       const { ctx, page } = await open(view, `/play/${id}`)
       judge(view, id, '준비', await measure(page))
+      if (view.name !== '390') {
+        await page.waitForTimeout(300)
+        const light = await lightShare(page)
+        check(14, `${view.name} ${id} 준비 첫 화면 L*≥85 ${(light * 100).toFixed(1)}% ≤ ${LIGHT_MAX * 100}%`, light <= LIGHT_MAX)
+      }
       if (id === '1-3') {
         await shot(page, `${view.name}-s1-1-3-ready`)
         const dig = page.locator('button.sl-sp-verb', { hasText: /Dig/ }).first()
@@ -448,6 +518,59 @@ for (const view of VIEWS) {
       await ctx.close()
     }
   }
+}
+
+// [15] 클리어 연출 — 1-1 dev 해답, 판 등장 순간부터 50ms 걸음으로 별 찍힘을 잰다. reduced-motion 따로
+async function clearMoment(view: View, reduced: boolean) {
+  const { name: _n, board: _b, ...ctxOpt } = view
+  const ctx = await browser.newContext({ ...ctxOpt, reducedMotion: reduced ? 'reduce' : 'no-preference' })
+  await ctx.route(BLOCK, (r: { abort(): Promise<void> }) => r.abort())
+  await ctx.addInitScript({ content: 'window.__name = (f) => f' })
+  await ctx.addInitScript(() => { try { localStorage.setItem('spill.v1.sound', '0') } catch {} })
+  const page = await ctx.newPage()
+  await page.clock.install({ time: new Date('2026-12-03T00:00:00Z') })
+  await page.goto(BASE + '/play/1-1', { waitUntil: 'load' })
+  await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
+  await page.clock.runFor(3000)
+  await playDev(page, level('1-1'))
+  await page.locator('[data-spill-run]').click()
+  const appeared = await until(page, `!!document.querySelector('.sl-rs')`, 50, 90_000)
+  const snap = () => page.evaluate(() => {
+    const plate = document.querySelector('.sl-rs-plate')
+    const stage = document.querySelector('.sl-sp-stage') as HTMLElement | null
+    const glass = document.querySelector('.sl-sp-glass') as HTMLElement | null
+    const before = stage ? getComputedStyle(stage, '::before') : null
+    const dur = (v: string) => Math.max(0, ...v.split(',').map((x) => parseFloat(x) * (x.trim().endsWith('ms') ? 1 : 1000)))
+    const anims = document.getAnimations().filter((a) => { const t = (a.effect as KeyframeEffect | null)?.target as Element | null; return !!t && !!(t.closest?.('.sl-rs, .sl-sp-stage') || t === stage) })
+    return {
+      stars: document.querySelectorAll('.sl-rs-socket svg').length,
+      done: !!plate?.hasAttribute('data-done'),
+      rays: before?.animationName ?? 'none',
+      raysMs: before ? dur(before.animationDuration) + dur(before.animationDelay) : 0,
+      stageT: stage ? getComputedStyle(stage).transform : 'none',
+      glassT: glass ? getComputedStyle(glass).transform : 'none',
+      anims: anims.length,
+    }
+  })
+  const a0 = await snap()
+  await page.clock.runFor(REWARD_MS)
+  const a1 = await snap()
+  const tag = `${view.name} 1-1 클리어${reduced ? ' reduced-motion' : ''}`
+  if (!appeared) check(15, `${tag} 결과 판 등장`, false)
+  else if (reduced) {
+    check(15, `${tag}: 판 등장 즉시 별 3·완료, 애니메이션 0`, a0.stars === 3 && a0.done && a0.anims === 0, `별 ${a0.stars} done ${a0.done} 애니메이션 ${a0.anims} 햇살 ${a0.rays}`)
+  } else {
+    check(15, `${tag}: 판 등장 때 별 ${a0.stars} < 3(하나씩) → +${REWARD_MS}ms 별 ${a1.stars}·완료 ${a1.done}`, a0.stars < 3 && !a0.done && a1.stars === 3 && a1.done)
+    if (view.name !== '390') {
+      check(15, `${tag}: 액자 뒤 햇살 '${a0.rays}' ${a0.raysMs}ms ≤ ${REWARD_MS}`, a0.rays === 'sl-sp-rays' && a0.raysMs > 0 && a0.raysMs <= REWARD_MS)
+      check(15, `${tag}: 보드 조상 transform none(stage ${a0.stageT} · glass ${a0.glassT})`, a0.stageT === 'none' && a0.glassT === 'none' && a1.stageT === 'none' && a1.glassT === 'none')
+    }
+  }
+  await ctx.close()
+}
+for (const view of VIEWS) {
+  await clearMoment(view, false)
+  await clearMoment(view, true)
 }
 
 // [13] 390 실패 — 도구 2개 판(1-5·2-8; 이 빌드에 없는 판은 건너뜀)
