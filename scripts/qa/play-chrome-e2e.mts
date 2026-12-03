@@ -58,7 +58,7 @@ export const ASSERTIONS: { n: string; state: State; title: string; pr?: string; 
   { n: '10', state: 'elsewhere', title: 'chrome.ts hudDims 표(390·360·375·414·1366·1440) 불변', where: 'vitest src/ui-next/spill/chrome.test.ts' },
   { n: '11', state: 'elsewhere', title: '하네스 계약 15/15', where: 'pnpm qa:blind:selftest · vitest scripts/qa/blind' },
   // D-1203-09 재질 정리(PR2 둘째 커밋)
-  { n: '12', state: 'xfail', pr: 'PR2', title: 'HUD 범위: box-shadow ≤2층(보드 액자 .sl-sp-glass만 ≤3), border-radius 값 ≤5종' },
+  { n: '12', state: 'on', pr: 'PR2', title: 'HUD 범위: box-shadow ≤2층(보드 액자 .sl-sp-glass만 ≤3), border-radius 값 ≤5종' },
   { n: '12+', state: 'xfail', pr: 'PR3', title: '전체(결과 판 포함): box-shadow ≤2층, border-radius 값 ≤5종' },
   { n: '12i', state: 'on', pr: 'PR2', title: 'HUD 아이콘(svg) 렌더 높이 20 하나 + 스프라이트 아이콘 stroke 2·round' },
 ]
