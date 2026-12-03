@@ -1,0 +1,10 @@
+# 블라인드 기간 동결 표식(#231, D-1203-05·10·11). pr-guard는 PR 브랜치가 아니라 main에 있는 이 파일을 읽는다.
+# 이 파일은 high-risk 경로다(켜기·해제 PR도 2중 리뷰). 값 한 줄을 바꾸는 PR을 머지하면 render-guard.yml render-sync가 열린 PR 전부의 `pr-guard/render` 상태를 다시 쓴다.
+#
+# RENDER_FREEZE=1 → src/lib/spill/render/**·src/ui-next/{spill,result,play,icons,fonts}/**·tokens.css·fonts.css·icons.svg·src/components/spill/**(*.test/spec.* 제외)을
+#                   바꾼 PR의 `pr-guard/render`가 실패. 0픽셀 PR은 본문 `render-exception: zero-pixel` 줄 + 리뷰어가 붙이는 `render-zero-pixel` 라벨.
+# RENDER_FREEZE=0 → 동결 해제. render 경로만 `render-card` 라벨 또는 `render-exception: 2-8-readability|bugfix` 줄을 요구.
+# PREVIEW_LOCK=0  → deploy-preview 잠금 없음. 1 → 전부 막음. 브랜치 이름 또는 커밋 SHA(7자 이상) → 그 ref만 허용.
+#                   저장소 변수 PREVIEW_LOCK이 비어 있지 않으면 그 값이 이 줄보다 우선한다.
+RENDER_FREEZE=1
+PREVIEW_LOCK=0
