@@ -12,7 +12,8 @@ import { isBotUA } from '../src/lib/visitors'
 
 // challenge_fail·hint_open·guide_open = 막힘 계측(#185, src/lib/spill/client/stuck.ts) — ref 레벨 id, value 실패 사유 코드·힌트 단계
 // challenge_fail은 #199부터 x = [attemptNo, 첫 수 클러스터, 원인 코드] → AE double3~5
-const CHALLENGE = new Set(['challenge_start', 'challenge_clear', 'challenge_reset', 'daily_start', 'daily_clear', 'challenge_fail', 'hint_open', 'guide_open'])
+// play_first_move(#215) = /play 첫 수까지 ms(ref 레벨 id, value ms) — 관찰용, 경보 분모는 puzzle_land
+const CHALLENGE = new Set(['challenge_start', 'challenge_clear', 'challenge_reset', 'daily_start', 'daily_clear', 'challenge_fail', 'hint_open', 'guide_open', 'play_first_move'])
 const PLAIN = new Set(['kofi_click'])
 const BY_UA = new Set(['gpu_unsupported', 'puzzle_land'])
 const UA_REFS = new Set<string>(UA_CLASSES)

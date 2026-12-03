@@ -68,3 +68,31 @@ export function hudDims(vw: number, vh?: number, dpr = 1, safeBottom = 0): HudDi
 export function spillChrome(vw: number, vh?: number, dpr?: number, safeBottom?: number): LayoutChrome {
   return chromeOf(hudDims(vw, vh, dpr, safeBottom))
 }
+
+/**
+ * 메시지 판(카드 #215·D-1203-03)의 줄 수 — 보드 액자와 진행 줄 사이 빈 띠 높이로 결정적으로 고른다. **최대 2줄**.
+ * 띠는 트레이(flex-end) 안의 남는 공간이라 판을 거기 두면 크롬 예산(chromeOf)·보드 크기는 그대로다.
+ *  - 띠 ≥ 50: 2줄 판 48px(L1 15/20 굵게 + L2 14/20, 위아래 4) — 390·375×667·1280·1366
+ *  - 띠 22~49: 1줄 판 24px(L1만) — 360×640
+ *  - 띠 < 22: inline — L1은 진행 줄(24) 안, L2는 사이드바 맨 위 — 1440×900(띠 4)
+ */
+export type BandLines = 2 | 1 | 'inline'
+export interface Band {
+  lines: BandLines
+  /** 판 높이(px). inline은 0(진행 줄 안). */
+  h: number
+}
+export const BAND_TWO = 50
+export const BAND_ONE = 22
+export const PLATE_H = { two: 48, one: 24 } as const
+
+export function bandOf(band: number): Band {
+  if (band >= BAND_TWO) return { lines: 2, h: PLATE_H.two }
+  if (band >= BAND_ONE) return { lines: 1, h: PLATE_H.one }
+  return { lines: 'inline', h: 0 }
+}
+
+/** 빈 띠 높이 = 트레이 높이(layout.trayH, safe-area 포함) − 액자 아래 − 진행 줄 − 도구 − 아래 여백 − safe-area. */
+export function bandPx(trayH: number, d: HudDims, safeBottom = 0): number {
+  return Math.max(0, trayH - safeBottom - chromeOf(d).bottom)
+}

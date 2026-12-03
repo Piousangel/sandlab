@@ -35,6 +35,66 @@ export function verbText(def: LevelDef): string[] {
   return out
 }
 
+/**
+ * 메시지 판 L1(첫 수 전 목표 한 문장, 카드 #215·D-1203-03). 수치는 목표 칩이 보이므로 빼고 '무엇을'만 — 판마다 손으로 쓰지 않는다
+ * (같은 출처 → 정답 누설 위험 0). 같은 목표가 여럿이면 묶고(both·all N), 해골 냄비가 있으면 ', not the skull pot'.
+ * 가장 좁은 판(375×667 액자 256px, 15px 굵게)에서 한 줄 — e2e(message-line)가 잘림 0을 본다.
+ */
+export function goalBrief(def: LevelDef): string {
+  const goals = def.targets.filter((t) => t.kind !== 'bad')
+  const bad = goals.length !== def.targets.length
+  const groups = new Map<string, TargetDef[]>()
+  for (const t of goals) {
+    const k = `${t.kind}:${t.mat ?? ''}`
+    groups.set(k, [...(groups.get(k) ?? []), t])
+  }
+  const many = (n: number, one: string, plural: string) => (n === 1 ? `the ${one}` : n === 2 ? `both ${plural}` : `all ${n} ${plural}`)
+  const parts = [...groups.values()].map((g) => {
+    const t = g[0]
+    const mat = t.mat && t.mat !== 'empty' ? t.mat : null
+    switch (t.kind) {
+      case 'fill': return `Fill ${many(g.length, 'pot', 'pots')}${bad ? '' : ` with ${mat ?? 'water'}`}`
+      case 'ignite': return `Light ${many(g.length, 'torch', 'torches')}`
+      case 'reach': return `Ring ${many(g.length, 'bell', 'bells')}${bad ? '' : ` with ${mat ?? 'steam'}`}`
+      case 'protect': return `Keep ${many(g.length, 'crate', 'crates')} intact`
+      default: return ''
+    }
+  })
+  const head = parts.length ? parts.map((p, i) => (i === 0 ? p : p.charAt(0).toLowerCase() + p.slice(1))).join(' and ') : 'Keep the skull pot empty'
+  return bad && parts.length ? `${head}, not the skull pot` : head
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/**
+ * 메시지 판 L2(첫 수 전 동사 사용법 한 줄, #215). 이름은 도구 버튼 라벨(view.ts trayVerbs)과 같다 — Dig·Spark·Fuse·Plank·Gate.
+ * 동사가 하나면 언제 Run을 누르나까지 한 문장, 둘 이상이면 'Dig: drag dirt · Gate: tap as it runs'처럼 짧게(375×667 판 한 줄).
+ * 자세한 설명은 verbText(본문·SEO) 그대로.
+ */
+export function verbBrief(def: LevelDef): string {
+  const v = def.verbs ?? {}
+  const gate = !!(v.trigger && v.trigger.length)
+  const one: string[] = []
+  const many: string[] = []
+  if (v.dig) {
+    one.push('Dig: drag through dirt, then Run')
+    many.push('Dig: drag dirt')
+  }
+  if (v.drop) {
+    one.push(`${cap(v.drop.kind)}: tap a spot, then Run`)
+    many.push(`${cap(v.drop.kind)}: tap a spot`)
+  }
+  if (v.line) {
+    one.push(`${cap(v.line.mat)}: drag a line, then Run`)
+    many.push(`${cap(v.line.mat)}: drag a line`)
+  }
+  if (gate) {
+    one.push('Gate: press Run, then tap it')
+    many.push('Gate: tap as it runs')
+  }
+  return one.length === 1 ? one[0] : many.join(' · ')
+}
+
 function materialsOf(def: LevelDef): string[] {
   try {
     const p = parseLevel(def)
