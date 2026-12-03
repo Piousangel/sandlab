@@ -191,3 +191,78 @@ describe('pr-guard: 고위험 분류·관문·겹침', () => {
     expect(overlapComment([])).toContain('✓')
   })
 })
+
+// ---------- check:thin(D-1202-09 #205): 얇은 페이지 검사가 '실패해야 할 때 실패'하는지 ----------
+import { LIMITS as THIN, W1_FLOOR, analyze, countTag, htmlPathFor, jaccard, mainText, shingles, words } from './thin.mjs'
+
+const lorem = (seed, n) => Array.from({ length: n }, (_, i) => `w${seed}x${i}`).join(' ')
+const page = (body, { main = 1, h1 = 1 } = {}) =>
+  `<html><body><header><a>Menu</a></header>${'<h1>T</h1>'.repeat(h1)}${main ? `<main>${body}</main>`.repeat(main) : body}<script>var x="<main>"</script></body></html>`
+const okSite = (extra = []) => [
+  { path: '/', html: page(lorem('home', 400)) },
+  { path: '/play/1-1', html: page(lorem('a', 320)) },
+  { path: '/play/1-2', html: page(lorem('b', 320)) },
+  ...extra,
+]
+
+describe('check:thin', () => {
+  it('URL → out/ HTML 경로', () => {
+    expect(htmlPathFor('https://sandlab.app')).toBe('index.html')
+    expect(htmlPathFor('https://sandlab.app/play/2-6')).toBe('play/2-6.html')
+    expect(htmlPathFor('https://sandlab.app/learn/')).toBe('learn.html')
+  })
+  it('태그 세기: <main class>는 세고 <mainx>·스크립트 안 문자열은 analyze가 빼고 센다', () => {
+    expect(countTag('<main class="a"></main><mainx>', 'main')).toBe(1)
+    expect(analyze(okSite()).failures).toEqual([])
+  })
+  it('단어는 <main> 안만(헤더 메뉴·스크립트 제외), 구두점만인 토큰은 빼고', () => {
+    const t = mainText(page('Hello, world — 3 cells · ok'))
+    expect(words(t)).toEqual(['hello', 'world', '3', 'cells', 'ok'])
+  })
+  it('<main> 0개·2개, <h1> 0개·2개면 실패', () => {
+    for (const opt of [{ main: 0 }, { main: 2 }, { h1: 0 }, { h1: 2 }]) {
+      const r = analyze(okSite([{ path: '/daily', html: page(lorem('d', 400), opt) }]))
+      expect(r.failures.some((f) => f.startsWith('/daily:')), JSON.stringify(opt)).toBe(true)
+    }
+  })
+  it(`300단어 미만이 ${THIN.maxThin}쪽이면 통과, ${THIN.maxThin + 1}쪽이면 실패(contact·terms 제외)`, () => {
+    const thin = (k) => Array.from({ length: k }, (_, i) => ({ path: `/t${i}`, html: page(lorem(`t${i}`, 120)) }))
+    const exempt = [{ path: '/contact', html: page('short') }, { path: '/terms', html: page('short') }]
+    expect(analyze(okSite([...thin(THIN.maxThin), ...exempt])).failures).toEqual([])
+    expect(analyze(okSite(thin(THIN.maxThin + 1))).failures.join()).toMatch(/300단어 미만 4쪽/)
+  })
+  it(`W1 레벨 화면(/play/1-<n>) <main> ${THIN.w1Min}단어 미만이면 실패, 다른 월드·공략은 대상 아님(#227 단언 7)`, () => {
+    expect(analyze(okSite([{ path: '/play/1-3', html: page(lorem('c', THIN.w1Min)) }])).failures).toEqual([])
+    const r = analyze(okSite([{ path: '/play/1-3', html: page(lorem('c', THIN.w1Min - 1)) }]))
+    expect(r.failures.join()).toMatch(/\/play\/1-3: W1 레벨 <main> 319단어/)
+    const other = analyze(okSite([{ path: '/play/2-3', html: page(lorem('e', 310)) }, { path: '/play/1-3/guide', html: page(lorem('f', 310)) }]))
+    expect(other.failures).toEqual([])
+    // 래칫: 12-03에 모자란 판(1-6 319·1-10 317)은 그 값 아래로만 실패
+    expect(analyze(okSite([{ path: '/play/1-6', html: page(lorem('g', 319)) }, { path: '/play/1-10', html: page(lorem('h', 317)) }])).failures).toEqual([])
+    expect(analyze(okSite([{ path: '/play/1-6', html: page(lorem('g', 318)) }])).failures.join()).toMatch(/1-6: W1 레벨 <main> 318단어 < 319/)
+    expect(analyze(okSite([{ path: '/play/1-10', html: page(lorem('h', 316)) }])).failures.join()).toMatch(/1-10: W1 레벨 <main> 316단어 < 317/)
+    for (const v of Object.values(W1_FLOOR)) expect(v).toBeLessThan(THIN.w1Min)
+  })
+  it('홈 350단어 미만이면 실패', () => {
+    const r = analyze([{ path: '/', html: page(lorem('h', 340)) }])
+    expect(r.failures.join()).toMatch(/홈 340단어/)
+  })
+  it('레벨 화면 쌍 Jaccard >0.35 실패, >0.30 경고, 공략(/guide)은 비교하지 않는다', () => {
+    const shared = lorem('s', 200)
+    const lvl = (id, own) => ({ path: `/play/${id}`, html: page(`${shared} ${lorem(id, own)}`) })
+    // 공통 196 shingle + 고유 → 고유가 적을수록 Jaccard가 높다
+    const hi = analyze([{ path: '/', html: page(lorem('home', 400)) }, lvl('x-1', 100), lvl('x-2', 100)])
+    expect(hi.failures.join()).toMatch(/Jaccard/)
+    const mid = analyze([{ path: '/', html: page(lorem('home', 400)) }, lvl('y-1', 195), lvl('y-2', 195)])
+    expect(mid.failures).toEqual([])
+    expect(mid.warnings.join()).toMatch(/Jaccard/)
+    const guide = analyze([{ path: '/', html: page(lorem('home', 400)) }, lvl('z-1', 10), { path: '/play/z-1/guide', html: page(`${shared} ${lorem('g', 10)}`) }])
+    expect(guide.pairs).toEqual([])
+  })
+  it('shingle·Jaccard 기본 성질', () => {
+    const a = shingles(words('a b c d e f'))
+    expect(a.size).toBe(2)
+    expect(jaccard(a, a)).toBe(1)
+    expect(jaccard(a, shingles(words('v w x y z')))).toBe(0)
+  })
+})

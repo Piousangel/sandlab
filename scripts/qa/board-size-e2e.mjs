@@ -234,13 +234,13 @@ if (FAILS || MID) {
         const full = await page.evaluate(() => document.body.innerText)
         check(`${tag} 실패 2회: 'Show a hint' 열림·stuck은 아직 닫힘`, full.includes('Show a hint') && sec.stuck.every((s) => !full.includes(s)))
         await shot('fail2')
-        // 힌트 1단 열기(진행 줄 Hint 버튼)
-        await page.locator('.sl-sp-line button', { hasText: /^Hint$/ }).click()
+        // 힌트 1단 열기(Hint 버튼 — 모바일 진행 줄, 데스크톱 판 오른쪽·사이드바, #216)
+        await page.locator('.sl-sp-hintbtn', { hasText: /^Hint$/ }).click()
       }
       if (MID && k === 4) {
         const full = await page.evaluate(() => document.body.innerText)
         check(`${tag} 실패 4회: stuck 문장 열림`, sec.stuck.every((s) => full.includes(s)))
-        const h2 = page.locator('.sl-sp-line button', { hasText: /^Hint 2$/ })
+        const h2 = page.locator('.sl-sp-hintbtn', { hasText: /^Hint 2$/ })
         if (await h2.count()) await h2.click()
       }
     }

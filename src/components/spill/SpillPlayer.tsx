@@ -5,7 +5,7 @@ import type { LevelDef, Verb } from '@/lib/spill/level/define'
 import { BOOST_SPEED, SpillController, type PlayState, type Speed } from '@/lib/spill/play/controller'
 import { startAutoplay, startWatch } from '@/lib/spill/play/autoplay'
 import { gateWindowState } from '@/lib/spill/play/gatewin'
-import { checkAction, dropAnchor, hitGate, pointerToTile, snapLine, stampSize, type ActionInput, type CssRect } from '@/lib/spill/play/input'
+import { checkAction, hitGate, pointerAction, pointerToTile, showLoupe, type ActionInput, type CssRect } from '@/lib/spill/play/input'
 import { starCount, starMask, stars as starsOf, type Stars } from '@/lib/spill/play/score'
 import { loadRecord, recordResult } from '@/lib/spill/play/progress'
 import type { RunResult } from '@/lib/spill/play/attempt'
@@ -15,6 +15,7 @@ import { OverlayRenderer, completeLook, type OverlayView } from '@/lib/spill/ren
 import { Fx, type FxOpts } from '@/lib/spill/render/fx'
 import { SpillAudio, loadSoundPref, saveSoundPref } from '@/lib/spill/render/audio'
 import { haptic } from '@/lib/spill/render/haptics'
+import { GOO_SIGMA } from '@/lib/spill/render/goo'
 import { chromeBoxes, computeLayout, type Layout } from '@/lib/spill/render/layout'
 import { TILE } from '@/lib/spill/sim/grid'
 import {
@@ -22,11 +23,12 @@ import {
 } from '@/lib/spill/client/view'
 import { postClear } from '@/lib/spill/client/api'
 import { getPid } from '@/lib/spill/client/pid'
-import { describeLevel } from '@/lib/spill/client/describe'
+import { describeLevel, goalBrief, verbBrief } from '@/lib/spill/client/describe'
+import { plateView } from '@/lib/spill/client/plate'
 import { trackEvent } from '@/lib/sand/gallery'
 import { failEvent, firstCluster, stuckEventFor } from '@/lib/spill/client/stuck'
 import { CAUSE_CODES, observeFail, type CauseLine } from '@/lib/spill/client/cause'
-import { coachView } from '@/lib/spill/client/coach'
+import { coachView, hintStages } from '@/lib/spill/client/coach'
 import { CoachGateContext } from '@/lib/spill/client/coachGate'
 import { currentUaClass } from '@/lib/sand/ua'
 import Hud from './Hud'
@@ -150,6 +152,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   // #199: 이번 실패의 원인 한 줄(관찰자 판정)과 플레이어가 연 힌트 단계 수(mid·hard pull 판). 저장하지 않는다(새 키 없음)
   const [cause, setCause] = useState<CauseLine | null>(null)
   const [opened, setOpened] = useState(0)
+  // #216: 실패 화면에서 방금 연 힌트 문장 — 판 L2의 관찰 지시 자리에 보인다(coach.hintText는 준비 화면 전용 그대로). 다음 단계로 바뀌면 지운다
+  const [failHint, setFailHint] = useState<string | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const staticRef = useRef<HTMLCanvasElement>(null)
   const liquidRef = useRef<HTMLCanvasElement>(null)
@@ -172,11 +176,16 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const [best, setBest] = useState(0)
   // 새 HUD 전용: 온보딩 손이 가리킬 RUN 버튼 중심(트레이 배치가 지금 HUD와 달라 실제 위치를 잰다)
   const [runPt, setRunPt] = useState<{ x: number; y: number } | null>(null)
+  // 관찰 이벤트 play_first_move(#215): 착지(puzzle_land) 시각 → 이 페이지의 첫 수까지 ms. 페이지당 1회(관문 아님, 경보 분모 = puzzle_land)
+  const landAtRef = useRef<number | null>(null)
+  const firstMoveRef = useRef(false)
   modeRef.current = mode
   selectedRef.current = selected
   layoutRef.current = layout
 
   const desc = useMemo(() => describeLevel(level), [level])
+  // 메시지 판 첫 수 전 두 줄(#215): 목표 한 문장 + 동사 사용법 — 출처는 describe.ts 하나(판마다 손으로 쓰지 않는다)
+  const brief = useMemo(() => ({ goal: goalBrief(level), verbs: verbBrief(level) }), [level])
   const lastTarget = useMemo(() => {
     const t = ctl.level.targets.filter((x) => x.kind !== 'bad')
     return t.length ? cellCenter(t[t.length - 1]) : { x: 80, y: 120 }
@@ -222,6 +231,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
       return
     }
     trackEvent('puzzle_land', currentUaClass())
+    landAtRef.current = performance.now()
     const rec = loadRecord(level.id)
     setBest(rec ? starCount(rec.stars) : 0)
     if (level.id === '1-1' && !rec?.clears) setOnboard(true)
@@ -267,6 +277,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           break
         }
         case 'clear': {
+          // 클리어한 런 뒤에는 'Last run:'(직전 실패 원인)을 보이지 않는다
+          setCause(null)
           const r = e.result
           const st = starsOf(r, level)
           let outcome = { firstClear: true, newBest: true }
@@ -300,7 +312,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           break
         }
         case 'fail': {
-          // 원인은 실패가 확정된 격자를 읽기만 한다(시뮬 밖 관찰자, client/cause.ts)
+          // 원인은 실패가 확정된 격자를 읽기만 한다(시뮬 밖 관찰자, client/cause.ts). 컨트롤러가 틱마다 상태 캐시를 비우므로
+          // 여기서 읽는 getState()는 이번(실패) 틱 상태다(#216 — 예전엔 이전 틱 캐시라 failReason null → 게이트 판이 dry로 나왔다)
           const c = observeFail(ctl, level)
           setCause(c)
           if (live) {
@@ -322,9 +335,14 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
         }
         case 'action': {
           audio.tap()
+          if (live && !firstMoveRef.current && landAtRef.current !== null) {
+            firstMoveRef.current = true
+            trackEvent('play_first_move', level.id, Math.min(1e7, Math.max(0, Math.round(performance.now() - landAtRef.current))))
+          }
           break
         }
         case 'phase': {
+          setFailHint(null)
           if (e.phase === 'setup') {
             afterRef.current = null
             lastLatchRef.current = null
@@ -404,6 +422,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
       renderer.draw(sim.grid, sim.tick)
       const used = usageOf(s)
       const trig = ctl.level.def.verbs?.trigger ?? []
+      // 누르지 않은 고스트 = 마우스 호버 미리보기 — 실행 시작·도구 변경·재생으로 조건이 끝나면 커서가 안 움직여도 지운다
+      if (!dragRef.current && ghostRef.current && (s.phase !== 'setup' || selectedRef.current !== 'drop' || modeRef.current !== 'play')) ghostRef.current = null
       overlay.draw(
         {
           timeMs: now,
@@ -419,7 +439,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           legal: legalFor(s),
           backdrop: renderer.hasBackdrop,
           reduced: reducedRef.current,
-          loupe: loupeRef.current && ghostRef.current && (ghostRef.current.action.verb === 'dig' || ghostRef.current.action.verb === 'line') ? { ...loupeRef.current, src: renderer.layers } : null,
+          loupe: loupeRef.current && ghostRef.current ? { ...loupeRef.current, src: renderer.layers } : null,
         },
         f,
       )
@@ -466,22 +486,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     return { left: r.left, top: r.top, width: r.width, height: r.height }
   }
 
-  const ghostFor = (verb: Verb, px: number, py: number, start: { fx: number; fy: number } | null): ActionInput | null => {
-    const v = level.verbs ?? {}
-    const r = rect()
-    if (verb === 'drop' && v.drop) {
-      const a = dropAnchor(px, py, r, stampSize(v.drop.kind))
-      return { verb: 'drop', tx: a.tx, ty: a.ty, tx2: a.tx, ty2: a.ty, arg: v.drop.kind }
-    }
-    if ((verb === 'dig' && v.dig) || (verb === 'line' && v.line)) {
-      if (!start) return null
-      const p = pointerToTile(px, py, r)
-      const maxLen = verb === 'dig' ? v.dig!.maxLen : v.line!.maxLen
-      const l = snapLine(start.fx, start.fy, p.fx, p.fy, maxLen)
-      return verb === 'line' ? { verb, ...l, arg: v.line!.mat } : { verb, ...l }
-    }
-    return null
-  }
+  const ghostFor = (verb: Verb, px: number, py: number, start: { fx: number; fy: number } | null): ActionInput | null =>
+    pointerAction(level.verbs, verb, px, py, rect(), start)
 
   const okFor = (a: ActionInput): boolean => {
     const s = ctl.getState()
@@ -509,14 +515,21 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     e.currentTarget.setPointerCapture?.(e.pointerId)
     const p = pointerToTile(e.clientX, e.clientY, r)
     dragRef.current = { id: e.pointerId, fx: p.fx, fy: p.fy }
-    loupeRef.current = e.pointerType === 'mouse' ? null : { x: e.clientX - r.left, y: e.clientY - r.top }
+    // 손가락이 가리는 터치·펜: 누른 타일(놓일 타일)을 손가락 위 돋보기로 보여 준다 — 위치는 옮기지 않는다(오너 12-03)
+    loupeRef.current = showLoupe(e.pointerType, verb) ? { x: e.clientX - r.left, y: e.clientY - r.top } : null
     const a = ghostFor(verb, e.clientX, e.clientY, dragRef.current)
     ghostRef.current = a ? { action: a, ok: okFor(a) } : null
   }
 
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const d = dragRef.current
-    if (!d || d.id !== e.pointerId) return
+    if (!d) {
+      // 마우스 호버: 커서 아래 놓일 타일을 미리 보여 준다(준비 단계 Drop만 — 누르기 전엔 dig·line 시작점이 없다)
+      const verb = selectedRef.current
+      if (e.pointerType === 'mouse') hover(e.clientX, e.clientY)
+      return
+    }
+    if (d.id !== e.pointerId) return
     const verb = selectedRef.current
     if (!verb) return
     if (loupeRef.current) {
@@ -537,6 +550,19 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     if (!g || blocked()) return
     lastVerbRef.current = g.action.verb
     ctl.act(g.action)
+    // 마우스는 커서가 보드 위에 그대로 있다 — 놓은 뒤의 상태(남은 개수·합법)로 미리보기를 바로 다시 그린다
+    if (e.pointerType === 'mouse') hover(e.clientX, e.clientY)
+  }
+
+  /** 마우스 호버 미리보기 — 준비 단계 Drop만. 조건이 아니면 지운다(호버 고스트가 실행·도구 변경 뒤 남지 않게) */
+  const hover = (px: number, py: number) => {
+    const verb = selectedRef.current
+    const a = verb === 'drop' && !blocked() && ctl.phase === 'setup' ? ghostFor(verb, px, py, null) : null
+    ghostRef.current = a ? { action: a, ok: okFor(a) } : null
+  }
+
+  const onLeave = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!dragRef.current && e.pointerType === 'mouse') ghostRef.current = null
   }
 
   const onCancel = () => {
@@ -568,7 +594,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     if (modeRef.current === 'autoplay') return
     if (ctl.phase === 'setup') {
       // 새 HUD는 기호 글리프 0(R8) — 지금 HUD(prod) 문구는 그대로
-      say(SpillHud ? 'Hold Retry to clear everything' : 'Hold ↺ to clear everything')
+      say(SpillHud ? 'Hold Reset to clear everything' : 'Hold ↺ to clear everything')
       return
     }
     if (modeRef.current === 'play') trackEvent('challenge_reset', level.id)
@@ -596,6 +622,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
 
   const openHint = (stage: number) => {
     setOpened((o) => Math.max(o, stage))
+    if (ctl.phase === 'failed') setFailHint(hintStages(level)[stage - 1] ?? null)
     trackEvent('hint_open', level.id, stage)
   }
 
@@ -619,7 +646,14 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const hintText = coach.hintText
   const message = toastText ?? failText ?? hintText ?? (mode === 'autoplay' || mode === 'watch' ? 'Solution replay' : null)
   const canWatch = coach.canWatch
-  const hintBtn = coach.hintButton && message === hintText ? coach.hintButton : null
+  // Hint 버튼(#216): 준비 화면·실패 화면 모두(coach.ts setup || failed) — 토스트가 잠깐 뜰 때만 숨긴다
+  const hintBtn = coach.hintButton && !toastText && mode === 'play' ? coach.hintButton : null
+  // 보드 아래 종이 판 두 줄(#215·#216, D-1203-03 상태 표): 실패 = 원인 사실 + 관찰 지시, Retry 뒤 = 'Last run:' + 힌트/동사
+  const plate = plateView({
+    phase: s.phase, moves: s.moves, fails: s.fails, mode, goal: brief.goal, verbs: brief.verbs,
+    fail: cause && mode !== 'autoplay' ? { cause: cause.cause, text: cause.text, watch: cause.watch } : null,
+    toastText, hintText: s.phase === 'failed' ? failHint : hintText,
+  })
   // 설명 패널(LevelAside·DailyAside·본문)의 힌트·stuck 문(#187 ②) — 진행 줄과 같은 실패 수·연 단계를 쓴다
   const gate = { pull: coach.pull, fails: s.fails, opened, openHint }
   const gated = <CoachGateContext.Provider value={gate}>{children}</CoachGateContext.Provider>
@@ -637,14 +671,14 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     <div ref={wrapRef} style={{ position: 'absolute', inset: 0 }}>
       {layered && <canvas ref={staticRef} aria-hidden="true" data-spill-terrain="" style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, background: C.bg }} />}
       {layered && (
-        // 액체 층(카드 #184): 셀 해상도 물을 부드럽게 확대 + 끈적 필터(흐림 → 알파 문턱)로 흩어진 방울을 물줄기·물웅덩이 윤곽으로 잇는다.
-        // GPU 합성 — 프레임당 JS 비용은 160×240 putImageData 1회. 필터 정의는 아래 svg(크기 0)
-        <canvas ref={liquidRef} aria-hidden="true" data-spill-liquid="" style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, imageRendering: 'auto', filter: 'url(#sl-goo)' }} />
+        // 액체 층(카드 #184): 떨어지는 물을 픽셀 그대로 확대 + 작은 끈적 필터(흐림 → 알파 문턱) — 셀 계단 윤곽은 고인 물과 같게, 모서리만 잇는다(카드 #234).
+        // GPU 합성 — 프레임당 JS 비용은 160×240 putImageData 1회. 필터 정의는 아래 svg(크기 0), JS판은 render/goo.ts
+        <canvas ref={liquidRef} aria-hidden="true" data-spill-liquid="" style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, imageRendering: 'pixelated', filter: 'url(#sl-goo)' }} />
       )}
       {layered && (
         <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
           <filter id="sl-goo" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB">
-            <feGaussianBlur in="SourceGraphic" stdDeviation={Math.max(0.8, l.cssPerCell * 0.85)} result="b" />
+            <feGaussianBlur in="SourceGraphic" stdDeviation={Math.max(0.5, l.cssPerCell * GOO_SIGMA)} result="b" />
             <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 14 -5.5" />
           </filter>
         </svg>
@@ -662,6 +696,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onCancel}
+        onPointerLeave={onLeave}
         style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, touchAction: 'none', cursor: 'crosshair' }}
       />
     </div>
@@ -704,6 +739,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           stars={{ phase: s.phase, gemsGot: gemGot, gemTotal, moves: s.moves, ticks: s.tick, par: s.par ?? null }}
           progress={showMovesFor(level.id) ? { moves: s.moves, par: s.par, over: parts.movesOver || parts.timeOver } : null}
           message={message ? { text: message, tone: failText && message === failText ? 'fail' : 'info' } : null}
+          plate={plate}
           // 헤더 Solution(#187 ①): 문 수치는 그대로(coach.ts) — 토스트가 잠깐 뜰 때 헤더 버튼이 깜박이지 않게 hintText 기준
           onWatch={canWatch && hintText !== null ? watch : null}
           onHint={hintBtn ? { stage: hintBtn.stage, onOpen: () => openHint(hintBtn.stage) } : null}
@@ -756,7 +792,10 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
                 <li>{gemTotal ? `Collect ${gemTotal === 1 ? 'the gem' : `all ${gemTotal} gems`}` : 'Gems (none in this level)'}</li>
                 <li>{desc.par ?? 'No par for this level'}</li>
               </ul>
-              {best > 0 && <p style={{ margin: '10px 0 0' }}>Your best: {best} of 3 stars</p>}
+              {/* 자리 예약(#224 ui-e2e 단언 7): 첫 클리어 때 이 줄이 생기며 아래 노트 전체가 33px 밀렸다(1366·1440 layout-shift 0.003) */}
+              <p style={{ margin: '10px 0 0', minHeight: '1.6em' }} aria-hidden={best > 0 ? undefined : true}>
+                {best > 0 ? `Your best: ${best} of 3 stars` : ''}
+              </p>
               {gated}
             </>
           }

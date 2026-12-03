@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  checkAction, dropAnchor, gateBoxes, hitGate, legalMask, pointerToTile, snapLine, stampSize, DROP_GHOST_PX, HIT_PX,
+  checkAction, dropAnchor, gateBoxes, hitGate, legalMask, pointerAction, pointerToTile, showLoupe, snapLine, stampSize, HIT_PX,
 } from './input'
 import { parseLevel } from '../level/parse'
 import { defineLevel } from '../level/define'
@@ -56,16 +56,70 @@ describe('pointer mapping, drop ghost, trigger hit test', () => {
     expect(p.fy).toBeCloseTo(7.25)
   })
 
-  it('drop ghost sits 24 CSS px above the finger and centres the stamp', () => {
-    expect(DROP_GHOST_PX).toBe(24)
+  it('drop lands on the pressed tile (no finger offset) and centres the stamp', () => {
     expect(stampSize('spark')).toBe(1)
     expect(stampSize('ice')).toBe(2)
-    const finger = { x: 10 + 8 * 12.5, y: 20 + 8 * 20.5 + 24 }
+    const finger = { x: 10 + 8 * 12.5, y: 20 + 8 * 20.5 }
     expect(dropAnchor(finger.x, finger.y, rect, 1)).toEqual({ tx: 12, ty: 20 })
     expect(dropAnchor(finger.x, finger.y, rect, 2)).toEqual({ tx: 12, ty: 20 })
-    expect(dropAnchor(10 + 8 * 12.2, 20 + 8 * 20.2 + 24, rect, 2)).toEqual({ tx: 11, ty: 19 })
+    expect(dropAnchor(10 + 8 * 12.2, 20 + 8 * 20.2, rect, 2)).toEqual({ tx: 11, ty: 19 })
     expect(dropAnchor(0, 0, rect, 2)).toEqual({ tx: 0, ty: 0 })
     expect(dropAnchor(9999, 9999, rect, 2)).toEqual({ tx: TW - 2, ty: TH - 2 })
+  })
+
+  // 오너 12-03: "Spark가 누른 곳보다 위에 놓인다" — 놓인 셀 = 누른 셀, 마우스·터치·펜 공통, 보드 크기(#220 320/240/480)·위치 무관
+  describe('pressed tile = placed tile (owner 12-03)', () => {
+    const verbs = { drop: { kind: 'spark' as const, charges: 1 }, dig: { maxLen: 4 } }
+    const rects = [
+      { left: 35, top: 120, width: 320, height: 480 },
+      { left: 67.5, top: 96, width: 240, height: 360 },
+      { left: 480, top: 64, width: 480, height: 720 },
+      { left: 35, top: -80, width: 320, height: 480 }, // 페이지가 스크롤돼 보드가 위로 밀린 상태
+    ]
+    const tiles = [[0, 0], [20, 6], [6, 30], [33, 52], [TW - 1, TH - 1]]
+    for (const r of rects)
+      for (const [tx, ty] of tiles)
+        it(`${r.width}px board @${r.left},${r.top}: tile ${tx},${ty}`, () => {
+          const s = r.width / TW
+          // 타일 중심과 안쪽 네 모서리 근처(가장자리 0.1타일 안쪽) — 어디를 눌러도 그 타일
+          for (const [ox, oy] of [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]]) {
+            const px = r.left + (tx + ox) * s
+            const py = r.top + (ty + oy) * s
+            const drop = pointerAction(verbs, 'drop', px, py, r, null)
+            expect(drop).toMatchObject({ verb: 'drop', tx, ty, tx2: tx, ty2: ty, arg: 'spark' })
+            const p = pointerToTile(px, py, r)
+            expect(pointerAction(verbs, 'dig', px, py, r, p)).toMatchObject({ tx, ty, tx2: tx, ty2: ty })
+          }
+        })
+    it('ice (2×2) stamp always covers the pressed tile', () => {
+      const r = rects[0]
+      const s = r.width / TW
+      for (let ty = 0; ty < TH; ty++)
+        for (let tx = 0; tx < TW; tx++) {
+          const a = pointerAction({ drop: { kind: 'ice', charges: 1 } }, 'drop', r.left + (tx + 0.5) * s, r.top + (ty + 0.5) * s, r, null)!
+          expect(tx >= a.tx && tx <= a.tx + 1 && ty >= a.ty && ty <= a.ty + 1).toBe(true)
+        }
+    })
+    // 캡처 블라인드 2-5 보정 첫 시도(12-03): 480 보드에서 (11,23)을 노렸는데 옛 24px 보정으로 (11,21)에 놓였다
+    it('regression 2-5: pressing the centre of (11,23) on the 480 board places ice at (11,23), not (11,21)', () => {
+      const r = rects[2]
+      const s = r.width / TW
+      const a = pointerAction({ drop: { kind: 'ice', charges: 1 } }, 'drop', r.left + 11.5 * s, r.top + 23.5 * s, r, null)!
+      expect([a.tx, a.ty]).toEqual([11, 23])
+    })
+    it('a verb the level lacks, or dig without a press, gives no ghost', () => {
+      expect(pointerAction({}, 'drop', 100, 100, rects[0], null)).toBeNull()
+      expect(pointerAction(verbs, 'dig', 100, 100, rects[0], null)).toBeNull()
+      expect(pointerAction(verbs, 'trigger', 100, 100, rects[0], null)).toBeNull()
+    })
+    it('touch/pen get a loupe above the finger for every placing verb; mouse does not (the cursor does not hide the tile)', () => {
+      for (const v of ['drop', 'dig', 'line'] as const) {
+        expect(showLoupe('touch', v)).toBe(true)
+        expect(showLoupe('pen', v)).toBe(true)
+        expect(showLoupe('mouse', v)).toBe(false)
+      }
+      expect(showLoupe('touch', 'trigger')).toBe(false)
+    })
   })
 
   it('finds gate boxes and hits them with at least a 44 px box', () => {

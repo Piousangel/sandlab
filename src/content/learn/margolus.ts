@@ -6,6 +6,9 @@ export const margolus: Article = {
   title: 'How Sandlab moves 720,000 grains without losing one',
   description:
     'Why falling sand is hard to run on a GPU, how the Margolus 2×2 block rule avoids races, and the tests that check no grain is ever created or lost.',
+  summary:
+    'Walks through the 1,200 × 600 grid of 32-bit cells, the four steps every 2×2 block runs each tick (ageing, reactions, falling, sliding), and the extra edge column the shifting grid needs. It ends with a bug the write-up itself caught: steam and smoke were sinking instead of rising.',
+  cover: { src: '/ui-next/home/still.webp', alt: 'A still frame from the Sandlab sandbox: a tall pile of sand, a strip of water and a glowing heap of lava on a grey stone floor', width: 1200, height: 600 },
   published: '2026-10-09',
   updated: '2026-10-09',
   sections: [

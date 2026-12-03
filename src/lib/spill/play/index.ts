@@ -5,7 +5,7 @@ export type { PlayAction, RunResult, AttemptStatus, SimulateOptions } from './at
 export { FAIL_WINDOW, MOVE_EPS, HARD_CAP } from './failure'
 export type { FailReason } from './failure'
 export {
-  snapLine, pointerToTile, dropAnchor, stampSize, gateBoxes, hitGate, legalMask, checkAction, DROP_GHOST_PX, HIT_PX,
+  snapLine, pointerToTile, dropAnchor, pointerAction, showLoupe, stampSize, gateBoxes, hitGate, legalMask, checkAction, HIT_PX,
 } from './input'
 export type { ActionInput, CssRect, GateBox, RejectReason, TileLine, Check } from './input'
 export { toReplay, fromReplay, parseReplay, serializeReplay, replayResult, MAX_REPLAY_ACTIONS, VERB_CODES } from './replay'

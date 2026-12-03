@@ -5,6 +5,9 @@ export const howSpillPuzzlesAreChecked: Article = {
   title: 'How every Spill puzzle is checked by a solver before it ships',
   description:
     'Before a Spill level goes live, a script replays it hundreds to thousands of times: 16 seeds, shifted moves, every shortcut. What it checks and finds.',
+  summary:
+    'Explains the thirteen checks a Spill level must pass before it ships: the designer\'s solution under sixteen seeds, moves nudged by one tile, taps shifted in time, and a search for any shorter answer. It also says plainly what the solver cannot judge, such as whether a level is interesting.',
+  cover: { src: '/ui-next/levels/2-6.png', alt: 'The starting board of Spill level 2-6 Acid Test: a dark basin over a row of narrow sealed holes', width: 160, height: 240 },
   published: '2026-12-02',
   updated: '2026-12-02',
   sections: [

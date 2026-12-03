@@ -183,9 +183,33 @@
   font-size: var(--sl-fs-body);
   line-height: 1.6;
 }
+.sl-dr h1 {
+  font-size: var(--sl-fs-h2);
+  line-height: 1.25;
+  margin: 0 0 8px;
+}
 .sl-dr h2 {
   font-size: var(--sl-fs-h2);
   margin: 0 0 8px;
+}
+/* 예시 보드(160×240 팔레트 PNG) — 크기 명시로 CLS 0 */
+.sl-dr figure {
+  margin: 0 0 16px;
+}
+.sl-dr figure img {
+  display: block;
+  width: 120px;
+  height: 180px;
+  image-rendering: pixelated;
+  border-radius: 6px;
+}
+.sl-dr figcaption {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--sl-ink-2);
+}
+.sl-dr .sl-dr-wait {
+  color: var(--sl-ink-2);
 }
 .sl-dr h3 {
   font-size: 17px;

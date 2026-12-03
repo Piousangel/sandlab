@@ -201,6 +201,29 @@
   font-family: inherit;
 }
 
+/* ---------- 도식(learn 장문) ---------- */
+.sl-cs-fig {
+  margin: 4px 0 24px;
+}
+.sl-cs-fig img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--sl-r-sm);
+  border: 1px solid var(--sl-bone-line);
+}
+.sl-cs-fig figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--sl-ink-2);
+}
+
+.sl-cs-links {
+  margin: 0 0 20px;
+  padding-left: 20px;
+}
+
 /* ---------- 카드(bone-2) — 공략 요약·힌트 ---------- */
 .sl-cs-card,
 .sl-cs-hint {
@@ -273,7 +296,8 @@
 /* 목록 링크(줄에 링크만 있음) — inline-block으로 44px 상자, 겹침 없음 */
 .sl-cs-sources a,
 .sl-cs-more a,
-.sl-cs-also a {
+.sl-cs-also a,
+.sl-cs-links a {
   display: inline-block;
   padding: 11px 0;
   line-height: 1.5;
@@ -373,6 +397,19 @@
   letter-spacing: var(--sl-ls-label);
   text-transform: uppercase;
   color: var(--sl-ink-2);
+}
+
+/* Learn 허브 글 카드 캡처(#204) — 높이 고정·폭은 width/height 비율(CLS 0), 레벨 보드 PNG는 픽셀 그대로 */
+.sl-cs-cover {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 120px;
+  margin: 4px 0 10px;
+  border-radius: var(--sl-r-md);
+}
+.sl-cs-cover[src$='.png'] {
+  image-rendering: pixelated;
 }
 
 /* ---------- 재료: 작은 시험관(홈 랙과 같은 윤곽 ≥ 3:1, 옅은 재료 결 패턴) ---------- */

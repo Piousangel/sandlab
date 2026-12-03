@@ -45,4 +45,16 @@ describe('check-contrast', () => {
     expect(r.ok).toBe(false)
     expect(r.ratio).toBeCloseTo(4.43, 2)
   })
+
+  it('카드 #227 — 새 토큰 쌍(ok-text·warn-text·star·stone)이 검사에 들어 있고, 금지 조합은 전부 미달이다', () => {
+    const tokens = parseTokens(readFileSync(TOKENS_CSS, 'utf8'))
+    const names = checkPairs(tokens).map((r) => `${r.fg}/${r.bg}`)
+    for (const n of ['ok-text/bone-2', 'warn-text/bone-2', 'warn-text/#f4eddd', 'star/ink', 'ink/stone', 'stone-line/bone']) expect(names).toContain(n)
+    expect(tokens['ok-text']).toBe('#2F6A3A')
+    expect(tokens['warn-text']).toBe('#8F3A1C')
+    expect(tokens['star']).toBe('#C98A2A')
+    const forbidden = checkPairs(tokens, FORBIDDEN)
+    expect(forbidden.filter((r) => r.ok).map((r) => `${r.fg}/${r.bg}`)).toEqual([])
+    expect(forbidden.find((r) => r.fg === 'warn' && r.bg === 'bone-2')?.ratio).toBeCloseTo(3.89, 2)
+  })
 })

@@ -1249,6 +1249,23 @@
 .sl-la-hint {
   margin-top: 8px;
 }
+/* 시작 보드(160×240 팔레트 PNG) — 픽셀 그대로 키우지 않고 원 크기, 크기 명시로 CLS 0 */
+.sl-la-board {
+  margin: 4px 0 14px;
+}
+.sl-la-board img {
+  display: block;
+  width: 120px;
+  height: 180px;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--sl-tube-line);
+}
+.sl-la-board figcaption {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--sl-ink-2);
+}
 .sl-la-hint summary {
   min-height: var(--sl-hit);
   display: flex;
