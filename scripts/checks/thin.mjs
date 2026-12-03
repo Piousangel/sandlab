@@ -9,6 +9,9 @@
  *  - `<main>` 본문 300단어 미만 쪽이 3개 초과(contact·terms 제외)
  *  - 홈 `<main>` 350단어 미만
  *  - 레벨 화면(/play/<id>) 쌍의 5-단어 shingle Jaccard > 0.35
+ *  - W1 레벨 화면(/play/1-<n>) `<main>` 320단어 미만(카드 #227 단언 7, D-1203-07 — 크롬 정리가 문장을 옮기다 지우지 않게).
+ *    12-03 main 빌드에서 이미 모자란 판(W1_FLOOR: 1-6 319·1-10 317)은 지금 값 아래로만 막는다(래칫). 320까지 채우는 것은 #227 PR3 몫 —
+ *    채우면 그 줄을 지운다(값을 내리지 않는다).
  * WARN: 레벨 화면 쌍 Jaccard > 0.30(W1 1-6·1-9가 반올림 0.30 근처라 상한으로 두면 CI가 흔들린다).
  *
  * 단어 수는 `<main>` 안의 글자(스크립트·스타일 제외, hidden 포함 — 서버 HTML에 있는 글은 크롤러가 읽는다)를 센다.
@@ -25,7 +28,13 @@ export const LIMITS = {
   jaccardFail: 0.35,
   jaccardWarn: 0.3,
   shingle: 5,
+  w1Min: 320,
 }
+/** W1 레벨 화면 — 크롬 정리(#227)가 문장을 '옮기고 지우지 않는다'를 지키는 쪽 */
+export const isW1Level = (pathname) => /^\/play\/1-\d+$/.test(pathname)
+/** W1 판 중 12-03 main에서 320 미만인 판의 바닥(래칫, #227 PR1) — 내리지 말고, 320을 넘기면 줄을 지운다 */
+export const W1_FLOOR = { '/play/1-6': 319, '/play/1-10': 317 }
+export const w1MinFor = (pathname, limits = LIMITS) => Math.min(limits.w1Min, W1_FLOOR[pathname] ?? limits.w1Min)
 /** 300단어 검사에서 빼는 쪽(D-1202-09: 정책·연락처는 짧은 것이 정상) */
 export const THIN_EXEMPT = new Set(['/contact', '/terms'])
 
@@ -104,6 +113,8 @@ export function analyze(pages, limits = LIMITS) {
   const thin = rows.filter((r) => !THIN_EXEMPT.has(r.path) && r.words < limits.minWords)
   if (thin.length > limits.maxThin)
     failures.push(`${limits.minWords}단어 미만 ${thin.length}쪽 > ${limits.maxThin}: ${thin.map((r) => `${r.path} ${r.words}`).join(', ')}`)
+  for (const r of rows.filter((x) => isW1Level(x.path) && x.words < w1MinFor(x.path, limits)))
+    failures.push(`${r.path}: W1 레벨 <main> ${r.words}단어 < ${w1MinFor(r.path, limits)}(#227)`)
   const home = rows.find((r) => r.path === '/')
   if (!home) failures.push('홈(/)이 sitemap에 없다')
   else if (home.words < limits.homeMin) failures.push(`홈 ${home.words}단어 < ${limits.homeMin}`)
