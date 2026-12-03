@@ -248,6 +248,25 @@ export const LEVEL_NOTES: Record<string, LevelNote> = {
       ],
     },
   },
+  '2-9': {
+    setup: 'A broad tub under the spout fills first and only then spills over its upper left lip into a long shaft. The shaft ends on a stone plug above the drain to the pot. To the right, a tank of acid waits behind a gate, and the short corridor out of that gate has two holes in its floor: a shallow notch by the gate and a deep blind pit further along.',
+    principle: 'Acid is a liquid with the same weight as water, so it obeys the same rule: it fills the lowest open place it can reach before it goes anywhere else. Opened at once, the whole tank pours into the deep pit and never touches the plug. The shallow notch holds only a sliver of the tank, so plugging it changes nothing. The water is already slow, because the tub has to fill before any of it falls, so the one block of ice is better spent on the acid than on the water.',
+    stuck: [
+      'You covered the plug to keep water off the acid, and the water simply backed up into the skull pot: the acid never got there to begin with. Watch where the acid goes in the first second after the gate opens.',
+      'You sealed the little notch by the gate and the acid still vanished: the notch was never the problem. Compare how much each hole could hold with how much acid is in the tank.',
+      'You opened the gate and the plug stayed whole while the corridor looked empty: the acid is sitting at the bottom of the pit. Ice only needs to close the top of that pit.',
+    ],
+    design: {
+      trap: 'Players fresh from the last two rooms reach for the water: the ice goes over the plug or across the shaft to keep the acid dry. Players who already suspect the acid will drain tend to block the closest hole, the shallow notch right at the gate.',
+      failSite: 'Watch the small skull pot just left of the bottom of the shaft. With the plug still whole, falling water fills the space above the stone and reaches the skull pot in under nine seconds, while the acid sits untouched in the deep pit.',
+      rule: 'The room asks you to follow the acid instead of guarding it. Two liquids each go to their lowest door, the water is slowed by the tub for free, and the single block of ice belongs over the one hole big enough to swallow the whole tank.',
+      numbers: [
+        { stat: 'random', text: 'Guessing does not get you through: of 354 random two-move plans the solver tried, 1 cleared.' },
+        { stat: 'shorter', text: 'Par is two moves. All 358 plans with fewer moves were tried and 0 cleared, so the gate alone and the ice alone both fail.' },
+        { stat: 'neighbor', text: 'Your hand does not need to be exact: with the ice one tile off in any legal direction, 2 of the 2 placements still cleared.' },
+      ],
+    },
+  },
 }
 
 export function levelNoteFor(id: string): LevelNote | null {

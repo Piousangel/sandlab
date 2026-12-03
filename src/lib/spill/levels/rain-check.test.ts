@@ -29,7 +29,7 @@ const tap0: ActionTuple = [0, 'trigger', 0, 0, 0, 0, 'g1']
 describe('2-8 Rain Check', () => {
   it('W2 마지막에 새 id로 더해졌다(기존 17판 순서 불변), tier mid', () => {
     expect(def).toBeDefined()
-    expect(LEVELS[LEVELS.length - 1].id).toBe('2-8')
+    expect(LEVELS.findIndex((l) => l.id === '2-8')).toBe(LEVELS.findIndex((l) => l.id === '2-7') + 1)
     expect(def.tier).toBe('mid')
   })
 
