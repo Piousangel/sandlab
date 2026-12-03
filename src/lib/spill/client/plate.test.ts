@@ -5,7 +5,7 @@ import { goalNames } from './dock'
 import { trayVerbs } from './view'
 import { plateView, type PlateIn } from './plate'
 
-const base: PlateIn = { phase: 'setup', moves: 0, fails: 0, mode: 'play', goal: 'Fill the pot with water', verbs: 'Dig: drag through dirt, then Run', failText: null, toastText: null, hintText: null }
+const base: PlateIn = { phase: 'setup', moves: 0, fails: 0, mode: 'play', goal: 'Fill the pot with water', verbs: 'Dig: drag through dirt, then Run', fail: null, toastText: null, hintText: null }
 
 describe('메시지 판 상태 전환(#215, D-1203-03 표)', () => {
   it('첫 수 전: L1 목표, L2 동사', () => {
@@ -21,17 +21,25 @@ describe('메시지 판 상태 전환(#215, D-1203-03 표)', () => {
     expect(plateView({ ...base, phase: 'run', moves: 1 })).toEqual({ state: 'run', l1: null, l2: null, cause: null })
     expect(plateView({ ...base, phase: 'paused', moves: 1, mode: 'watch' }).l1?.text).toBe('Solution replay')
   })
-  it('실패: L1 원인(fail 톤) — 문장은 cause.ts 그대로(#216 범위)', () => {
-    const p = plateView({ ...base, phase: 'failed', moves: 1, fails: 1, failText: 'Almost no water reached the right pot' })
-    expect(p.state).toBe('fail')
-    expect(p.l1).toEqual({ text: 'Almost no water reached the right pot', tone: 'fail' })
-    expect(p.cause).toBeNull()
-    expect(plateView({ ...base, phase: 'failed', moves: 1, fails: 1, failText: 'The left pot took it all', failCause: 'dry-split' }).cause).toBe('dry-split')
+  const fail = { cause: 'dry-split' as const, text: 'The left pot took it all', watch: 'Watch where the stream splits' }
+  it('실패(#216): L1 원인 사실(fail 톤) · L2 관찰 지시 · 원인 코드', () => {
+    const p = plateView({ ...base, phase: 'failed', moves: 1, fails: 1, fail })
+    expect(p).toEqual({ state: 'fail', l1: { text: fail.text, tone: 'fail' }, l2: fail.watch, cause: 'dry-split' })
   })
-  it('Retry 뒤: 상태 retry(#216 자리), 힌트가 동사보다 먼저', () => {
-    const p = plateView({ ...base, moves: 1, fails: 1, hintText: 'One stream per pot.' })
+  it('실패 화면에서 방금 연 힌트는 관찰 지시 자리(L2)에, 토스트가 그보다 먼저', () => {
+    expect(plateView({ ...base, phase: 'failed', moves: 1, fails: 2, fail, hintText: 'Principle hint' }).l2).toBe('Principle hint')
+    expect(plateView({ ...base, phase: 'failed', moves: 1, fails: 2, fail, hintText: 'Principle hint', toastText: 'Too long' }).l2).toBe('Too long')
+  })
+  it('Retry 뒤(#216): L1 "Last run:" 흐린 톤(직전 원인 유지), L2는 열린 힌트 > 동사, 원인 코드 없음(main: 목표 문장 + "One stream per pot.")', () => {
+    const p = plateView({ ...base, moves: 1, fails: 1, fail, hintText: 'One stream per pot.' })
     expect(p.state).toBe('retry')
+    expect(p.l1).toEqual({ text: 'Last run: left pot took it all', tone: 'last' })
     expect(p.l2).toBe('One stream per pot.')
+    expect(p.cause).toBeNull()
+    expect(plateView({ ...base, moves: 0, fails: 1, fail }).l2).toBe(base.verbs)
+  })
+  it('다음 Run이면 Last run은 사라진다(실행 중 L1 비움)', () => {
+    expect(plateView({ ...base, phase: 'run', moves: 1, fails: 1, fail }).l1).toBeNull()
   })
   it('클리어: 숨김', () => {
     expect(plateView({ ...base, phase: 'cleared', moves: 1 })).toEqual({ state: 'clear', l1: null, l2: null, cause: null })

@@ -54,7 +54,7 @@ describe('실패 원인 — 사유가 실제 원인과 맞는가', () => {
   it('1-3 아무것도 안 판다 → 두 냄비 다 비었다', () => {
     const r = failRun('1-3', [])
     expect(r.cause).toBe('dry')
-    expect(r.text).toBe('Both pots stayed empty')
+    expect(r.text).toBe('Both pots got nothing')
     expect(r.dry).toEqual([0, 1])
   })
   it('2-2 불꽃만 왼쪽 문 밑에 → 왼쪽만 타서 왼쪽 냄비가 다 가져감(불꽃 탓 문구가 아니다)', () => {
@@ -80,7 +80,7 @@ describe('실패 원인 — 사유가 실제 원인과 맞는가', () => {
   it('2-7 산을 안 쓴다 → 산 탓이 아니라 마름(dry), 두 L1이 다르다', () => {
     const r = failRun('2-7', [])
     expect(r.cause).toBe('dry')
-    expect(r.text).toBe('The pot stayed empty')
+    expect(r.text).toBe('The pot got nothing')
     expect(r.text).not.toBe(failRun('2-7', [['drop', 31, 25, 31, 25, 'acid']]).text)
   })
   it('1-4 모래 길 하나만 → 냄비는 찼지만 모자람(short)', () => {

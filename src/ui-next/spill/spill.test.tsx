@@ -98,9 +98,9 @@ describe('새 HUD 렌더(SSR)', () => {
     expect(inner).not.toContain('<button')
     expect(inner).not.toContain('role="status"')
   })
-  it('도구는 트레이에: Undo·Retry(길게=전부 지우기)·속도·RUN, 목표 줄에 목표·보석', () => {
+  it('도구는 트레이에: Undo·Reset(길게=전부 지우기, #216)·속도·RUN, 목표 줄에 목표·보석', () => {
     expect(html).toContain('aria-label="Undo"')
-    expect(html).toContain('aria-label="Retry (hold to clear all)"')
+    expect(html).toContain('aria-label="Reset (hold to clear all)"')
     expect(html).toContain('aria-label="Speed 1x"')
     expect(html).toMatch(/data-spill-run="true"[^>]*data-primary="1"/)
     expect(html).toContain('aria-label="Goals"')
