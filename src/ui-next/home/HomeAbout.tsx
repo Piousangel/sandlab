@@ -24,6 +24,19 @@ export function HomeAbout() {
         on top of another and see what happens. Once you have made something you like, press Share to get a link.
         Anyone who opens it sees your exact scene and can remix it.
       </p>
+      {/* 처음 보는 화면 이미지(D-1202-09 #204) — 홈 캔버스는 JS·WebGPU 뒤라 서버 HTML에 그림이 없었다. 실엔진 정지 프레임(no-GPU 화면과 같은 파일) */}
+      <figure className="sl-home-fig">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/ui-next/home/still.webp"
+          alt="A still frame of the sandbox: a tall pile of sand, a strip of water and a glowing heap of lava resting on a grey stone floor"
+          width={1200}
+          height={600}
+          loading="lazy"
+          decoding="async"
+        />
+        <figcaption>A few seconds of pouring: sand stacks into a steep pile, water spreads flat, and lava glows where it lands.</figcaption>
+      </figure>
       <h3>Daily puzzle and levels</h3>
       <p>
         Spill is the puzzle side of Sandlab. Each level gives you a glass, a stream of falling material and a goal,

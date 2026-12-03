@@ -13,6 +13,7 @@ import { trailSegments } from './trail'
 import { THUMB_H, THUMB_W, thumbPixels } from './thumbPixels'
 import { LEVEL_READ_ONLY_NOTE, LevelAside } from './LevelAside'
 import { LEVEL_NOTES, levelNoteFor } from '@/content/level-notes'
+import { CoachGateContext } from '@/lib/spill/client/coachGate'
 import { PlayWorlds } from './PlayWorlds'
 import type { LevelAsideProps, PlayGalleryLevel } from '../shell/playTypes'
 
@@ -126,6 +127,28 @@ describe('LevelAside(/play/[id] 새 셸 패널)', () => {
     expect(html).toContain('If you are stuck')
     for (const t of note.stuck) expect(html).toContain(`<li>${t}</li>`)
     expect(renderToStaticMarkup(<LevelAside {...props} notes={null} />)).not.toContain('Notes on')
+  })
+  it('판별 설계 노트(#204): 원리·솔버 수치는 노트 절에, 함정·실패 자리는 stuck 문 안(mid 이상은 실패 전 hidden)', () => {
+    const note = levelNoteFor('2-5')!
+    const d = note.design!
+    const open = renderToStaticMarkup(<LevelAside {...props} notes={note} />)
+    for (const t of [d.rule, d.trap, d.failSite, ...d.numbers.map((x) => x.text)]) expect(open).toContain(t)
+    // mid 이상(pull) 실패 0회: 함정·실패 자리는 hidden 안(서버 HTML에는 남는다), 원리·수치는 보인다
+    const locked = renderToStaticMarkup(
+      <CoachGateContext.Provider value={{ pull: true, fails: 0, opened: 0, openHint: () => {} }}>
+        <LevelAside {...props} notes={note} />
+      </CoachGateContext.Provider>,
+    )
+    const visible = locked.replace(/<div hidden=""[^>]*>[\s\S]*?<\/div>/g, '')
+    expect(visible).not.toContain(d.trap)
+    expect(visible).not.toContain(d.failSite)
+    expect(visible).toContain(d.rule)
+    expect(locked).toContain(d.trap)
+  })
+  it('시작 보드 이미지: alt·크기·lazy(CLS 0)', () => {
+    const html = renderToStaticMarkup(<LevelAside {...props} thumb={{ src: '/ui-next/levels/1-1.png', alt: 'The 1-1 First Drop board before Run.' }} />)
+    expect(html).toMatch(/<img src="\/ui-next\/levels\/1-1.png" alt="The 1-1 First Drop board before Run." width="160" height="240" loading="lazy"/)
+    expect(renderToStaticMarkup(<LevelAside {...props} />)).not.toContain('<img')
   })
   it('노트 id는 실제 레벨 id만, 막힘 1~3줄', () => {
     const ids = new Set(LEVELS.map((l) => l.id))
