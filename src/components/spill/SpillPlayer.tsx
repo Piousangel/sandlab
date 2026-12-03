@@ -5,7 +5,7 @@ import type { LevelDef, Verb } from '@/lib/spill/level/define'
 import { BOOST_SPEED, SpillController, type PlayState, type Speed } from '@/lib/spill/play/controller'
 import { startAutoplay, startWatch } from '@/lib/spill/play/autoplay'
 import { gateWindowState } from '@/lib/spill/play/gatewin'
-import { checkAction, dropAnchor, hitGate, pointerToTile, snapLine, stampSize, type ActionInput, type CssRect } from '@/lib/spill/play/input'
+import { checkAction, hitGate, pointerAction, pointerToTile, showLoupe, type ActionInput, type CssRect } from '@/lib/spill/play/input'
 import { starCount, starMask, stars as starsOf, type Stars } from '@/lib/spill/play/score'
 import { loadRecord, recordResult } from '@/lib/spill/play/progress'
 import type { RunResult } from '@/lib/spill/play/attempt'
@@ -15,6 +15,7 @@ import { OverlayRenderer, completeLook, type OverlayView } from '@/lib/spill/ren
 import { Fx, type FxOpts } from '@/lib/spill/render/fx'
 import { SpillAudio, loadSoundPref, saveSoundPref } from '@/lib/spill/render/audio'
 import { haptic } from '@/lib/spill/render/haptics'
+import { GOO_SIGMA } from '@/lib/spill/render/goo'
 import { chromeBoxes, computeLayout, type Layout } from '@/lib/spill/render/layout'
 import { TILE } from '@/lib/spill/sim/grid'
 import {
@@ -415,6 +416,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
       renderer.draw(sim.grid, sim.tick)
       const used = usageOf(s)
       const trig = ctl.level.def.verbs?.trigger ?? []
+      // 누르지 않은 고스트 = 마우스 호버 미리보기 — 실행 시작·도구 변경·재생으로 조건이 끝나면 커서가 안 움직여도 지운다
+      if (!dragRef.current && ghostRef.current && (s.phase !== 'setup' || selectedRef.current !== 'drop' || modeRef.current !== 'play')) ghostRef.current = null
       overlay.draw(
         {
           timeMs: now,
@@ -430,7 +433,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           legal: legalFor(s),
           backdrop: renderer.hasBackdrop,
           reduced: reducedRef.current,
-          loupe: loupeRef.current && ghostRef.current && (ghostRef.current.action.verb === 'dig' || ghostRef.current.action.verb === 'line') ? { ...loupeRef.current, src: renderer.layers } : null,
+          loupe: loupeRef.current && ghostRef.current ? { ...loupeRef.current, src: renderer.layers } : null,
         },
         f,
       )
@@ -477,22 +480,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     return { left: r.left, top: r.top, width: r.width, height: r.height }
   }
 
-  const ghostFor = (verb: Verb, px: number, py: number, start: { fx: number; fy: number } | null): ActionInput | null => {
-    const v = level.verbs ?? {}
-    const r = rect()
-    if (verb === 'drop' && v.drop) {
-      const a = dropAnchor(px, py, r, stampSize(v.drop.kind))
-      return { verb: 'drop', tx: a.tx, ty: a.ty, tx2: a.tx, ty2: a.ty, arg: v.drop.kind }
-    }
-    if ((verb === 'dig' && v.dig) || (verb === 'line' && v.line)) {
-      if (!start) return null
-      const p = pointerToTile(px, py, r)
-      const maxLen = verb === 'dig' ? v.dig!.maxLen : v.line!.maxLen
-      const l = snapLine(start.fx, start.fy, p.fx, p.fy, maxLen)
-      return verb === 'line' ? { verb, ...l, arg: v.line!.mat } : { verb, ...l }
-    }
-    return null
-  }
+  const ghostFor = (verb: Verb, px: number, py: number, start: { fx: number; fy: number } | null): ActionInput | null =>
+    pointerAction(level.verbs, verb, px, py, rect(), start)
 
   const okFor = (a: ActionInput): boolean => {
     const s = ctl.getState()
@@ -520,14 +509,21 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     e.currentTarget.setPointerCapture?.(e.pointerId)
     const p = pointerToTile(e.clientX, e.clientY, r)
     dragRef.current = { id: e.pointerId, fx: p.fx, fy: p.fy }
-    loupeRef.current = e.pointerType === 'mouse' ? null : { x: e.clientX - r.left, y: e.clientY - r.top }
+    // 손가락이 가리는 터치·펜: 누른 타일(놓일 타일)을 손가락 위 돋보기로 보여 준다 — 위치는 옮기지 않는다(오너 12-03)
+    loupeRef.current = showLoupe(e.pointerType, verb) ? { x: e.clientX - r.left, y: e.clientY - r.top } : null
     const a = ghostFor(verb, e.clientX, e.clientY, dragRef.current)
     ghostRef.current = a ? { action: a, ok: okFor(a) } : null
   }
 
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const d = dragRef.current
-    if (!d || d.id !== e.pointerId) return
+    if (!d) {
+      // 마우스 호버: 커서 아래 놓일 타일을 미리 보여 준다(준비 단계 Drop만 — 누르기 전엔 dig·line 시작점이 없다)
+      const verb = selectedRef.current
+      if (e.pointerType === 'mouse') hover(e.clientX, e.clientY)
+      return
+    }
+    if (d.id !== e.pointerId) return
     const verb = selectedRef.current
     if (!verb) return
     if (loupeRef.current) {
@@ -548,6 +544,19 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     if (!g || blocked()) return
     lastVerbRef.current = g.action.verb
     ctl.act(g.action)
+    // 마우스는 커서가 보드 위에 그대로 있다 — 놓은 뒤의 상태(남은 개수·합법)로 미리보기를 바로 다시 그린다
+    if (e.pointerType === 'mouse') hover(e.clientX, e.clientY)
+  }
+
+  /** 마우스 호버 미리보기 — 준비 단계 Drop만. 조건이 아니면 지운다(호버 고스트가 실행·도구 변경 뒤 남지 않게) */
+  const hover = (px: number, py: number) => {
+    const verb = selectedRef.current
+    const a = verb === 'drop' && !blocked() && ctl.phase === 'setup' ? ghostFor(verb, px, py, null) : null
+    ghostRef.current = a ? { action: a, ok: okFor(a) } : null
+  }
+
+  const onLeave = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!dragRef.current && e.pointerType === 'mouse') ghostRef.current = null
   }
 
   const onCancel = () => {
@@ -650,14 +659,14 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     <div ref={wrapRef} style={{ position: 'absolute', inset: 0 }}>
       {layered && <canvas ref={staticRef} aria-hidden="true" data-spill-terrain="" style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, background: C.bg }} />}
       {layered && (
-        // 액체 층(카드 #184): 셀 해상도 물을 부드럽게 확대 + 끈적 필터(흐림 → 알파 문턱)로 흩어진 방울을 물줄기·물웅덩이 윤곽으로 잇는다.
-        // GPU 합성 — 프레임당 JS 비용은 160×240 putImageData 1회. 필터 정의는 아래 svg(크기 0)
-        <canvas ref={liquidRef} aria-hidden="true" data-spill-liquid="" style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, imageRendering: 'auto', filter: 'url(#sl-goo)' }} />
+        // 액체 층(카드 #184): 떨어지는 물을 픽셀 그대로 확대 + 작은 끈적 필터(흐림 → 알파 문턱) — 셀 계단 윤곽은 고인 물과 같게, 모서리만 잇는다(카드 #234).
+        // GPU 합성 — 프레임당 JS 비용은 160×240 putImageData 1회. 필터 정의는 아래 svg(크기 0), JS판은 render/goo.ts
+        <canvas ref={liquidRef} aria-hidden="true" data-spill-liquid="" style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, imageRendering: 'pixelated', filter: 'url(#sl-goo)' }} />
       )}
       {layered && (
         <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
           <filter id="sl-goo" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB">
-            <feGaussianBlur in="SourceGraphic" stdDeviation={Math.max(0.8, l.cssPerCell * 0.85)} result="b" />
+            <feGaussianBlur in="SourceGraphic" stdDeviation={Math.max(0.5, l.cssPerCell * GOO_SIGMA)} result="b" />
             <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 14 -5.5" />
           </filter>
         </svg>
@@ -675,6 +684,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onCancel}
+        onPointerLeave={onLeave}
         style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, touchAction: 'none', cursor: 'crosshair' }}
       />
     </div>

@@ -1,12 +1,12 @@
 /**
  * 캡처 대리 하네스(#222, D-1203-02) — 대리 입력(스크린숏 픽셀·'지금')을 게임 입력으로 바꾸는 순수 함수.
  *
- * 페이지의 실제 입력 경로(SpillPlayer ghostFor·onDown)와 같은 함수(pointerToTile·dropAnchor·snapLine·hitGate)를 쓴다.
+ * 페이지의 실제 입력 경로(SpillPlayer ghostFor·onDown)와 같은 함수(pointerAction·pointerToTile·hitGate)를 쓴다.
  * 여기서 타일을 '추정'하지 않는다 — 같은 픽셀이면 페이지와 같은 수가 나와야 하고, 다르면 재검증(rerun.ts)이 불일치로 잡는다.
  */
 import type { LevelDef, Verb } from '../../../src/lib/spill/level/define'
 import type { ActionInput, CssRect } from '../../../src/lib/spill/play/input'
-import { DROP_GHOST_PX, dropAnchor, pointerToTile, snapLine, stampSize } from '../../../src/lib/spill/play/input'
+import { pointerAction, pointerToTile } from '../../../src/lib/spill/play/input'
 import { TILE, W } from '../../../src/lib/spill/sim/grid'
 
 /** 본판: 390×844 CSS, DPR 2 → 스크린숏 PNG는 780×1688. 대리가 주는 좌표는 PNG 픽셀이다. */
@@ -53,32 +53,21 @@ export function verbForLabel(def: LevelDef, name: string): Verb | null {
 export interface PxPoint { x: number; y: number }
 
 /**
- * 설치 입력(누르기·끌기) → 게임 수. 페이지 ghostFor와 같은 규칙:
- * 드롭은 손을 뗀 점(마지막 위치)에 dropAnchor, 파기·선은 누른 점 → 뗀 점을 snapLine.
+ * 설치 입력(누르기·끌기) → 게임 수. 페이지 ghostFor와 같은 함수(pointerAction):
+ * 드롭은 손을 뗀 점의 타일(놓인 타일 = 누른 타일, 12-03 손가락 보정 제거), 파기·선은 누른 점 → 뗀 점을 snapLine.
  * 좌표는 PNG 픽셀, rect는 그 순간 보드(오버레이 캔버스)의 CSS 박스.
  */
 export function inputToAction(def: LevelDef, verb: Verb | null, down: PxPoint, up: PxPoint, rect: CssRect, dpr: number = VIEW.dpr): ActionInput | null {
-  const v = def.verbs ?? {}
-  const ux = pngToCss(up.x, dpr), uy = pngToCss(up.y, dpr)
-  if (verb === 'drop' && v.drop) {
-    const a = dropAnchor(ux, uy, rect, stampSize(v.drop.kind))
-    return { verb: 'drop', tx: a.tx, ty: a.ty, tx2: a.tx, ty2: a.ty, arg: v.drop.kind }
-  }
-  if ((verb === 'dig' && v.dig) || (verb === 'line' && v.line)) {
-    const s = pointerToTile(pngToCss(down.x, dpr), pngToCss(down.y, dpr), rect)
-    const e = pointerToTile(ux, uy, rect)
-    const maxLen = verb === 'dig' ? v.dig!.maxLen : v.line!.maxLen
-    const l = snapLine(s.fx, s.fy, e.fx, e.fy, maxLen)
-    return verb === 'line' ? { verb, ...l, arg: v.line!.mat } : { verb, ...l }
-  }
-  return null
+  if (!verb) return null
+  const start = pointerToTile(pngToCss(down.x, dpr), pngToCss(down.y, dpr), rect)
+  return pointerAction(def.verbs, verb, pngToCss(up.x, dpr), pngToCss(up.y, dpr), rect, start)
 }
 
-/** 타일 중심의 PNG 픽셀(운영자 자가 점검·단위 테스트용 역변환 — 대리에게는 주지 않는다). 드롭은 손가락이 미리보기보다 DROP_GHOST_PX 아래. */
-export function tileToPng(tx: number, ty: number, rect: CssRect, opts: { drop?: boolean; dpr?: number } = {}): PxPoint {
+/** 타일 중심의 PNG 픽셀(운영자 자가 점검·단위 테스트용 역변환 — 대리에게는 주지 않는다). 드롭도 보정 없음 — 누른 타일에 놓인다. */
+export function tileToPng(tx: number, ty: number, rect: CssRect, opts: { dpr?: number } = {}): PxPoint {
   const css = rect.width / (W / TILE)
   const x = rect.left + (tx + 0.5) * css
-  const y = rect.top + (ty + 0.5) * css + (opts.drop ? DROP_GHOST_PX : 0)
+  const y = rect.top + (ty + 0.5) * css
   const dpr = opts.dpr ?? VIEW.dpr
   return { x: cssToPng(x, dpr), y: cssToPng(y, dpr) }
 }
