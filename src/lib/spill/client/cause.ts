@@ -138,9 +138,10 @@ export function failCause(def: LevelDef, o: FailObs): CauseLine {
     // 튄 몇 셀이라도 닿았으면 '비었다'가 아니라 '조금'(칩 숫자 4/300과 문장이 어긋나지 않게 — #199 혹평)
     const none = dry.every((k) => (o.targets[k]?.best ?? 0) === 0)
     const all = dry.length === goals.length && goals.length > 1
+    // 'stayed empty'는 리눅스 CI 글꼴에서 375 판을 5px 넘었다('The middle pot stayed empty' 241/236, #250 ui-e2e) — 'got nothing'
     if (first.kind === 'fill') {
       const who = all ? (goals.length === 2 ? 'Both pots' : 'All pots') : cap(goalName(def, dry[0]))
-      return line('dry', `${who} ${none ? 'stayed empty' : 'got a trickle'}`, dry)
+      return line('dry', `${who} ${none ? 'got nothing' : 'got a trickle'}`, dry)
     }
     if (first.kind === 'reach') return line('dry', `${cap(first.mat ?? 'water')} never reached ${goalName(def, dry[0])}`, dry)
     return line('dry', `${cap(goalName(def, dry[0]))} never lit`, dry)
