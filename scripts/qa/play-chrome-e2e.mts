@@ -61,6 +61,8 @@ export const ASSERTIONS: { n: string; state: State; title: string; pr?: string; 
   { n: '12', state: 'on', pr: 'PR2', title: 'HUD 범위: box-shadow ≤2층(보드 액자 .sl-sp-glass만 ≤3), border-radius 값 ≤5종' },
   { n: '12+', state: 'xfail', pr: 'PR3', title: '전체(결과 판 포함): box-shadow ≤2층, border-radius 값 ≤5종' },
   { n: '12i', state: 'on', pr: 'PR2', title: 'HUD 아이콘(svg) 렌더 높이 20 하나 + 스프라이트 아이콘 stroke 2·round' },
+  // #218 리허설에서 발견(390 실패, 도구 2개 판의 Retry가 [286→391.4] — 1.4px 화면 밖). 코디네이터 지시로 PR2에 추가
+  { n: '13', state: 'on', pr: 'PR2', title: '390 실패 화면: 보이는 버튼 rect ⊆ 뷰포트(1-1·1-3·2-5 + 도구 2개 판 1-5·2-8)' },
 ]
 const STATE = new Map(ASSERTIONS.map((a) => [a.n, a.state]))
 type N = string | number
@@ -299,7 +301,7 @@ async function measure(page: any) {
       const cy = r.top + r.height / 2
       const hit = cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight ? document.elementFromPoint(cx, cy) : null
       const hitCls = hit && !(hit === b || b.contains(hit)) ? `${hit.tagName.toLowerCase()}.${String((hit as HTMLElement).className?.baseVal ?? (hit as HTMLElement).className ?? '').split(' ')[0]}` : ''
-      return { hud: inHud(b), hitCls, name, next: b.hasAttribute('data-rs-next') || /^Next\b/.test(name), cls: String((b as HTMLElement).className || ''), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, radius: Math.round(radius * 10) / 10, shadow, self: !!hit && (hit === b || b.contains(hit)) }
+      return { l: r.left, t: r.top, r: r.right, b: r.bottom, hud: inHud(b), hitCls, name, next: b.hasAttribute('data-rs-next') || /^Next\b/.test(name), cls: String((b as HTMLElement).className || ''), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, radius: Math.round(radius * 10) / 10, shadow, self: !!hit && (hit === b || b.contains(hit)) }
     })
     // 6: aside 문장
     const aside = document.querySelector('.sl-sp-aside') as HTMLElement | null
@@ -337,6 +339,13 @@ const ALLOWED = new Set(['12', '14', '17', '24'])
 type M = Awaited<ReturnType<typeof measure>>
 const raw: Record<string, M> = {}
 
+/** [13] 보이는 버튼이 뷰포트 안(가로·세로, 0.5px 허용) */
+function checkInView(tag: string, m: M) {
+  const vw = m.docScroll.cw
+  const out = m.btns.filter((b: M['btns'][number]) => b.l < -0.5 || b.t < -0.5 || b.r > vw + 0.5 || b.b > VIEWS[0].viewport.height + 0.5)
+  check('13', `${tag} 보이는 버튼 ${m.btns.length}개 rect ⊆ 뷰포트 ${vw}×${VIEWS[0].viewport.height}`, out.length === 0, out.map((b: M['btns'][number]) => `${b.name} [${b.l.toFixed(1)}→${b.r.toFixed(1)}]×[${b.t.toFixed(1)}→${b.b.toFixed(1)}]`).join(', '))
+}
+
 function judge(view: View, id: string, st: string, m: M) {
   const tag = `${view.name} ${id} ${st}`
   raw[tag] = m
@@ -373,6 +382,7 @@ function judge(view: View, id: string, st: string, m: M) {
   check('12', `${tag} HUD 그림자 ≤2층(액자 ≤3)·모서리 ≤5종`, m.hudShadowBad.length === 0 && m.hudRadii.length <= 5, `그림자 초과 ${m.hudShadowBad.slice(0, 4).join(', ') || 0} · 모서리 ${m.hudRadii.length}종 ${m.hudRadii.join(' ')}`)
   check('12+', `${tag} 전체 그림자 ≤2층·모서리 ≤5종`, m.shadowBad.length === 0 && m.radii.length <= 5, `그림자 초과 ${m.shadowBad.slice(0, 4).join(', ') || 0} · 모서리 ${m.radii.length}종 ${m.radii.join(' ')}`)
   check('12i', `${tag} HUD 아이콘 높이 20·stroke 2 round`, m.iconBad.length === 0 && m.strokeBad.length === 0, `높이 ≠20: ${m.iconBad.slice(0, 5).join(', ') || 0} · 획: ${m.strokeBad.join(' ') || 0}`)
+  if (view.name === '390' && st === '실패') checkInView(tag, m)
   check(6, `${tag} aside 문장 중복 0`, m.dupSentences.length === 0, m.dupSentences.slice(0, 3).join(' | '))
   const b = m.board
   const near = (a: number, e: number) => Math.abs(a - e) < 0.5
@@ -438,6 +448,21 @@ for (const view of VIEWS) {
       await ctx.close()
     }
   }
+}
+
+// [13] 390 실패 — 도구 2개 판(1-5·2-8; 이 빌드에 없는 판은 건너뜀)
+for (const id of ['1-5', '2-8']) {
+  if (QUICK || !(LEVELS as LevelDef[]).some((l) => l.id === id)) {
+    if (!QUICK) console.log(`skip  [13] 390 ${id} — 이 빌드에 없는 판`)
+    continue
+  }
+  const { ctx, page } = await open(VIEWS[0], `/play/${id}`)
+  await page.locator('[data-spill-run]').click()
+  const failed = await until(page, `${runLabel} === 'Retry'`, 500, 90_000)
+  if (!failed) check('13', `390 ${id} 수 없이 Run → 실패 도달`, false)
+  await page.clock.runFor(600)
+  checkInView(`390 ${id} 실패`, await measure(page))
+  await ctx.close()
 }
 
 await browser.close()

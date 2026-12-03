@@ -120,7 +120,8 @@ function GemSocket({ got, total }: { got: number; total: number }) {
   return (
     <li className="sl-sp-gem" data-state={got >= total ? 'done' : undefined} aria-label={`Gems ${got} of ${total}`}>
       <span className="sl-sp-gem-s">
-        <GemRuby size={HUD_ICON} dim={got < total} />
+        {/* size 18 글자는 render/board-v2.test가 고정(렌더 동결 — 0줄) — 렌더 크기는 CSS가 HUD_ICON 20으로 맞춘다(.sl-sp-gem-s svg) */}
+        <GemRuby size={18} dim={got < total} />
       </span>
       <span className="sl-sp-goal-v">
         {got}/{total}

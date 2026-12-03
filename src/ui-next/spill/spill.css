@@ -420,6 +420,10 @@
   justify-content: center;
   color: var(--sl-ink-2);
 }
+.sl-sp-gem-s svg {
+  width: 20px;
+  height: 20px;
+}
 .sl-sp-gem[data-state='done'] {
   border: 2px solid var(--sl-ok-text);
   padding: 0 11px 0 4px;
