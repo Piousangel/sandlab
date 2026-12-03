@@ -72,6 +72,26 @@ describe('메시지 판(#215)', () => {
   })
 })
 
+describe('실패 원인 코드(#216 최소분)', () => {
+  it('실패 화면이면 판에 data-cause, 그 밖의 상태는 없음(4뷰포트)', () => {
+    const failed = plateView({ phase: 'failed', moves: 1, fails: 1, mode: 'play', goal: 'g', verbs: 'v', failText: 'The left pot took it all', failCause: 'dry-split', toastText: null, hintText: null })
+    const retry = plateView({ phase: 'setup', moves: 1, fails: 1, mode: 'play', goal: 'g', verbs: 'v', failText: null, failCause: 'dry-split', toastText: null, hintText: null })
+    for (const v of [390, 375, 1366, 1440] as const) {
+      expect(frame('1-3', v, { plate: failed })).toMatch(/class="sl-sp-plate"[^>]*data-cause="dry-split"/)
+      expect(frame('1-3', v, { plate: retry })).not.toContain('data-cause')
+    }
+  })
+  it('해골 칩: 임계 미만은 warn(main: progress > 0이면 hit), 임계 이상만 hit', () => {
+    const def = lv('1-5')
+    const s = new SpillController(def).getState()
+    const k = def.targets.findIndex((t) => t.kind === 'bad')
+    const at = (p: number) => renderToStaticMarkup(<GoalStrip goals={dockRows({ ...s, targets: s.targets.map((t, i) => (i === k ? { ...t, progress: p } : t)) }, def)} gems={{ got: 0, total: 0 }} named />)
+    expect(at(5)).toMatch(/data-state="warn"[^>]*aria-label="Skull pot, 5\/16"/)
+    expect(at(5)).not.toContain('data-state="hit"')
+    expect(at(16)).toMatch(/data-state="hit"[^>]*aria-label="Skull pot, hit"/)
+  })
+})
+
 describe('동사 라벨(#215·#192 ③) — 좁은 화면에서도 글자', () => {
   it.each([['2-2', ['Spark', 'Fuse']], ['1-5', ['Dig', 'Gate']]] as const)('390 %s: 라벨이 버튼 글자에', (id, names) => {
     const h = frame(id, 390)

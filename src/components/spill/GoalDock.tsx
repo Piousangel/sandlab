@@ -44,7 +44,7 @@ const mini = { padding: '3px 10px', borderRadius: 999, background: K.panel, bord
 
 export default function GoalDock({ rows, gems, par, over, compact }: Props) {
   if (compact) {
-    const hit = rows.some((r) => r.kind === 'bad' && r.frac > 0)
+    const hit = rows.some((r) => r.kind === 'bad' && (r.skull ? r.skull === 'hit' : r.frac > 0))
     return (
       <div aria-label="Goals" style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden' }}>
         <span style={{ ...mini, color: K.ink }}>{dockSummary(rows)}</span>
@@ -65,7 +65,7 @@ export default function GoalDock({ rows, gems, par, over, compact }: Props) {
     >
       {[...rows].sort((a, b) => Number(b.kind === 'bad') - Number(a.kind === 'bad')).map((r, k) => {
         const bad = r.kind === 'bad'
-        const hit = bad && r.frac > 0
+        const hit = bad && (r.skull ? r.skull === 'hit' : r.frac > 0)
         return (
           <div
             key={k}

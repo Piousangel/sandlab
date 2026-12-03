@@ -87,8 +87,9 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
 /** 목표 하나 = 항아리 게이지(채움 = DockRow.frac, 그림이 차오름) + 숫자 보조. 해골 항아리는 어두운 유약 + X. */
 function GoalJar({ row, named }: { row: DockRow; named: boolean }) {
   const bad = row.kind === 'bad'
-  const hit = bad && row.frac > 0
-  const state = row.done ? 'done' : hit ? 'hit' : row.dry ? 'dry' : undefined
+  // 해골 칩(#216): 실패 임계 대비 — hit(임계 도달 = 실패)와 warn(조금 튐, 실패 아님)을 나눈다. 원인 문장과 같은 기준(dock.skullState)
+  const skull = bad ? (row.skull ?? (row.frac >= 1 ? 'hit' : row.frac > 0 ? 'warn' : 'safe')) : null
+  const state = row.done ? 'done' : skull === 'hit' ? 'hit' : skull === 'warn' ? 'warn' : row.dry ? 'dry' : undefined
   const [nm, mat] = row.label.split(' · ')
   return (
     <li
@@ -248,6 +249,8 @@ function MessagePlate({ plate, band, width }: { plate: Plate | null | undefined;
       className="sl-sp-plate"
       data-lines={band.lines}
       data-state={plate?.state}
+      // 실패 원인 코드(#216, D-1203-03) — #222 캡처 대리 하네스가 화면 글자보다 먼저 읽는다. 실패 화면에서만
+      data-cause={plate?.cause ?? undefined}
       data-empty={!l1 && !l2 ? '1' : undefined}
       style={band.lines === 'inline' ? undefined : { height: band.h, width }}
     >

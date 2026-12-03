@@ -20,6 +20,19 @@ export interface DockRow {
   dry?: boolean
   /** 화면 x(타일) — 칩을 보드의 왼쪽→오른쪽 순서로(#215). 없으면 지금 순서. */
   x?: number
+  /**
+   * 해골 냄비만(#216): 실패 임계(need) 대비 진행. hit = 임계에 닿음(= 실패 사유 bad), warn = 튄 물이 조금 닿았지만 임계 미만(실패 아님).
+   * 예전에는 progress > 0이면 'hit'이라 2-8 정답 클리어 중에도 해골이 맞은 것처럼 보였다.
+   */
+  skull?: SkullState
+}
+
+export type SkullState = 'safe' | 'warn' | 'hit'
+
+/** 해골 칩 상태 — 임계(need)에 닿았거나 판정이 latched면 hit, 조금이라도 닿았으면 warn */
+export function skullState(progress: number, need: number, latched = false): SkullState {
+  if (latched || progress >= need) return 'hit'
+  return progress > 0 ? 'warn' : 'safe'
 }
 
 export function dockMode(space: number, rows: number): DockMode {
@@ -77,7 +90,10 @@ export function dockRows(s: PlayState, def: LevelDef): DockRow[] {
     const progress = Math.max(0, v?.progress ?? 0)
     const frac = Math.min(1, progress / need)
     const x = goalX(t)
-    if (t.kind === 'bad') return { kind: 'bad', label: names[k], value: progress > 0 ? 'hit' : 'safe', frac, done: false, x }
+    if (t.kind === 'bad') {
+      const skull = skullState(progress, need, v?.latched)
+      return { kind: 'bad', label: names[k], value: skull === 'warn' ? `${progress}/${need}` : skull, frac, done: false, x, skull }
+    }
     const value = t.kind === 'protect' ? `${(Math.min(progress, need) / 60).toFixed(1)}/${(need / 60).toFixed(1)}s` : `${Math.min(progress, need)}/${need}`
     const label = t.kind === 'fill' ? `${names[k]} · ${t.mat ?? ''}` : names[k]
     return { kind: 'goal', label, value, frac: v?.latched ? 1 : frac, done: !!v?.latched, x }
