@@ -25,7 +25,7 @@ import type { Plate } from '@/lib/spill/client/plate'
 import { JarGauge, StarMark } from './HudArt'
 import { hudConds, jarFill, worldRoom, type StarCond } from './hudModel'
 
-/** Retry 길게 누르기 = 전부 지우기(지금 HUD의 FloatButtons와 같은 600ms). */
+/** Reset(옛 Retry 아이콘) 길게 누르기 = 전부 지우기(지금 HUD의 FloatButtons와 같은 600ms). 실패 화면 주 버튼 'Retry'와 이름이 겹치지 않게 Reset(#216). */
 export const LONG_PRESS_MS = 600
 
 const VERB_ICON: Record<Verb, IconName> = { dig: 'dig', drop: 'pour', line: 'brush-size', trigger: 'lock' }
@@ -87,8 +87,9 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
 /** 목표 하나 = 항아리 게이지(채움 = DockRow.frac, 그림이 차오름) + 숫자 보조. 해골 항아리는 어두운 유약 + X. */
 function GoalJar({ row, named }: { row: DockRow; named: boolean }) {
   const bad = row.kind === 'bad'
-  const hit = bad && row.frac > 0
-  const state = row.done ? 'done' : hit ? 'hit' : row.dry ? 'dry' : undefined
+  // 해골 칩(#216): 실패 임계 대비 — hit(임계 도달 = 실패)와 warn(조금 튐, 실패 아님)을 나눈다. 원인 문장·결과와 같은 기준(dock.skullState)
+  const skull = bad ? (row.skull ?? (row.frac >= 1 ? 'hit' : row.frac > 0 ? 'warn' : 'safe')) : null
+  const state = row.done ? 'done' : skull === 'hit' ? 'hit' : skull === 'warn' ? 'warn' : row.dry ? 'dry' : undefined
   const [nm, mat] = row.label.split(' · ')
   return (
     <li
@@ -173,7 +174,7 @@ function RetryButton({ onRetry, onClearAll }: { onRetry(): void; onClearAll(): v
     <button
       type="button"
       className="sl-sp-tool"
-      aria-label="Retry (hold to clear all)"
+      aria-label="Reset (hold to clear all)"
       onPointerDown={() => {
         long.current = false
         cancel()
@@ -240,7 +241,7 @@ export function WatchSolution({ onWatch }: { onWatch(): void }) {
  * L1(목표·실패)은 15px 굵게, L2(동사·힌트·토스트)는 14px. 글자는 정적 — 화면 읽기 알림은 .sl-sp-msg 한 곳(role=status)이 한다.
  * inline(1440, 띠 < 22)은 L1만 진행 줄 안에 두고 L2는 사이드바 맨 위(SideLine).
  */
-function MessagePlate({ plate, band, width }: { plate: Plate | null | undefined; band: Band; width?: number }) {
+function MessagePlate({ plate, band, width, hint }: { plate: Plate | null | undefined; band: Band; width?: number; hint?: ReactNode }) {
   const l1 = plate?.l1 ?? null
   const l2 = band.lines === 2 ? (plate?.l2 ?? null) : null
   return (
@@ -248,19 +249,34 @@ function MessagePlate({ plate, band, width }: { plate: Plate | null | undefined;
       className="sl-sp-plate"
       data-lines={band.lines}
       data-state={plate?.state}
-      data-empty={!l1 && !l2 ? '1' : undefined}
+      // 실패 원인 코드(#216, D-1203-03) — #222 캡처 대리 하네스가 화면 글자보다 먼저 읽는다. 실패 화면에서만
+      data-cause={plate?.cause ?? undefined}
+      data-empty={!l1 && !l2 && !hint ? '1' : undefined}
+      data-hint={hint ? '1' : undefined}
       style={band.lines === 'inline' ? undefined : { height: band.h, width }}
     >
-      <p className="sl-sp-l1" data-tone={l1?.tone} data-off={l1 ? undefined : '1'}>
-        {l1?.tone === 'fail' && <Icon name="info" size={16} className="sl-sp-msg-i" />}
-        {l1 && <span key={l1.text}>{l1.text}</span>}
-      </p>
-      {band.lines === 2 && (
-        <p className="sl-sp-l2" data-off={l2 ? undefined : '1'}>
-          {l2 && <span key={l2}>{l2}</span>}
+      <div className="sl-sp-plate-t">
+        <p className="sl-sp-l1" data-tone={l1?.tone} data-off={l1 ? undefined : '1'}>
+          {l1?.tone === 'fail' && <Icon name="info" size={16} className="sl-sp-msg-i" />}
+          {l1 && <span key={l1.text}>{l1.text}</span>}
         </p>
-      )}
+        {band.lines === 2 && (
+          <p className="sl-sp-l2" data-off={l2 ? undefined : '1'}>
+            {l2 && <span key={l2}>{l2}</span>}
+          </p>
+        )}
+      </div>
+      {hint}
     </div>
+  )
+}
+
+/** 진행 줄·판·사이드바 어디에 두든 같은 Hint 돌 버튼(44×44, #216 데스크톱 26px 폐기) */
+function HintButton({ onHint }: { onHint: { stage: number; onOpen(): void } }) {
+  return (
+    <button type="button" className="sl-sp-hintbtn sl-sp-stone" aria-label={`Show hint ${onHint.stage} of 2`} onClick={onHint.onOpen}>
+      {onHint.stage === 1 ? 'Hint' : 'Hint 2'}
+    </button>
   )
 }
 
@@ -298,6 +314,10 @@ export function Frame(p: SpillFrameProps) {
   // 메시지 판 단계(#215): 액자 아래 빈 띠 높이로 2줄·1줄·inline(최대 2줄). 띠 안이라 보드·크롬 예산은 그대로
   const band = bandOf(bandPx(l.trayH, d, l.safeBottom))
   const inline = band.lines === 'inline'
+  // Hint 자리(#216, D-1203-03 '관찰 + 오른쪽 Hint'): 데스크톱 2줄 판은 판 오른쪽, 그 밖의 데스크톱(inline·1줄)은 사이드바 맨 위,
+  // 모바일은 진행 줄(지금 자리 — 판 폭 256에서 버튼이 문장을 자르지 않게). 어디든 44×44(데스크톱 진행 줄 24px 안에는 두지 않는다)
+  const hint = p.onHint ? <HintButton onHint={p.onHint} /> : null
+  const hintAt: 'plate' | 'side' | 'line' | null = !hint ? null : desk ? (band.lines === 2 ? 'plate' : 'side') : 'line'
   // P11 CLS: 서버 그림은 390×844 배치(SpillPlayer SSR_LAYOUT) — 넓은 화면은 측정 뒤 배치가 통째로 바뀌어 이동(1440 CLS 0.134)이 났다.
   // 마운트 표시(data-ready)가 붙기 전에는 900px 이상에서 숨긴다(spill.css) — 나타나는 것은 레이아웃 이동이 아니다. 모바일(390)은 그대로 보인다.
   const [ready, setReady] = useState(false)
@@ -343,7 +363,7 @@ export function Frame(p: SpillFrameProps) {
           </div>
         </div>
         <div className="sl-sp-tray" style={{ height: Math.max(0, l.trayH - d.frameV) + l.safeBottom, paddingBottom: d.padBottom + l.safeBottom }}>
-          {!inline && <MessagePlate plate={p.plate} band={band} width={frameW} />}
+          {!inline && <MessagePlate plate={p.plate} band={band} width={frameW} hint={hintAt === 'plate' ? hint : null} />}
           <div className="sl-sp-line" style={{ height: d.line, width: desk ? frameW : undefined }}>
             <div className="sl-sp-lt">
               {/* 결과가 뜨면(도구 숨김) 진행 줄은 그리지 않는다 — 시트 기록 칸과 같은 정보가 두 번(카드 #173) */}
@@ -358,16 +378,7 @@ export function Frame(p: SpillFrameProps) {
                 {p.message?.text}
               </span>
             </div>
-            {p.onHint && (
-              <button
-                type="button"
-                className="sl-sp-hintbtn sl-sp-stone"
-                aria-label={`Show hint ${p.onHint.stage} of 2`}
-                onClick={p.onHint.onOpen}
-              >
-                {p.onHint.stage === 1 ? 'Hint' : 'Hint 2'}
-              </button>
-            )}
+            {hintAt === 'line' && hint}
           </div>
           {/* 받침(plinth) 위 도구 트레이 — 1440에서 폭 = 보드 액자 폭 */}
           <div
@@ -409,6 +420,7 @@ export function Frame(p: SpillFrameProps) {
             {p.plate?.l2 && <span key={p.plate.l2}>{p.plate.l2}</span>}
           </p>
         )}
+        {hintAt === 'side' && <div className="sl-sp-hint-row">{hint}</div>}
         {desk && p.onWatch && (
           <div className="sl-sp-solve-row">
             <WatchSolution onWatch={p.onWatch} />

@@ -348,6 +348,11 @@
 .sl-sp-goal[data-state='hit'] {
   box-shadow: inset 0 0 0 2px var(--sl-warn), var(--sp-plate-lift);
 }
+/* 해골 칩 경고(#216): 튄 물이 조금 닿았지만 실패 임계 미만 — 맞음(실선 테)과 다른 점선 한 겹 + 숫자(5/32) */
+.sl-sp-goal[data-state='warn'] {
+  outline: 1px dotted var(--sl-warn);
+  outline-offset: -3px;
+}
 /* 실패 원인 '물 미도달'의 마른 냄비(#199) — 해골 맞음(실선)과 형태로 구분: 점선 테 + 빈 항아리. 보드 위가 아니라 목표 칩에서만 */
 .sl-sp-goal[data-state='dry'] {
   outline: 2px dashed var(--sl-warn);
@@ -743,8 +748,8 @@
 .sl-sp-plate {
   flex-shrink: 0;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  flex-direction: row;
+  align-items: center;
   min-width: 0;
   max-width: calc(100% - 8px);
   padding: 4px 10px;
@@ -755,6 +760,22 @@
 }
 .sl-sp-plate[data-lines='1'] {
   padding: 3px 10px;
+}
+/* 판 글자 칸(L1·L2 세로) — 데스크톱 2줄 판은 오른쪽에 Hint(44×44, #216)가 붙는다 */
+.sl-sp-plate-t {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.sl-sp-plate .sl-sp-hintbtn {
+  margin: -2px -8px -2px 8px;
+  height: var(--sl-hit);
+}
+/* inline(1440·데스크톱 1줄)의 Hint — 사이드바 맨 위(판 L2 아래) */
+.sl-sp-hint-row {
+  margin: 0 0 12px;
 }
 /* 빈 판은 자리를 지킨 채 숨긴다(display:none 금지 — 높이 0이 되면 layout-shift) */
 .sl-sp-plate[data-empty] {
@@ -777,6 +798,12 @@
 .sl-sp-plate[data-lines='1'] .sl-sp-l1 {
   font-size: 14px;
   line-height: 18px;
+}
+/* Retry 뒤 'Last run:'(#216) — 흐린 톤은 opacity가 아니라 ink-2 색(판 위 6.67:1), L2와 같은 크기 */
+.sl-sp-l1[data-tone='last'] {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sl-ink-2);
 }
 .sl-sp-l1 .sl-sp-msg-i {
   vertical-align: -3px;
@@ -849,10 +876,6 @@
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-}
-.sl-spill[data-desk] .sl-sp-hintbtn {
-  min-height: 26px;
-  height: 26px;
 }
 /* 해답 재생(Solution) — Hint와 다른 자리(헤더)·다른 모양(점선 테 빈 버튼)·확인 1탭(하단 시트). 모바일·데스크톱 모두 44×44 이상,
    헤더(44 / 52) 안이라 세로 예산(chrome.ts)은 그대로다. */

@@ -155,6 +155,13 @@ jobs:
           restore-keys: next-prod-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       # deploy 스크립트와 같은 prod 빌드(build:prod — 컷오버 P12부터 새 셸, READ_ONLY·NOINDEX 비움) → 광고·색인·UI 검사
       - run: pnpm run build:prod
+      # ui-e2e 잡(#224)이 같은 out/을 브라우저로 연다 — 빌드를 두 번 하지 않는다
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out-prod
+          path: out/
+          retention-days: 3
+          if-no-files-found: error
       - run: node scripts/verify-ads.mjs
       # 갤러리 API 종단 검사(CLAUDE.md 검증 절): 로컬 D1에 스키마를 깔고 wrangler dev --local로 워커+out/을 띄운다.
       - name: 로컬 D1 스키마
@@ -198,3 +205,52 @@ jobs:
           restore-keys: next-preview-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm run build:preview
       - run: node scripts/verify-ads.mjs --preview
+
+  # /play UI DOM 단언(#224, D-1202-13 '매 PR 관문'·D-1203-03): build-prod의 out/을 정적 서버로 열어 4뷰포트 기하·문구를 잰다.
+  # 서버는 /api/*를 404로 끊고(prod 프록시 없음) 브라우저도 분석·광고 요청을 abort한다 — 라이브 분석 요청 0. 시계는 page.clock.
+  # ① board-size-e2e: 보드 rect 320/240/320/480·그린 크롬 = 예산 ② message-line-e2e: #215 단언 1~9 ③ fail-line-e2e: #216 단언 10~16·칩↔원인.
+  # spill:verify 샤드(≤540초)와 병렬이라 벽시계를 늘리지 않는다.
+  ui-e2e:
+    name: ui-e2e (/play DOM 단언)
+    needs: build-prod
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # 리눅스 헤드리스: 맥 Metal 대신 소프트웨어 GL(scripts/qa/lib/deps.mjs launch)
+      QA_GPU_ARGS: --use-angle=swiftshader --enable-unsafe-swiftshader
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: out-prod
+          path: out
+      # QA 도구(playwright 1.65.1 등)는 package.json 밖 고정 버전(deps.mjs) — 브라우저만 캐시
+      - name: chromium 캐시
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-1.65.1
+      - run: node -e "import('./scripts/qa/lib/deps.mjs')"
+      - run: npx -y playwright@1.65.1 install --with-deps chromium
+      - run: node scripts/qa/board-size-e2e.mjs --json ui-board.json
+      - run: npx tsx scripts/qa/message-line-e2e.mts --json ui-message.json
+        if: ${{ !cancelled() }}
+      - run: npx tsx scripts/qa/fail-line-e2e.mts --json ui-fail.json --shots ui-shots
+        if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-e2e
+          path: |
+            ui-*.json
+            ui-shots/
+          retention-days: 7
+          if-no-files-found: ignore
