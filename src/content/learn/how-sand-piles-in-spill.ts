@@ -5,6 +5,9 @@ export const howSandPilesInSpill: Article = {
   title: 'Why sand piles at 45 degrees in Spill, and what that does to a puzzle',
   description:
     'Spill sand follows two rules inside a 2×2 block, and they produce a 45-degree pile, trays that drain only partway and water that rises by an exact amount.',
+  summary:
+    'Shows how two block rules give sand an exact 45-degree pile, why a single hole drains only part of a sand slab, why two separate holes beat one wide hole, and how sinking sand lifts water by exactly its own volume.',
+  cover: { src: '/learn/how-sand-piles-in-spill/pile.svg', alt: 'Three frames of sand falling from a spout and settling into a triangular pile', width: 768, height: 186 },
   published: '2026-12-03',
   updated: '2026-12-03',
   sections: [
