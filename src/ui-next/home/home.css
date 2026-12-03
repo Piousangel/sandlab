@@ -903,6 +903,20 @@ h2.sl-home-label::after {
   margin: 0 0 var(--sl-s-4, 16px);
   line-height: 1.6;
 }
+.sl-home-fig {
+  margin: 0 0 var(--sl-s-4, 16px);
+}
+.sl-home-fig img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--sl-r-md, 12px);
+}
+.sl-home-fig figcaption {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--sl-ink-2);
+}
 .sl-home-about h3 {
   margin: var(--sl-s-5, 20px) 0 var(--sl-s-2, 8px);
   font-size: 1rem;

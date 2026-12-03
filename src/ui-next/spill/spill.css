@@ -32,6 +32,8 @@
   --sp-stone-lift: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 0 rgba(140, 98, 50, 0.28), 0 2px 0 #b48a52, 0 6px 8px -6px rgba(60, 36, 12, 0.55);
   --sp-plate: linear-gradient(180deg, #f8ecd2 0%, #eddab2 100%);
   --sp-plate-lift: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -2px 0 rgba(140, 98, 50, 0.25), 0 1px 0 #c9a468;
+  /* 메시지 판 종이(#215) — 명판(--sp-plate)과 같은 언어, 글자 면은 더 밝게: 가장 어두운 단 #f4eddd 위 ink-2 6.67:1 · warn 4.40:1(check:contrast) */
+  --sp-paper: linear-gradient(180deg, #fbf6ec 0%, #f4eddd 100%);
   --sp-sunk: inset 0 2px 4px rgba(60, 36, 12, 0.32), inset 0 0 0 1.5px rgba(110, 74, 34, 0.3);
   --sp-grain: radial-gradient(rgba(110, 74, 34, 0.16) 0.7px, transparent 1px) 0 0 / 5px 5px, radial-gradient(rgba(255, 255, 255, 0.35) 0.7px, transparent 1px) 2px 3px / 7px 7px;
 }
@@ -665,6 +667,11 @@
   justify-content: flex-end;
   align-items: center;
 }
+/* 진행 줄·도구 줄은 예산 높이 그대로 — 판이 띠를 넘쳐도 줄이 눌려 줄어들지 않는다(넘침은 단언이 잡는다, #215) */
+.sl-sp-line,
+.sl-sp-tools {
+  flex-shrink: 0;
+}
 .sl-sp-line {
   width: 100%;
   display: flex;
@@ -716,38 +723,105 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
-/* 힌트·실패 이유는 읽어야 하는 문장 — 본문 서체, 두 줄까지(데스크톱은 한 줄) */
+/* 화면 읽기 알림 한 곳(토스트·실패·힌트, role=status) — 보이는 글자는 메시지 판(#215) */
 .sl-sp-msg {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-  font-size: 13px;
-  line-height: 14px;
-  color: var(--sl-ink-2);
-  animation: sl-sp-msg var(--sl-t-quick) ease-out;
-}
-.sl-sp-msg:empty {
-  display: none;
-}
-.sl-sp-msg[data-tone='fail'] {
-  color: var(--sl-ink);
-  font-weight: 700;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 .sl-sp-msg-i {
   flex-shrink: 0;
   color: var(--sl-warn);
 }
-.sl-sp-msg-t {
+/* ---------- 메시지 판(#215, D-1203-03): 액자 아래 · 진행 줄 바로 위 종이 판. 높이 = bandOf(48 / 24 / inline), 상태와 무관 ---------- */
+.sl-sp-plate {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  max-width: calc(100% - 8px);
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--sp-paper);
+  box-shadow: var(--sp-plate-lift);
+  overflow: hidden;
+}
+.sl-sp-plate[data-lines='1'] {
+  padding: 3px 10px;
+}
+/* 빈 판은 자리를 지킨 채 숨긴다(display:none 금지 — 높이 0이 되면 layout-shift) */
+.sl-sp-plate[data-empty] {
+  visibility: hidden;
+}
+.sl-sp-l1,
+.sl-sp-l2 {
+  margin: 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sl-sp-l1 {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--sl-ink);
+}
+.sl-sp-plate[data-lines='1'] .sl-sp-l1 {
+  font-size: 14px;
+  line-height: 18px;
+}
+.sl-sp-l1 .sl-sp-msg-i {
+  vertical-align: -3px;
+  margin-right: 5px;
+}
+/* 둘째 줄은 흐리게 하되 opacity가 아니라 ink-2 색으로(판 위 6.67:1) */
+.sl-sp-l2 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--sl-ink-2);
+}
+.sl-sp-l1[data-off],
+.sl-sp-l2[data-off] {
+  visibility: hidden;
+}
+.sl-sp-l1 > span,
+.sl-sp-l2 > span {
+  animation: sl-sp-msg var(--sl-t-quick) ease-out;
+}
+/* inline(1440, 띠 4px): L1만 24px 진행 줄 안 */
+.sl-sp-plate[data-lines='inline'] {
+  flex: 1 1 auto;
+  height: 24px;
+  max-width: none;
+  padding: 0 10px;
+  border-radius: 6px;
+}
+.sl-sp-plate[data-lines='inline'] .sl-sp-l1 {
+  font-size: 14px;
+  line-height: 24px;
+}
+/* inline의 L2 — 사이드바 맨 위, 같은 종이. 두 줄 높이로 고정(상태가 바뀌어도 아래 글이 움직이지 않게) */
+.sl-sp-aside .sl-sp-l2[data-side] {
+  height: 48px;
+  margin: 0 0 12px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--sp-paper);
+  box-shadow: var(--sp-plate-lift);
+  white-space: normal;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  overflow: hidden;
-}
-.sl-spill[data-desk] .sl-sp-msg-t {
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
 }
 @keyframes sl-sp-msg {
   from {
@@ -755,6 +829,12 @@
   }
   to {
     opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-sp-l1 > span,
+  .sl-sp-l2 > span {
+    animation: none;
   }
 }
 /* 진행 줄 Hint(돌 버튼). 해답 재생은 여기 없다 — 헤더 .sl-sp-solve(#187 ①) */
@@ -911,9 +991,16 @@
   height: 48px;
 }
 .sl-sp-tools[data-compact] .sl-sp-verb {
-  min-width: 48px;
-  width: 48px;
+  min-width: 50px;
+  width: 50px;
   padding: 0;
+  gap: 0;
+}
+/* 좁은 줄의 동사 패드: 아이콘 위 · 12px 굵은 라벨 아래(#215 — 라벨을 숨기지 않는다), 버튼 높이(52·48) 안 */
+.sl-sp-tools[data-compact] .sl-sp-verb-l {
+  font-size: 12px;
+  line-height: 14px;
+  letter-spacing: -0.01em;
 }
 .sl-sp-verb[data-on] {
   background: linear-gradient(180deg, #f1e2c2, #e6d2aa);
@@ -1008,7 +1095,15 @@
 }
 /* 1440: 트레이(= 액자 폭 520) 오른쪽 빈 판을 Run이 채운다 */
 .sl-spill[data-desk] .sl-sp-run {
-  min-width: 172px;
+  flex: 0 1 172px;
+  min-width: 92px;
+}
+/* 1366(액자 360): 도구 줄이 액자 폭을 넘지 않게(#215 — 전에는 sw 414~478 / cw 360). 그래도 모자라면 판을 넓힌다(넘침·잘림 0) */
+.sl-spill[data-desk] .sl-sp-tools {
+  min-width: max-content;
+}
+.sl-spill[data-desk] .sl-sp-tools[data-compact] {
+  gap: 6px;
 }
 .sl-sp-run[data-primary] {
   background: linear-gradient(180deg, #d4631c, var(--sl-ember));
@@ -1227,4 +1322,23 @@
 }
 .sl-spill[data-desk] .sl-sp-goals {
   flex-shrink: 0;
+}
+/* 1366급 데스크톱(옆 패널 뺀 무대 < 1080): 위치 이름 칩(Left pot·Right pot, #215)이 길어져 헤더가 붙었다(리뷰) — 간격만 줄인다(높이·예산 그대로) */
+@media (min-width: 900px) and (max-width: 1399px) {
+  .sl-spill[data-desk] .sl-sp-hdr {
+    gap: 8px;
+  }
+  .sl-spill[data-desk] .sl-sp-strip {
+    gap: 8px;
+  }
+  .sl-spill[data-desk] .sl-sp-goal {
+    padding: 0 10px 0 6px;
+    gap: 6px;
+  }
+  .sl-spill[data-desk] .sl-sp-stars {
+    padding-left: 8px;
+  }
+  .sl-spill[data-desk] .sl-sp-star {
+    padding: 0 8px 0 6px;
+  }
 }

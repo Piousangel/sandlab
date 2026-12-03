@@ -9,6 +9,7 @@ import type { DockRow } from '@/lib/spill/client/dock'
 import type { RunAction, TrayVerb } from '@/lib/spill/client/view'
 import type { Layout, LayoutChrome } from '@/lib/spill/render/layout'
 import type { DailyRec } from '@/lib/spill/client/daily'
+import type { Plate } from '@/lib/spill/client/plate'
 
 export interface SpillFrameProps {
   layout: Layout
@@ -22,7 +23,10 @@ export interface SpillFrameProps {
   stars: { phase: Phase; gemsGot: number; gemTotal: number; moves: number; ticks: number; par: { moves: number; secs: number } | null }
   /** 진행 줄(hudLine 형식). 1-1·1-2처럼 수를 숨기는 레벨은 null. */
   progress: { moves: number; par: { moves: number; secs: number } | null; over: boolean } | null
+  /** 화면 읽기 프로그램 알림 한 곳(role=status) — 토스트·실패·힌트. 보이는 글자는 plate가 그린다. */
   message: { text: string; tone: 'info' | 'fail' } | null
+  /** 보드 아래 종이 판 두 줄(#215·D-1203-03). 없으면 빈 판(높이는 그대로). */
+  plate?: Plate | null
   onWatch: (() => void) | null
   /** mid·hard 판의 다음 힌트 단계 버튼(#199 — 플레이어가 당겨 연다). intro 판·조건 미달이면 null. */
   onHint?: { stage: number; onOpen(): void } | null
