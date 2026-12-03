@@ -26,6 +26,32 @@ const BRIDGE = MATS.map((m) => { const c = boardRgbV1(m.id); return Uint32Array.
 const LONE = MATS.map((m) => { const c = boardRgbV1(m.id); return rgba(c[0], c[1], c[2], 0.4) })
 /** 떨어지는 물(아래가 빈 칸) — 조금 밝은 줄기색 */
 const FALLING = MATS.map((m) => { const c = boardRgbV1(m.id); return rgba(c[0] * 1.1 + 8, c[1] * 1.08 + 8, c[2] * 1.02 + 4, 1) })
+/**
+ * 고인 **물** 깊이 표(v2, 카드 #234) — 물만(산·기름·용암은 1차 표 그대로: 얼음↔산 휘도비 등 판독 쌍을 지킨다). 표면 2행 하이라이트는 1차(board.ts LIQ)와 같고, 몸통은 깊이에 따라 1.02 → 0.86배로 완만히 어두워진다.
+ * 1차의 1.08 → 0.74배는 깊은 웅덩이를 진한 파랑으로 만들어, 떨어지는 물과 두 재질로 읽혔다(2-8 판독 1/3). [mat][depth * 8 + noise]
+ */
+const LIQ2_TOP = 1.02, LIQ2_BOTTOM = 0.86
+/** 떨어지는 물(끈적 필터 액체 층) 몸통 배율 — 고인 물 몸통 범위의 가운데. 같은 노이즈 ±1%라 같은 결로 읽힌다 */
+const STREAM_K = 0.94
+const liqRgb = (c: number[], k: number, v: number) => { const nz = k * (1 + (v - 3.5) * 0.01); return rgba(c[0] * nz, c[1] * nz, c[2] * nz, 1) }
+const LIQF2 = MATS.map((m) => {
+  const out = new Uint32Array(DEPTH_STEPS * 8)
+  if (m.id !== M.water) return LIQF[m.id]
+  const c = boardRgbV1(m.id)
+  const white = (t: number) => [c[0] + (255 - c[0]) * t, c[1] + (255 - c[1]) * t, c[2] + (255 - c[2]) * t]
+  for (let d = 0; d < DEPTH_STEPS; d++) for (let v = 0; v < 8; v++) {
+    out[d * 8 + v] = d === 0 ? liqRgb(white(0.42), 1, v) : d === 1 ? liqRgb(white(0.16), 1, v) : liqRgb(c, LIQ2_TOP - (LIQ2_TOP - LIQ2_BOTTOM) * Math.min(1, (d - 2) / 14), v)
+  }
+  return out
+})
+/** 떨어지는 물 색(액체 층, 카드 #234) [mat][noise] — 줄기색(×1.1 + 8)·표면 흰빛 대신 고인 물 몸통과 같은 색·결 */
+const STREAM = MATS.map((m) => { const c = boardRgbV1(m.id); return Uint32Array.from({ length: 8 }, (_, v) => liqRgb(c, STREAM_K, v)) })
+/**
+ * 물줄기 잇기 색(액체 층) — 같은 몸통 색, **불투명 셀**(표 ≥ 3). 반투명 잇기 칸은 알파 문턱(0.39) 근처에서 셀 안쪽만 둥글게 남아
+ * 곡선 윤곽을 만들었다 — 셀 단위로 채워야 고인 물과 같은 계단 윤곽이다. 표 2개(가장자리 물보라)는 그리지 않는다
+ */
+const STREAM_BRIDGE_MIN = 3
+const STREAM_BRIDGE = MATS.map((m) => { const c = boardRgbV1(m.id); return rgba(c[0] * STREAM_K, c[1] * STREAM_K, c[2] * STREAM_K, 1) })
 /** 기체 — 투명도로(배경과 섞던 1차와 같은 비율) */
 const GAS = MATS.map((m) => { const c = boardRgbV1(m.id); return rgba(c[0], c[1], c[2], 0.6) })
 
@@ -87,19 +113,19 @@ export function paintCellsV2(g: Grid, out: Uint32Array, tick: number, terrain: T
         if (MOVE[up] === MV_LIQUID) { d = depth[i - W] + 1; if (d > last) d = last } else if (up === M.sand) d = 2
       }
       const below = i + W < N ? mat[i + W] : M.wall
-      let c: number
+      let c: number, lone = false
       const falling = below === 0 && d < 3
       if (falling) {
         // 떨어지는 물: 표면 하이라이트 대신 줄기색, 사방에 같은 액체가 없으면 외톨이(옅게)
         const x = i % W
-        const lone = (i < W || mat[i - W] !== m) && mat[i + W] !== m && (x === 0 || mat[i - 1] !== m) && (x === W - 1 || mat[i + 1] !== m)
+        lone = (i < W || mat[i - W] !== m) && mat[i + W] !== m && (x === 0 || mat[i - 1] !== m) && (x === W - 1 || mat[i + 1] !== m)
           && (i < 2 * W || mat[i - 2 * W] !== m) && (i + 2 * W >= N || mat[i + 2 * W] !== m)
         c = lone ? LONE[m] : FALLING[m]
         d = 3
         if (!lone) FALL[nf++] = i
-      } else c = LIQF[m][d * 8 + noise[i]]
+      } else c = LIQF2[m][d * 8 + noise[i]]
       depth[i] = d
-      if (L && m === GOO_MAT && !SUP[i]) { L[i] = c; out[i] = 0 } else out[i] = under ? over(under[i], c) : c
+      if (L && m === GOO_MAT && !SUP[i]) { L[i] = lone ? (STREAM[m][noise[i]] & 0xffffff) | (c & 0xff000000) : STREAM[m][noise[i]]; out[i] = 0 } else out[i] = under ? over(under[i], c) : c
       continue
     }
     if (mv === MV_STATIC) {
@@ -135,7 +161,7 @@ export function paintCellsV2(g: Grid, out: Uint32Array, tick: number, terrain: T
     VOTE[j] = 0
     if (v < 2) continue
     const c = BRIDGE[VOTE_MAT[j]][v > 8 ? 8 : v]
-    if (L && VOTE_MAT[j] === GOO_MAT) L[j] = c
+    if (L && VOTE_MAT[j] === GOO_MAT) { if (v >= STREAM_BRIDGE_MIN) L[j] = STREAM_BRIDGE[GOO_MAT] }
     else out[j] = under ? over(under[j], c) : c
   }
   return moved || count !== terrain.count || sig !== terrain.sig

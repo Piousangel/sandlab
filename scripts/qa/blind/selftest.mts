@@ -49,7 +49,7 @@ try {
   // 2-5: dev 드롭 (11,23) — 보정 대리와 별개로 하네스 자체가 클리어를 재현하는지
   await cmd('open', { id: '2-5' })
   const r25 = rectOf('2-5')
-  const p = tileToPng(11, 23, r25, { drop: true })
+  const p = tileToPng(11, 23, r25)
   await cmd('place', p)
   await cmd('button', { name: 'Run' })
   await runToEnd()
