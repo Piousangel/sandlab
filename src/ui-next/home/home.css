@@ -698,63 +698,109 @@ h2.sl-home-label::after {
   text-decoration: underline;
 }
 
-/* ---------- WebGPU 미지원(B4 ③): 정지 프레임 + 이유 + 행동 ---------- */
+/* ---------- WebGPU 미지원(B4 ③, 카드 #252 D-1203-09): 정지 프레임 bone 카드 + 이유 + 행동 ----------
+ * 이 상태의 홈(헤드라인~벽 미리보기)은 글자 4단만 쓴다 — /play와 같은 --sl-play-fs-cap/body/lead/title(12/14/17/24).
+ * 헤드라인은 말줄임 없이 줄바꿈(390·360에서 잘리지 않게), 검은 패널 대신 오늘 카드와 같은 bone-2 카드 한 장. 소개 절(HomeAbout)은 그대로. */
+.sl-home[data-sl-home='no-gpu'] .sl-home-head {
+  height: auto;
+  min-height: 84px;
+  padding-bottom: 4px;
+}
+.sl-home[data-sl-home='no-gpu'] .sl-home-h1 {
+  font-size: var(--sl-play-fs-title);
+  line-height: 30px;
+  white-space: normal;
+  text-wrap: balance;
+}
+.sl-home[data-sl-home='no-gpu'] .sl-home-sub {
+  margin-top: 4px;
+  font-size: var(--sl-play-fs-body);
+  line-height: 20px;
+  white-space: normal;
+}
+.sl-home[data-sl-home='no-gpu'] .sl-today-goal,
+.sl-home[data-sl-home='no-gpu'] .sl-wall-title,
+.sl-home[data-sl-home='no-gpu'] .sl-wall-empty {
+  font-size: var(--sl-play-fs-body);
+}
+.sl-home[data-sl-home='no-gpu'] .sl-visitors {
+  font-size: var(--sl-play-fs-cap);
+}
+.sl-home[data-sl-home='no-gpu'] .sl-cta {
+  font-size: var(--sl-play-fs-lead);
+}
 .sl-home-below-first .sl-home-sec {
   padding-top: 4px;
 }
 .sl-nogpu {
-  margin-top: var(--sl-s-6);
-  background: var(--sl-kiln);
-  color: var(--sl-on-kiln);
+  margin: var(--sl-s-6) 16px 0;
+  padding: 16px;
+  background: var(--sl-bone-2);
+  color: var(--sl-ink);
+  border-radius: var(--sl-r-md);
+  box-shadow: var(--sl-lift);
+}
+.sl-nogpu-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 .sl-nogpu-frame {
-  position: relative;
+  flex: none;
+  width: 112px;
+  border: 3px solid var(--sl-kiln);
+  border-radius: 10px;
+  background: var(--sl-empty);
+  overflow: hidden;
 }
 .sl-nogpu-frame img {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 2 / 1;
-  background: var(--sl-empty);
 }
-.sl-nogpu-tag {
-  position: absolute;
-  left: 12px;
-  top: 12px;
-  padding: 4px 10px;
-  border-radius: var(--sl-r-sm);
-  background: rgba(20, 17, 14, 0.8);
-  color: var(--sl-on-kiln);
-  font-size: 14px;
+.sl-nogpu-txt {
+  min-width: 0;
 }
-.sl-nogpu-body {
-  padding: 16px 16px 24px;
+.sl-nogpu-kicker {
+  font-family: var(--sl-font-mono);
+  font-size: var(--sl-play-fs-cap);
+  line-height: 16px;
+  letter-spacing: var(--sl-ls-label);
+  text-transform: uppercase;
+  color: var(--sl-ink-2);
 }
 .sl-nogpu-h {
-  font-size: 18px;
-  line-height: 24px;
+  margin-top: 2px !important;
+  font-size: var(--sl-play-fs-lead);
+  line-height: 22px;
+  font-weight: 700;
 }
 .sl-nogpu-p {
-  margin-top: 8px !important;
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--sl-on-kiln);
+  margin-top: 12px !important;
+  font-size: var(--sl-play-fs-body);
+  line-height: 20px;
+  color: var(--sl-ink-2);
+}
+.sl-nogpu-p + .sl-nogpu-p {
+  margin-top: 4px !important;
 }
 .sl-nogpu-acts {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 4px;
+  margin-left: -8px; /* 글자 링크의 안쪽 여백만큼 당겨 본문 왼쪽에 맞춘다(누르는 칸 44는 그대로) */
 }
-.sl-nogpu .sl-btn {
-  color: var(--sl-on-kiln);
-}
-.sl-shell .sl-nogpu a.sl-btn {
-  color: var(--sl-on-kiln);
+/* 행동은 글자 링크(카드 위에 버튼 면을 또 얹지 않는다 — R3) */
+.sl-nogpu .sl-text-link,
+.sl-shell .sl-nogpu a.sl-text-link {
+  font-size: var(--sl-play-fs-body);
+  text-decoration: underline; /* 셸의 a 초기화(밑줄 없음)를 이긴다 — 두 행동이 같은 모양 */
 }
 .sl-well-toast-inline {
-  margin-top: 8px !important;
-  font-size: 14px;
+  margin-top: 4px !important;
+  font-size: var(--sl-play-fs-body);
 }
 
 /* ---------- 공유 시트 ---------- */
@@ -880,12 +926,20 @@ h2.sl-home-label::after {
   .sl-wall {
     min-height: 0;
   }
-  .sl-nogpu {
-    width: min(calc(100% - 48px), 880px);
+  .sl-home[data-sl-home='no-gpu'] .sl-home-h1 {
+    font-size: var(--sl-play-fs-title);
+    line-height: 32px;
+  }
+  /* 미지원 홈은 한 줄기(오늘 카드 → 정지 프레임 카드 → 벽)를 같은 폭으로 */
+  .sl-nogpu,
+  .sl-home[data-sl-home='no-gpu'] .sl-home-below-last {
+    display: block;
+    width: min(calc(100% - 48px), 592px); /* 오늘 카드 줄(.sl-home-below-first 640 - 거터 24×2)과 같은 폭 */
     margin-left: auto;
     margin-right: auto;
-    border-radius: var(--sl-r-glass);
-    overflow: hidden;
+  }
+  .sl-home[data-sl-home='no-gpu'] .sl-home-below-last {
+    padding: 0;
   }
   .sl-share {
     max-width: 560px;

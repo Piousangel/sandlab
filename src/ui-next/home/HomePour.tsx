@@ -512,36 +512,39 @@ export function HomePour() {
             <div className="sl-home-below sl-home-below-first">
               <TodayCard />
             </div>
+            {/* 정지 프레임 카드(#252): bone 카드 한 장 — 썸네일 + 이유 제목, 오류 장문은 작은 보조 줄. 글자는 4단(12/14/17/24) */}
             <section className="sl-nogpu" aria-labelledby="sl-nogpu-h">
-              <div className="sl-nogpu-frame">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={STILL} alt="A still frame of the sandbox: sand, water and lava piled in the glass" width={1200} height={600} />
-                <span className="sl-nogpu-tag">Still frame</span>
-              </div>
-              <div className="sl-nogpu-body">
-                <h2 className="sl-nogpu-h" id="sl-nogpu-h">
-                  {advice!.heading}
-                </h2>
-                <p className="sl-nogpu-p">{advice!.body}</p>
-                <div className="sl-nogpu-acts">
-                  {advice!.kind === 'kakao' && (
-                    <a href={`kakaotalk://web/openExternal?url=${encodeURIComponent(here)}`} className="sl-btn sl-btn-line">
-                      <span>Open in browser</span>
-                      <Icon name="external" />
-                    </a>
-                  )}
-                  <button type="button" className="sl-btn sl-btn-quiet" onClick={() => copyHere(here, flash)}>
-                    <Icon name="copy" />
-                    <span>Copy link</span>
-                  </button>
+              <div className="sl-nogpu-top">
+                <div className="sl-nogpu-frame">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={STILL} alt="A still frame of the sandbox: sand, water and lava piled in the glass" width={1200} height={600} />
                 </div>
-                {advice!.kind === 'insta' && <p className="sl-nogpu-p">Tap the menu at the top right, then Open in external browser.</p>}
-                <p className="sl-well-toast-inline" role="status" aria-live="polite">
-                  {toast}
-                </p>
+                <div className="sl-nogpu-txt">
+                  <p className="sl-nogpu-kicker">Sandbox · still frame</p>
+                  <h2 className="sl-nogpu-h" id="sl-nogpu-h">
+                    {advice!.heading}
+                  </h2>
+                </div>
               </div>
+              <p className="sl-nogpu-p">{advice!.body}</p>
+              {advice!.kind === 'insta' && <p className="sl-nogpu-p">Tap the menu at the top right, then Open in external browser.</p>}
+              <div className="sl-nogpu-acts">
+                {advice!.kind === 'kakao' && (
+                  <a href={`kakaotalk://web/openExternal?url=${encodeURIComponent(here)}`} className="sl-hit sl-text-link">
+                    <span>Open in browser</span>
+                    <Icon name="external" />
+                  </a>
+                )}
+                <button type="button" className="sl-hit sl-text-link" onClick={() => copyHere(here, flash)}>
+                  <Icon name="copy" />
+                  <span>Copy link</span>
+                </button>
+              </div>
+              <p className="sl-well-toast-inline" role="status" aria-live="polite">
+                {toast}
+              </p>
             </section>
-            <div className="sl-home-below">
+            <div className="sl-home-below sl-home-below-last">
               <WallPreview />
             </div>
           </>
