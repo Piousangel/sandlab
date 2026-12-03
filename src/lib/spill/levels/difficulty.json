@@ -638,7 +638,7 @@
     },
     "2-9": {
       "id": "2-9",
-      "lh": "370cafa4",
+      "lh": "c9eab10f",
       "sim": 1,
       "tier": "mid",
       "legacy": false,
@@ -656,8 +656,8 @@
         "exhaustive": false
       },
       "knower": {
-        "n": 15,
-        "clears": 1
+        "n": 34,
+        "clears": 3
       },
       "decoys": [
         {
@@ -679,7 +679,7 @@
           "exhaustive": true
         }
       ],
-      "clusters": 3,
+      "clusters": 4,
       "order": "n/a",
       "neighbor": {
         "n": 2,
@@ -690,7 +690,7 @@
         "clears": 0
       },
       "threeStar": true,
-      "sims": 2452
+      "sims": 2471
     }
   }
 }
