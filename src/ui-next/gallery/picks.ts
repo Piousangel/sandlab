@@ -12,21 +12,25 @@
  */
 export const SANDLAB_CREATOR = 'Sandlab'
 
-export type Pick = { id: string; title: string; tone: string }
+/**
+ * alt·note(D-1202-09 #204): 캡처에 실제로 보이는 것만 쓴다(재료 이름은 제목·tone·캡처 색과 맞는 것만). 화면 카드에 note 한두 문장,
+ * 썸네일 alt에 장면 묘사 — /gallery 본문이 큐레이션 12점의 설명을 갖게 한다(12-02 실측 132단어).
+ */
+export type Pick = { id: string; title: string; tone: string; alt: string; note: string }
 
 export const PICKS: readonly Pick[] = [
-  { id: 'LmIK_BTArCk', title: 'molten cascade', tone: 'yellow lava 49°' },
-  { id: 'm71SWxdb9sc', title: 'deep drift', tone: 'sky-blue water 204°' },
-  { id: 'rIxeixvTdzg', title: 'Bramble Crown', tone: 'amber wood 34°' },
-  { id: 'byF1YyDKtUo', title: 'Descending Glowvines', tone: 'lime glow on slate 90°' },
-  { id: 'laZ7c3B20l4', title: 'Quench', tone: 'orange beam into teal 177°' },
-  { id: 'iSYHbdYprI8', title: 'Frozen Tide', tone: 'silver monochrome' },
-  { id: 'OrvXQ1OIu9E', title: 'light waves', tone: 'green, orange and white bands 53°' },
-  { id: 'KrL2Zri9mFk', title: 'Abyssal Bell', tone: 'navy with green tendrils 202°' },
-  { id: 'YVMAgr-Rhko', title: 'Bioluminescent Mushroom Grove', tone: 'grey field, lime caps 75°' },
-  { id: 'PAwj98FASEE', title: 'crystal grotto', tone: 'white ice over pale blue 204°' },
-  { id: 'rEi8KjPA8mU', title: 'Narrow Gauge', tone: 'warm wood lines on black 33°' },
-  { id: '832_afMsVeU', title: 'After Hours', tone: 'slate city, lit windows' },
+  { id: 'LmIK_BTArCk', title: 'molten cascade', tone: 'yellow lava 49°', alt: 'Glowing yellow lava spread across four grey stone shelves, dripping in orange streams from the shelf edges', note: 'Lava poured onto stacked stone shelves heaps up in soft mounds, then spills off each edge in bright drips. The still shows it 1.5 seconds in; press Play to watch it keep moving.' },
+  { id: 'm71SWxdb9sc', title: 'deep drift', tone: 'sky-blue water 204°', alt: 'A wide blue pool with two pale round stones floating on its surface and a white lattice sunk below one plume', note: 'A calm blue sea with two moon-like stones resting on top. A pale column sinks under the right-hand stone and settles as a white lattice on the way down.' },
+  { id: 'rIxeixvTdzg', title: 'Bramble Crown', tone: 'amber wood 34°', alt: 'A brown tree of branching wood lines fanning up and left from a single root, with faint dotted twigs between them', note: 'One stroke of wood at the bottom splits again and again into a crown of branches. The dotted lines between them are thin twigs that fill the empty sky.' },
+  { id: 'byF1YyDKtUo', title: 'Descending Glowvines', tone: 'lime glow on slate 90°', alt: 'Dark slate columns hanging from the top, wrapped in orange spirals with white beads and dripping lime-green glow', note: 'Grey pillars hang from the ceiling like roots, each wound with a spiral vine. Green glow seeps from the coils and gathers in small piles on the floor.' },
+  { id: 'laZ7c3B20l4', title: 'Quench', tone: 'orange beam into teal 177°', alt: 'An orange beam of fire slanting down into dark teal water, bursting into a glowing splash at the waterline', note: 'A single diagonal stream of fire dives into still water. Where it lands the surface boils into a flare of sparks, and a grey haze drifts off to the left.' },
+  { id: 'iSYHbdYprI8', title: 'Frozen Tide', tone: 'silver monochrome', alt: 'A grey monochrome landscape of layered zigzag mountains under a large pale moon', note: 'Three bands of grey peaks stacked from light to dark, with a full moon caught in the top ridge. The whole scene is drawn in greys, with no colour at all.' },
+  { id: 'OrvXQ1OIu9E', title: 'light waves', tone: 'green, orange and white bands 53°', alt: 'Wavy bands of white, green and orange crossing a black field, with green dust falling between the waves', note: 'Three ribbons of material weave over and under each other across the glass. Green grains shake loose where the bands cross and fall in thin curtains.' },
+  { id: 'KrL2Zri9mFk', title: 'Abyssal Bell', tone: 'navy with green tendrils 202°', alt: 'A huge jellyfish under a band of blue water, with a glowing core and long white tendrils, and a small jellyfish to its right', note: 'A giant jellyfish hangs under the surface with a glowing heart and trailing white tendrils, while green growth climbs its strands. A tiny one drifts on the right.' },
+  { id: 'YVMAgr-Rhko', title: 'Bioluminescent Mushroom Grove', tone: 'grey field, lime caps 75°', alt: 'Pale-capped mushrooms with brown stems inside dark cases on a grey field, under a strip of bright green growth', note: 'Small mushrooms with white caps and wooden stems sit in dark pockets of a grey field. Lime light leaks from a few of them and from the moss band above.' },
+  { id: 'PAwj98FASEE', title: 'crystal grotto', tone: 'white ice over pale blue 204°', alt: 'White ice spikes hanging from the ceiling and rising from a blue pool, with a bright starburst of ice in the middle', note: 'A cave of icicles above and below, framing a thin strip of blue water. In the open space between them a single snowflake of ice bursts outward.' },
+  { id: 'rEi8KjPA8mU', title: 'Narrow Gauge', tone: 'warm wood lines on black 33°', alt: 'A wooden railway track drawn in perspective toward a vanishing point, lined with small lamps, on black', note: 'Thin wooden rails and sleepers run straight into the distance, with little lamp posts along both sides. A tiny cart waits at the bottom right.' },
+  { id: '832_afMsVeU', title: 'After Hours', tone: 'slate city, lit windows', alt: 'A skyline of pale grey stone towers on black, with small warm lights in the windows', note: 'A night city built from columns of stone, one tower taller than the rest. Warm sparks dot the windows, like a few offices still lit late at night.' },
 ]
 
 const PICK_IDS = new Set(PICKS.map((p) => p.id))

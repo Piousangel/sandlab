@@ -26,6 +26,10 @@ export interface Article {
   title: string
   /** meta description, 155자 이하 */
   description: string
+  /** /learn 목록의 글별 요약(2~3문장, description과 다른 문장 — D-1202-09 #204: 목록이 링크 모음으로 얇지 않게) */
+  summary: string
+  /** /learn 목록 썸네일 — 저장소에 이미 있는 실제 캡처만(생성 이미지 금지). alt는 그림에 보이는 것 */
+  cover: { src: string; alt: string; width: number; height: number }
   /** YYYY-MM-DD */
   published: string
   updated: string

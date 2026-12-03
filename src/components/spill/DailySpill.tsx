@@ -20,6 +20,10 @@ import type { LevelDef } from '@/lib/spill/level/define'
 
 const a = { color: '#A04F00', fontWeight: 700 } as const
 
+export const DAILY_TITLE = 'Sandlab Daily: one falling-sand puzzle a day'
+export const DAILY_LEDE =
+  'Each day at midnight UTC a new Spill puzzle opens, and every player gets the same one. Read the goal, plan a few moves on the frozen board, then press Run and see whether the physics carries the material where it needs to go.'
+
 export default function DailySpill({ children }: { children?: ReactNode }) {
   const [today, setToday] = useState<{ n: number; level: LevelDef } | null>(null)
   const [mine, setMine] = useState<DailyRec | null>(null)
@@ -36,7 +40,16 @@ export default function DailySpill({ children }: { children?: ReactNode }) {
     trackEvent('daily_start', level.id)
   }, [])
 
-  if (!today) return <p style={{ opacity: 0.6, padding: 24 }}>Loading today&apos;s challenge…</p>
+  // 서버 HTML(정적 export)은 이 분기다 — 제목(h1)과 소개 첫 문장을 '로딩' 문구보다 앞에(D-1202-09 #204).
+  // 마운트 뒤에는 시작 화면(DailyStart)·플레이 화면(SpillHeader)이 h1을 하나씩 그리므로 이 h1은 사라진다(언제나 h1 1개).
+  if (!today)
+    return (
+      <div className="sl-dr">
+        <h1>{DAILY_TITLE}</h1>
+        <p>{DAILY_LEDE}</p>
+        <p className="sl-dr-wait">Loading today&apos;s challenge…</p>
+      </div>
+    )
   const { n, level } = today
   const d = describeLevel(level)
 

@@ -5,6 +5,7 @@
  * → 두 빌드의 본문 문장이 같은 출처(page.tsx)에서 나온다(단어 수 diff 0의 근거).
  */
 import type { ReactNode } from 'react'
+import type { LevelNote } from '@/content/level-notes'
 
 export interface PlayGalleryLevel {
   id: string
@@ -36,7 +37,9 @@ export interface LevelAsideProps {
   materials: { slug: string; page: boolean }[]
   hint: string | null
   /** 레벨 고유 노트(src/content/level-notes) — 없으면 절을 숨긴다 */
-  notes?: { setup: string; principle: string; stuck: string[] } | null
+  notes?: LevelNote | null
+  /** 시작 보드 정적 이미지(public/ui-next/levels/<id>.png, gen-level-thumbs) — 처음 보는 화면 이미지(D-1202-09 #112) */
+  thumb?: { src: string; alt: string } | null
   guide: boolean
   next: { id: string; name: string } | null
 }

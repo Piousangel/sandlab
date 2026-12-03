@@ -329,6 +329,12 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.sl-gw-note {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--sl-ink);
+}
 .sl-gw-meta {
   display: flex;
   align-items: center;

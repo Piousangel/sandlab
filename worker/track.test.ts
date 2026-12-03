@@ -12,6 +12,10 @@ describe('parseTrack — /api/track 화이트리스트', () => {
     expect(parseTrack({ event: 'daily_start', ref: '1-4' })?.event).toBe('daily_start')
     expect(parseTrack({ event: 'daily_clear', ref: 'Bad Ref' })).toBeNull()
   })
+  it('play_first_move(#215): 레벨 id + 첫 수까지 ms', () => {
+    expect(parseTrack({ event: 'play_first_move', ref: '1-1', value: 4210 })).toEqual({ event: 'play_first_move', ref: '1-1', value: 4210 })
+    expect(parseTrack({ event: 'play_first_move' })).toBeNull()
+  })
   it('챌린지 이벤트에 ref가 없거나 형식이 틀리면 거부(AE 카디널리티 보호)', () => {
     expect(parseTrack({ event: 'challenge_start' })).toBeNull()
     expect(parseTrack({ event: 'challenge_start', ref: 'Fill Cup' })).toBeNull()
