@@ -110,9 +110,9 @@ describe('새 HUD 렌더(SSR)', () => {
     expect(html).toContain('<h1')
     expect(html).toContain('touch-action:none')
   })
-  it('h1 글자 순서 = 옛 prod "<id> <이름>"(P12 SEO 판단 — 화면은 CSS order로 이름 먼저)', () => {
+  it('h1 글자 = "<id> <이름>"(배지 뒤 공백 — 접근 이름 \'1-3 Two Pots\', #227 PR2·D-1203-07)', () => {
     const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)![1].replace(/<[^>]+>/g, '')
-    expect(h1).toBe(`${POT_LEVEL.id}${POT_LEVEL.name}`)
+    expect(h1).toBe(`${POT_LEVEL.id} ${POT_LEVEL.name}`)
   })
   it('이모지·유니코드 기호 0(아이콘은 <Icon>), 지금 HUD의 원형 버튼·글리프 없음', () => {
     expect(findViolations(html, 'out.html')).toEqual([])

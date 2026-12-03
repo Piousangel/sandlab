@@ -21,8 +21,8 @@ export interface SpillFrameProps {
   gems: { got: number; total: number }
   /** 별 조건 칩(Clear·Gem·Par)의 재료 — HUD가 starConds로 상태(open·got·lost)를 낸다(카드 #163). */
   stars: { phase: Phase; gemsGot: number; gemTotal: number; moves: number; ticks: number; par: { moves: number; secs: number } | null }
-  /** 진행 줄(hudLine 형식). 1-1·1-2처럼 수를 숨기는 레벨은 null. */
-  progress: { moves: number; par: { moves: number; secs: number } | null; over: boolean } | null
+  /** 진행 줄('0 moves · Par 2 in 5.3s'). 1-1·1-2처럼 수를 숨기는 레벨은 moves null(Par만 — Par 숫자 한 곳, #227). 진행 줄이 없으면 null. */
+  progress: { moves: number | null; par: { moves: number; secs: number } | null; over: boolean } | null
   /** 화면 읽기 프로그램 알림 한 곳(role=status) — 토스트·실패·힌트. 보이는 글자는 plate가 그린다. */
   message: { text: string; tone: 'info' | 'fail' } | null
   /** 보드 아래 종이 판 두 줄(#215·D-1203-03). 없으면 빈 판(높이는 그대로). */

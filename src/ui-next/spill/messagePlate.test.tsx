@@ -95,7 +95,7 @@ describe('실패 판(#216, D-1203-03)', () => {
     const onHint = { stage: 1, onOpen: () => {} }
     const plateOf = (h: string) => h.slice(h.indexOf('class="sl-sp-plate"'), h.indexOf('class="sl-sp-line"'))
     const h1366 = frame('1-3', 1366, { plate: failed, onHint })
-    expect(plateOf(h1366)).toMatch(/class="sl-sp-hintbtn sl-sp-stone"[^>]*>Hint</)
+    expect(plateOf(h1366)).toMatch(/class="sl-sp-hintbtn"[^>]*>Hint</)
     const h1440 = frame('1-3', 1440, { plate: failed, onHint })
     expect(h1440.slice(h1440.indexOf('<aside'))).toMatch(/sl-sp-hint-row.*>Hint</)
     const h390 = frame('1-3', 390, { plate: failed, onHint })

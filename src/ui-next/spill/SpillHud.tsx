@@ -13,7 +13,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DockRow } from '@/lib/spill/client/dock'
 import type { RunAction, TrayVerb } from '@/lib/spill/client/view'
 import type { Verb } from '@/lib/spill/level/define'
-import { hudLine } from '@/lib/spill/play/score'
 import { Icon, IconSprite } from '../icons/Icon'
 import { GemRuby } from '../icons/GemRuby'
 import type { IconName } from '../icons/icons'
@@ -24,6 +23,9 @@ import { bandOf, bandPx, hudDims, spillChrome, type Band } from './chrome'
 import type { Plate } from '@/lib/spill/client/plate'
 import { JarGauge, StarMark } from './HudArt'
 import { hudConds, jarFill, worldRoom, type StarCond } from './hudModel'
+
+/** HUD 아이콘 렌더 크기 하나(D-1203-09 재질 정리) — 도구·헤더·칩·별·메시지 아이콘 모두 20px. */
+export const HUD_ICON = 20
 
 /** Reset(옛 Retry 아이콘) 길게 누르기 = 전부 지우기(지금 HUD의 FloatButtons와 같은 600ms). 실패 화면 주 버튼 'Retry'와 이름이 겹치지 않게 Reset(#216). */
 export const LONG_PRESS_MS = 600
@@ -59,7 +61,7 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
   const eyebrow = worldRoom(badge)
   return (
     <header className="sl-sp-hdr">
-      <a href={backHref} className="sl-sp-icon sl-sp-stone" aria-label={backLabel}>
+      <a href={backHref} className="sl-sp-icon sl-btn-round" aria-label={backLabel}>
         <Icon name="back" />
       </a>
       <div className="sl-sp-titles">
@@ -70,13 +72,15 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
           </span>
         )}
         <T className="sl-sp-title">
+          {/* 접근 이름 '1-3 Two Pots'(배지 뒤 공백, D-1203-07). 390은 배지가 보이는 눈썹 — h1과 같은 줄(헤더 44, D-1203-09) */}
           {badge && <span className="sl-sp-badge">{badge}</span>}
+          {badge && ' '}
           <span className="sl-sp-name">{name}</span>
         </T>
       </div>
       {children}
       {action}
-      <button type="button" className="sl-sp-icon sl-sp-stone" aria-label="Sound" aria-pressed={sound} onClick={onSound}>
+      <button type="button" className="sl-sp-icon sl-btn-round" aria-label="Sound" aria-pressed={sound} onClick={onSound}>
         <Icon name={sound ? 'sound-on' : 'sound-off'} />
       </button>
       <MenuSheet pathname={pathname} sound={sound} onSound={onSound} />
@@ -98,14 +102,15 @@ function GoalJar({ row, named }: { row: DockRow; named: boolean }) {
       data-gauge={row.frac}
       aria-label={`${row.label}, ${row.value}${row.done ? ', done' : row.dry ? ', dry' : ''}`}
     >
-      <JarGauge frac={row.frac} fill={jarFill(row.label)} bad={bad} />
+      <JarGauge frac={row.frac} fill={jarFill(row.label)} bad={bad} size={HUD_ICON} />
       {named && (
         <span className="sl-sp-goal-l">
           {nm}
           {mat && <span className="sl-sp-goal-m"> · {mat}</span>}
         </span>
       )}
-      <span className="sl-sp-goal-v">{row.value}</span>
+      {/* 수치만(낱말 'hit' 없음, D-1203-09) — 상태는 링 색·모양이 말한다 */}
+      <span className="sl-sp-goal-v">{row.num ?? row.value}</span>
     </li>
   )
 }
@@ -115,6 +120,7 @@ function GemSocket({ got, total }: { got: number; total: number }) {
   return (
     <li className="sl-sp-gem" data-state={got >= total ? 'done' : undefined} aria-label={`Gems ${got} of ${total}`}>
       <span className="sl-sp-gem-s">
+        {/* size 18 글자는 render/board-v2.test가 고정(렌더 동결 — 0줄) — 렌더 크기는 CSS가 HUD_ICON 20으로 맞춘다(.sl-sp-gem-s svg) */}
         <GemRuby size={18} dim={got < total} />
       </span>
       <span className="sl-sp-goal-v">
@@ -144,19 +150,15 @@ export function GoalStrip({ goals, gems, named }: { goals: DockRow[]; gems: { go
 }
 
 /**
- * 별 조건 칩(Clear·Gem·Par) — 상시 표시, 달성하면 별 모양이 채워지고 칩이 눌린 판으로(색만 바꾸지 않는다).
- * 기준값(Par 1/4.7s)은 390에서도 보인다(카드 #168): 좁은 칩은 [별 + Par] 한 줄 위, 기준값 한 줄 아래.
+ * 별 묶음 하나(#227 PR2, D-1203-07) — 글자 없이 별 3개(보석 없는 방은 2개), 상태는 별 모양(open 윤곽·got 채움·lost 금)으로.
+ * 조건 이름·Par 기준값은 접근 이름(aria-label)에만 — Par 숫자는 진행 줄 한 곳(단언 5). 그림자 0.
  */
-export function StarConds({ conds, wide }: { conds: StarCond[]; wide: boolean }) {
+export function StarConds({ conds }: { conds: StarCond[] }) {
   return (
     <ul className="sl-sp-stars" aria-label="Stars">
       {conds.map((c) => (
-        <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} data-detail={c.detail ? '1' : undefined} aria-label={c.aria}>
-          <StarMark state={c.state} size={wide ? 18 : c.detail ? 15 : 20} />
-          <span className="sl-sp-star-l">
-            {c.label}
-            {c.detail && <span className="sl-sp-star-d"> {c.detail}</span>}
-          </span>
+        <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} aria-label={c.aria}>
+          <StarMark state={c.state} size={HUD_ICON} />
         </li>
       ))}
     </ul>
@@ -173,7 +175,8 @@ function RetryButton({ onRetry, onClearAll }: { onRetry(): void; onClearAll(): v
   return (
     <button
       type="button"
-      className="sl-sp-tool"
+      className="sl-sp-tool sl-btn-round"
+      data-tray
       aria-label="Reset (hold to clear all)"
       onPointerDown={() => {
         long.current = false
@@ -212,7 +215,7 @@ export function WatchSolution({ onWatch }: { onWatch(): void }) {
   return (
     <>
       <button ref={btn} type="button" className="sl-sp-solve" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-        <Icon name="record" size={18} />
+        <Icon name="record" size={HUD_ICON} />
         <span>Solution</span>
       </button>
       <BottomSheet open={open} onClose={() => setOpen(false)} labelledBy="sl-sp-solve-h" historyMark="__slSolve" className="sl-sp-solve-sheet" returnFocus={btn}>
@@ -257,7 +260,7 @@ function MessagePlate({ plate, band, width, hint }: { plate: Plate | null | unde
     >
       <div className="sl-sp-plate-t">
         <p className="sl-sp-l1" data-tone={l1?.tone} data-off={l1 ? undefined : '1'}>
-          {l1?.tone === 'fail' && <Icon name="info" size={16} className="sl-sp-msg-i" />}
+          {l1?.tone === 'fail' && <Icon name="info" size={HUD_ICON} className="sl-sp-msg-i" />}
           {l1 && <span key={l1.text}>{l1.text}</span>}
         </p>
         {band.lines === 2 && (
@@ -274,7 +277,7 @@ function MessagePlate({ plate, band, width, hint }: { plate: Plate | null | unde
 /** 진행 줄·판·사이드바 어디에 두든 같은 Hint 돌 버튼(44×44, #216 데스크톱 26px 폐기) */
 function HintButton({ onHint }: { onHint: { stage: number; onOpen(): void } }) {
   return (
-    <button type="button" className="sl-sp-hintbtn sl-sp-stone" aria-label={`Show hint ${onHint.stage} of 2`} onClick={onHint.onOpen}>
+    <button type="button" className="sl-sp-hintbtn" aria-label={`Show hint ${onHint.stage} of 2`} onClick={onHint.onOpen}>
       {onHint.stage === 1 ? 'Hint' : 'Hint 2'}
     </button>
   )
@@ -292,11 +295,33 @@ function VerbButton({ v, selected, compact, onVerb }: { v: TrayVerb; selected: b
       aria-label={`${v.label}${v.left !== null ? `, ${v.left} left` : ''}`}
       onClick={() => onVerb(v.verb)}
     >
-      <Icon name={VERB_ICON[v.verb]} size={compact ? 22 : undefined} />
+      <Icon name={VERB_ICON[v.verb]} size={HUD_ICON} />
       {/* 좁은 화면에서도 라벨은 숨기지 않는다(#215·#192 ③) — compact는 아이콘 아래 12px 굵게, 버튼 52px 안 */}
       <span className="sl-sp-verb-l">{v.label}</span>
       {v.left !== null && <span className="sl-sp-verb-n">{v.left}</span>}
     </button>
+  )
+}
+
+/**
+ * 진행 줄(#227 PR2) — '0 moves · Par 2 moves in 5.3s'. 낱말과 숫자 모두 Bricolage(mono 0 — 장부·디버그처럼 보였다, D-1203-09),
+ * 숫자만 굵게·고정폭 숫자(tabular-nums). Par 숫자는 화면에서 여기 한 곳(단언 5). 수를 숨기는 판(1-1·1-2)은 moves null → Par만.
+ */
+export function ProgressLine({ progress }: { progress: NonNullable<SpillFrameProps['progress']> }) {
+  const { moves, par, over } = progress
+  return (
+    <span className="sl-sp-prog" data-testid="hud-moves" data-over={over ? '1' : undefined}>
+      {moves !== null && (
+        <span className="sl-sp-prog-m">
+          <b>{moves}</b> {moves === 1 ? 'move' : 'moves'}
+        </span>
+      )}
+      {par && (
+        <span className="sl-sp-prog-p">
+          Par <b>{par.moves}</b> {par.moves === 1 ? 'move' : 'moves'} in <b>{`${par.secs.toFixed(1)}s`}</b>
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -344,14 +369,14 @@ export function Frame(p: SpillFrameProps) {
           {desk && (
             <div className="sl-sp-strip">
               <GoalStrip goals={p.goals} gems={p.gems} named />
-              <StarConds conds={conds} wide />
+              <StarConds conds={conds} />
             </div>
           )}
         </SpillHeader>
         {!desk && (
           <div className="sl-sp-strip" style={{ height: d.strip }}>
             <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} />
-            <StarConds conds={conds} wide={false} />
+            <StarConds conds={conds} />
           </div>
         )}
         <div className="sl-sp-stage" style={{ height: frameH }}>
@@ -367,11 +392,7 @@ export function Frame(p: SpillFrameProps) {
           <div className="sl-sp-line" style={{ height: d.line, width: desk ? frameW : undefined }}>
             <div className="sl-sp-lt">
               {/* 결과가 뜨면(도구 숨김) 진행 줄은 그리지 않는다 — 시트 기록 칸과 같은 정보가 두 번(카드 #173) */}
-              {p.progress && !p.toolsHidden && (
-                <span className="sl-sp-prog" data-testid="hud-moves" data-over={p.progress.over ? '1' : undefined}>
-                  {hudLine(p.progress.moves, p.progress.par)}
-                </span>
-              )}
+              {p.progress && !p.toolsHidden && <ProgressLine progress={p.progress} />}
               {inline && <MessagePlate plate={p.plate} band={band} />}
               {/* 화면 읽기 알림 한 곳(토스트·실패·힌트) — 보이는 글자는 메시지 판. 목표 문장은 정적이라 로드 때 읽어 대지 않는다 */}
               <span className="sl-sp-msg" role="status" aria-live="polite" data-tone={p.message?.tone}>
@@ -391,17 +412,17 @@ export function Frame(p: SpillFrameProps) {
                 <VerbButton key={v.verb} v={v} selected={p.selected === v.verb} compact={compactVerbs} onVerb={p.onVerb} />
               ))}
             </div>
-            <button type="button" className="sl-sp-tool" aria-label="Undo" disabled={!p.canUndo} onClick={p.onUndo}>
+            <button type="button" className="sl-sp-tool sl-btn-round" data-tray aria-label="Undo" disabled={!p.canUndo} onClick={p.onUndo}>
               <Icon name="undo" />
             </button>
             <RetryButton onRetry={p.onRetry} onClearAll={p.onClearAll} />
-            <button type="button" className="sl-sp-tool sl-sp-speed" aria-label={`Speed ${p.speed}x`} disabled={!p.speedOn} onClick={p.onSpeed}>
+            <button type="button" className="sl-sp-tool sl-btn-round sl-sp-speed" data-tray aria-label={`Speed ${p.speed}x`} disabled={!p.speedOn} onClick={p.onSpeed}>
               {p.speed}x
             </button>
             <button
               type="button"
               data-spill-run
-              className="sl-sp-run"
+              className={face.primary ? 'sl-sp-run sl-btn-primary' : 'sl-sp-run'}
               data-primary={face.primary ? '1' : undefined}
               data-glow={p.runHighlight ? '1' : undefined}
               onClick={() => p.onRun(p.run.action)}
