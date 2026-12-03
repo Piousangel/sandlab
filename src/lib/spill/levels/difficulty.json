@@ -635,6 +635,62 @@
       },
       "threeStar": true,
       "sims": 2820
+    },
+    "2-9": {
+      "id": "2-9",
+      "lh": "370cafa4",
+      "sim": 1,
+      "tier": "mid",
+      "legacy": false,
+      "par": 2,
+      "gemTotal": 0,
+      "shorter": {
+        "tried": 358,
+        "clears": 0,
+        "exhaustive": true,
+        "example": null
+      },
+      "random": {
+        "n": 354,
+        "clears": 1,
+        "exhaustive": false
+      },
+      "knower": {
+        "n": 15,
+        "clears": 1
+      },
+      "decoys": [
+        {
+          "plan": "drop 18,32→18,32",
+          "tried": 356,
+          "parClears": 0,
+          "exhaustive": true
+        },
+        {
+          "plan": "drop 24,30→24,30",
+          "tried": 356,
+          "parClears": 0,
+          "exhaustive": true
+        },
+        {
+          "plan": "drop 20,29→20,29",
+          "tried": 356,
+          "parClears": 0,
+          "exhaustive": true
+        }
+      ],
+      "clusters": 3,
+      "order": "n/a",
+      "neighbor": {
+        "n": 2,
+        "clears": 2
+      },
+      "ablation": {
+        "n": 2,
+        "clears": 0
+      },
+      "threeStar": true,
+      "sims": 2452
     }
   }
 }

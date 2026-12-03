@@ -9,6 +9,7 @@ const D4 = '2026-11-29' // 2-4: 불꽃 1수 314칸 전수·위치별 16 salt·�
 const D5 = '2026-11-30' // 2-5: 얼음 1수 348칸 전수·구멍 깊이별 시간·16 salt·구역별 실패·불꽃 변형 실측(evaluate)
 const D6 = '2026-12-01' // 2-6: 산 1수 430칸 전수·우물 9개 입구/위·16 salt·마개 재료 바꾼 변형·얼음/불꽃 변형 실측(evaluate)
 const D8 = '2026-12-03' // 2-8: 얼음 327칸 × 탭 4종 전수·16 salt 탭 정수 전수·함정 3개 '탭 없음/탭 0' 실패 시각·원인 코드(evaluate)
+const D9 = '2026-12-03' // 2-9: 1수 358개 전수·무작위 354·계획 표본 15·함정 3개 '탭 없음/탭 0' 16 salt·탭 0~300 16 salt 창(evaluate)
 const D7 = '2026-12-02' // 2-7: 산 1수 310칸 전수(구역별)·우물 6개 물 도착/산 소멸 시각·16 salt·꼭지 옮긴 변형·얼음/불꽃/흙 변형 실측(evaluate)
 
 export const W2_GUIDES: LevelGuide[] = [
@@ -324,5 +325,44 @@ export const W2_GUIDES: LevelGuide[] = [
       },
     ],
     hints: ['Blocking water also delays it. What could make the water wait?', 'The tank has two drains. Find where they join, and keep the well itself open.'],
+  },
+  {
+    id: '2-9',
+    title: '2-9 Low Door guide: follow the acid, not the water',
+    description: 'Sandlab Spill 2-9 Low Door solved: the acid drains into the deepest hole before it ever reaches the stone plug, so the ice belongs over that hole.',
+    published: D9,
+    updated: D9,
+    lesson: 'Acid is a liquid like water and takes the same lowest door. Before you protect it from the water, check where it will run when the gate opens.',
+    sections: [
+      {
+        heading: 'Answer first',
+        paragraphs: [
+          'A wide tub sits under the tap at the top of the room. Only when the tub is full does water spill over its upper left lip and fall down a long shaft onto a stone plug. On the right, a tank of acid sits behind a gate, and the corridor out of that gate has two holes in its floor: a shallow notch next to the gate and a deep, blind pit nearer the shaft. Put your ice in the deep pit, a little below its mouth, and open the gate early. The acid now runs past the sealed pit and down onto the plug, eats through it in about two to three seconds, and the water that comes later drops through the open hole to fill the pot. The fastest clean run we recorded took 11.3 seconds.',
+          'Low Door is the second room in this world marked Think. It reuses things you already know: acid eats stone (Acid Test), water kills acid (Dry Well), and ice stops a liquid (Cold Plug). What is new is turning the last rule around and asking where the acid itself will flow.',
+        ],
+      },
+      {
+        heading: 'Why the first ideas fail',
+        paragraphs: [
+          'After the last two rooms the natural move is to guard the acid from the water: lay the ice over the plug, or across the shaft. The acid never gets there to need guarding. With the gate open and no ice in the pit, the whole tank drains into that pit, the plug stays whole, and the falling water piles up and spills into the small skull pot beside the shaft. Across sixteen random seeds this ended the run between 7.0 and 8.5 seconds after Run.',
+          'If you already suspect the acid will drain, the closest hole is the tempting one: the notch right at the gate. It holds only a thin layer of the tank. The rest of the acid carries on to the deep pit and disappears there just the same. Opening the gate with no ice at all fails for the same reason, at every tap time we tried.',
+        ],
+      },
+      {
+        heading: 'Why the water is not the problem',
+        paragraphs: [
+          'The tub is your clock, and it costs you nothing. On all sixteen seeds we ran, water only touched the plug 6.3 to 6.6 seconds in. With the pit sealed and the gate opened at once, the acid broke through the plug between 1.9 and 2.8 seconds. That is why one block of ice is enough: none of it has to go to the water.',
+          'The timing is forgiving as long as you do not wait. Any tap from the moment you press Run to about four seconds later cleared on all sixteen seeds. Wait longer and the acid is still working on the stone when the water lands on it.',
+        ],
+      },
+      {
+        heading: 'Numbers from the simulator',
+        paragraphs: [
+          'No single move clears: all 358 one-move plans fail, so the gate alone and the ice alone are both dead ends. Two random moves cleared 1 time in 354. Fifteen opening plans from a fresh player, someone shown only the start screen and the rules, produced one clear.',
+          'The three traps we registered lose fast whether you never tap or tap right away. Ice over the plug, ice in the notch by the gate, and ice where the corridor meets the shaft each send water into the skull pot before nine seconds pass.',
+        ],
+      },
+    ],
+    hints: ['Acid pours like water. Where does it go first?', 'Two holes, one tank. Which hole could hold all of it?'],
   },
 ]
