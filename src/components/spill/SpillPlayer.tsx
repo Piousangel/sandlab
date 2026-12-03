@@ -22,7 +22,8 @@ import {
 } from '@/lib/spill/client/view'
 import { postClear } from '@/lib/spill/client/api'
 import { getPid } from '@/lib/spill/client/pid'
-import { describeLevel } from '@/lib/spill/client/describe'
+import { describeLevel, goalBrief, verbBrief } from '@/lib/spill/client/describe'
+import { plateView } from '@/lib/spill/client/plate'
 import { trackEvent } from '@/lib/sand/gallery'
 import { failEvent, firstCluster, stuckEventFor } from '@/lib/spill/client/stuck'
 import { CAUSE_CODES, observeFail, type CauseLine } from '@/lib/spill/client/cause'
@@ -172,11 +173,16 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const [best, setBest] = useState(0)
   // 새 HUD 전용: 온보딩 손이 가리킬 RUN 버튼 중심(트레이 배치가 지금 HUD와 달라 실제 위치를 잰다)
   const [runPt, setRunPt] = useState<{ x: number; y: number } | null>(null)
+  // 관찰 이벤트 play_first_move(#215): 착지(puzzle_land) 시각 → 이 페이지의 첫 수까지 ms. 페이지당 1회(관문 아님, 경보 분모 = puzzle_land)
+  const landAtRef = useRef<number | null>(null)
+  const firstMoveRef = useRef(false)
   modeRef.current = mode
   selectedRef.current = selected
   layoutRef.current = layout
 
   const desc = useMemo(() => describeLevel(level), [level])
+  // 메시지 판 첫 수 전 두 줄(#215): 목표 한 문장 + 동사 사용법 — 출처는 describe.ts 하나(판마다 손으로 쓰지 않는다)
+  const brief = useMemo(() => ({ goal: goalBrief(level), verbs: verbBrief(level) }), [level])
   const lastTarget = useMemo(() => {
     const t = ctl.level.targets.filter((x) => x.kind !== 'bad')
     return t.length ? cellCenter(t[t.length - 1]) : { x: 80, y: 120 }
@@ -222,6 +228,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
       return
     }
     trackEvent('puzzle_land', currentUaClass())
+    landAtRef.current = performance.now()
     const rec = loadRecord(level.id)
     setBest(rec ? starCount(rec.stars) : 0)
     if (level.id === '1-1' && !rec?.clears) setOnboard(true)
@@ -322,6 +329,10 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
         }
         case 'action': {
           audio.tap()
+          if (live && !firstMoveRef.current && landAtRef.current !== null) {
+            firstMoveRef.current = true
+            trackEvent('play_first_move', level.id, Math.min(1e7, Math.max(0, Math.round(performance.now() - landAtRef.current))))
+          }
           break
         }
         case 'phase': {
@@ -620,6 +631,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const message = toastText ?? failText ?? hintText ?? (mode === 'autoplay' || mode === 'watch' ? 'Solution replay' : null)
   const canWatch = coach.canWatch
   const hintBtn = coach.hintButton && message === hintText ? coach.hintButton : null
+  // 보드 아래 종이 판 두 줄(#215, D-1203-03 상태 표) — 실패·Retry 뒤 문장 체계는 #216이 같은 자리를 바꾼다
+  const plate = plateView({ phase: s.phase, moves: s.moves, fails: s.fails, mode, goal: brief.goal, verbs: brief.verbs, failText, toastText, hintText })
   // 설명 패널(LevelAside·DailyAside·본문)의 힌트·stuck 문(#187 ②) — 진행 줄과 같은 실패 수·연 단계를 쓴다
   const gate = { pull: coach.pull, fails: s.fails, opened, openHint }
   const gated = <CoachGateContext.Provider value={gate}>{children}</CoachGateContext.Provider>
@@ -704,6 +717,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           stars={{ phase: s.phase, gemsGot: gemGot, gemTotal, moves: s.moves, ticks: s.tick, par: s.par ?? null }}
           progress={showMovesFor(level.id) ? { moves: s.moves, par: s.par, over: parts.movesOver || parts.timeOver } : null}
           message={message ? { text: message, tone: failText && message === failText ? 'fail' : 'info' } : null}
+          plate={plate}
           // 헤더 Solution(#187 ①): 문 수치는 그대로(coach.ts) — 토스트가 잠깐 뜰 때 헤더 버튼이 깜박이지 않게 hintText 기준
           onWatch={canWatch && hintText !== null ? watch : null}
           onHint={hintBtn ? { stage: hintBtn.stage, onOpen: () => openHint(hintBtn.stage) } : null}

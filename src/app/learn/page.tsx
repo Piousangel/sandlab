@@ -14,7 +14,7 @@ const fmt = (d: string) =>
 
 export default function Page() {
   return (
-    // 목록 페이지(본문 약 216단어)라 광고 없음 — 얇은 화면 광고 = 9-21 반려 사유(2026-11-16 점검)
+    // 목록 페이지라 광고 없음 — 얇은 화면 광고 = 9-21 반려 사유(2026-11-16 점검). 글별 요약·캡처는 #204(D-1202-09)로 300단어 이상
     <ContentShell ads={false} kind="index">
       <h1 style={{ fontSize: 30, lineHeight: 1.2, margin: '0 0 12px' }}>Learn</h1>
       <p style={{ opacity: 0.85 }}>
@@ -29,7 +29,10 @@ export default function Page() {
             <Link href={`/learn/${a.slug}`} style={{ color: '#eef1f6', fontSize: 19, fontWeight: 650, textDecoration: 'none' }}>
               {a.title}
             </Link>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="sl-cs-cover" src={a.cover.src} alt={a.cover.alt} width={a.cover.width} height={a.cover.height} loading="lazy" decoding="async" />
             <p style={{ margin: '6px 0 2px', opacity: 0.75 }}>{a.description}</p>
+            <p style={{ margin: '6px 0 2px', opacity: 0.85 }}>{a.summary}</p>
             <p style={{ margin: 0, fontSize: 13, opacity: 0.5 }}>
               {fmt(a.updated)} · about {Math.round(wordCount(a) / 220)} min read
             </p>

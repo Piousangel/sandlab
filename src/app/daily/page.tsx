@@ -1,6 +1,9 @@
 import DailySpill from '@/components/spill/DailySpill'
 import JsonLd from '@/components/JsonLd'
 import { gameJsonLd } from '@/lib/gameJsonLd'
+import { LEVELS } from '@/lib/spill/levels'
+import { levelById } from '@/lib/spill/client/catalog'
+import { describeLevel } from '@/lib/spill/client/describe'
 
 const DESCRIPTION =
   'A new physics puzzle every day, the same for everyone. Solve it in as few moves as you can and share your result. Works on phones.'
@@ -15,10 +18,15 @@ export const metadata = {
 // DailySpill은 날짜를 클라이언트에서 고르므로 정적 HTML에 children이 없다 — JSON-LD는 바깥에 둔다.
 const JSON_LD = gameJsonLd('puzzle', { name: 'Sandlab Daily', path: '/daily', description: DESCRIPTION })
 
+// 규칙 절의 예시 보드(처음 보는 화면 이미지, D-1202-09) — 데일리는 LEVELS에서 고르므로 실제 레벨 한 판의 시작 보드를 보여 준다
+const EXAMPLE = levelById(LEVELS, '1-7')!
+const EXAMPLE_GOAL = describeLevel(EXAMPLE).goals.join('; ').toLowerCase()
+
 // 캔버스 페이지 — 광고 없음. 오늘의 레벨은 클라이언트가 날짜(UTC)로 고른다(정적 export).
 export default function Page() {
   return (
-    <>
+    // <main> 하나(D-1202-09 #204): 서버 HTML은 제목·소개(DailySpill 로딩 분기) → 규칙 절 순서
+    <main className="sl-daily-main">
       <JsonLd data={JSON_LD} />
       {/* 규칙 설명은 아래 정적 절 하나로(#112 리뷰: 플레이 패널 children과 같은 문단이 두 번 보였다) */}
       <DailySpill />
@@ -29,6 +37,20 @@ export default function Page() {
           level changes, so a player in Seoul and a player in Lisbon are always looking at the same glass, the same
           stream of material and the same goal. The goal is written on the start screen.
         </p>
+        <figure>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`/ui-next/levels/${EXAMPLE.id}.png`}
+            alt={`Example board, level ${EXAMPLE.id} ${EXAMPLE.name}, frozen before Run: ${EXAMPLE_GOAL}.`}
+            width={160}
+            height={240}
+            loading="lazy"
+            decoding="async"
+          />
+          <figcaption>
+            A daily board looks like this before you press Run: the material is frozen, so you can plan every move first.
+          </figcaption>
+        </figure>
         <h3>Moves and stars</h3>
         <p>
           You steer the falling material with a few moves, such as digging a channel or tapping a gate, and each one counts. There are
@@ -52,6 +74,6 @@ export default function Page() {
           section.
         </p>
       </section>
-    </>
+    </main>
   )
 }
