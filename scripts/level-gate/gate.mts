@@ -4,9 +4,13 @@
  *   pnpm level:gate <id> [--as mid|hard|finale] [--force] [--no-build] [--out out] [--md 파일] [--workers n]
  *       (a) 솔버: difficulty.json(lh 일치면 그대로, 아니면 새로 측정 — 리포트는 쓰지 않는다)을 mid 이상 기준으로 판정
  *           (= `pnpm spill:difficulty <id> --as mid`), knower 실측(null 금지), 판 묶음 decoy 비율, M2 ≤2%(기록)
+ *       함정 원인(#263): 등록 함정 × (탭 없음/탭 0) 런의 원인 코드(cause.ts) ≥2종 — 2-9부터 FAIL, 그 전 판 INFO
+ *       첫 프레임 시각(#263): 썸네일 L*<20 ≤55%·빈 흙 덩어리 ≤25% — 경고만(exit 불변)
  *       콘텐츠: LEVEL_NOTES 설계 노트·수치 대조·고유 문장, 빌드 `<main>` ≥320단어·이웃 Jaccard ≤0.35(check:thin 셈), 썸네일 최신
  *       (b) 대리: `blind score`를 돌렸으면 그 결과, 아니면 PENDING. (c) 오너: 항상 PENDING(사람)
  *       exit: (a)·콘텐츠에 FAIL이 있으면 1
+ *
+ *   pnpm level:gate causes <id> [--md 파일]   # 함정 원인·시각 경고만(빌드·측정 없이 수 초). exit: 함정 원인 FAIL이면 1
  *
  *   pnpm level:gate m2 <id> --salts 0-63 [--variants 파일.ts] [--md 파일] [--json 파일] [--workers n]   # 밤사이 일괄 M2 필터
  *       후보 salt(× 지형 변형: default export LevelDef[])마다 dev 클리어 + M2만 재고 ≤5% 통과 표. id의 현재 salt가 목록에 있고
@@ -35,7 +39,12 @@ import { measureLevel } from '../../src/lib/spill/difficulty/measure'
 import { SIM_VERSION, TIERS, type Tier } from '../../src/lib/spill/difficulty/rules'
 import { loadPages } from '../checks/thin.mjs'
 import { checkRecord, renderReport, type BlindRecord } from '../qa/blind/record'
-import { blindRows, fillBrief, m2Pass, notesRows, numbersTable, overall, pageRows, parseSalts, renderM2, renderRows, sessionSummary, solverRows, targetRuns, gateTier, type BlindSession, type GateRow, type M2Row } from './lib'
+import { parseLevel } from '../../src/lib/spill/level/parse'
+import { M } from '../../src/lib/spill/sim/materials'
+import { H, W } from '../../src/lib/spill/sim/grid'
+import { decoyCauseRuns } from './causes'
+import { decodePng, visualRows } from './visual'
+import { causeRows, decoyCauseCell, blindRows, fillBrief, m2Pass, notesRows, numbersTable, overall, pageRows, parseSalts, renderM2, renderRows, sessionSummary, solverRows, targetRuns, gateTier, type BlindSession, type GateRow, type M2Row } from './lib'
 import { measureM2 } from './m2'
 import { defaultWorkers, poolRunner } from './pool'
 
@@ -69,6 +78,30 @@ function write(file: string | undefined, text: string) {
   mkdirSync(dirname(resolve(file)), { recursive: true })
   writeFileSync(resolve(file), text)
   console.error(`→ ${resolve(file)}`)
+}
+
+/** 함정 원인(FAIL 대상) + 첫 프레임 시각(경고만) — 빌드·측정 없이 돈다 */
+function causeAndVisual(id: string, def: LevelDef) {
+  const runs = decoyCauseRuns(def)
+  const png = join(ROOT, 'public/ui-next/levels', `${id}.png`)
+  const img = existsSync(png) ? decodePng(readFileSync(png)) : null
+  const grid = { mat: parseLevel(def).mat, w: W, h: H, empty: M.empty, dirt: M.dirt }
+  return { runs, cause: causeRows(id, runs), visual: visualRows(img, grid, png.replace(ROOT + '/', '')) }
+}
+
+const warnLine = (rows: readonly GateRow[]) => {
+  const w = rows.filter((r) => r.verdict === 'WARN')
+  return w.length ? `**시각 경고 ${w.length}건**(판정 불변): ${w.map((r) => `${r.item} ${r.got.split(' (')[0]}`).join(', ')}` : ''
+}
+
+async function causesOnly(id: string) {
+  const def = defOf(id)
+  const { runs, cause, visual } = causeAndVisual(id, def)
+  const verdict = overall(cause)
+  const md = [`## 함정 원인·첫 프레임 — ${id} ${def.name}: **${verdict}**`, '', renderRows([...cause, ...visual]), '', `함정별 원인 코드: ${decoyCauseCell(runs).replace(/<br>/g, ' · ')}`, warnLine(visual) ? `\n${warnLine(visual)}` : '', '', `<sub>pnpm level:gate ${args.join(' ')} · 커밋 ${git('rev-parse', '--short=12', 'HEAD')}</sub>`].join('\n')
+  console.log(md)
+  write(flag('--md'), md + '\n')
+  process.exit(verdict === 'FAIL' ? 1 : 0)
 }
 
 // ───────────────────────── 한 명령 관문 ─────────────────────────
@@ -125,6 +158,8 @@ async function gate(id: string) {
   rows.push(...pageRows(id, pages, buildNote))
   const th = spawnSync('npx', ['tsx', join(ROOT, 'scripts/gen-level-thumbs.mts'), '--check'], { cwd: ROOT, encoding: 'utf8' })
   rows.push({ layer: '콘텐츠 빌드', item: '썸네일', need: 'gen-level-thumbs --check', got: (th.stdout + th.stderr).trim().split('\n').slice(-1)[0] ?? '', verdict: th.status === 0 ? 'PASS' : 'FAIL' })
+  const cv = causeAndVisual(id, def)
+  rows.push(...cv.cause, ...cv.visual)
 
   const machine = overall(rows)
   // (b)·(c)
@@ -138,12 +173,13 @@ async function gate(id: string) {
     `## 레벨 관문 — ${id} ${def.name} (판정 등급 ${tier}${tier !== tierOf(def) ? `, 선언 ${tierOf(def)}` : ''})`,
     '',
     `기계 관문 (a)+콘텐츠: **${machine}** · (b) 대리: **${overall(later.filter((r) => r.layer === '(b) 대리'))}** · (c) 오너: PENDING`,
+    ...(warnLine(cv.visual) ? ['', warnLine(cv.visual)] : []),
     '',
     renderRows([...rows, ...later]),
     '',
     `솔버 수치(${solverSrc}):`,
     '',
-    numbersTable(m),
+    numbersTable(m, cv.runs),
     '',
     `<sub>pnpm level:gate ${args.join(' ')} · 커밋 ${git('rev-parse', '--short=12', 'HEAD')} · ${((performance.now() - t0) / 1000).toFixed(0)}s</sub>`,
   ].join('\n')
@@ -314,8 +350,9 @@ async function blindScore(id: string) {
 }
 
 const [a0, a1, a2] = pos
-if (!a0) die('usage: pnpm level:gate <id> | m2 <id> --salts 0-63 | blind prep <id> | blind score <id>')
-if (a0 === 'm2') await m2(a1 ?? die('m2 <id>'))
+if (!a0) die('usage: pnpm level:gate <id> | causes <id> | m2 <id> --salts 0-63 | blind prep <id> | blind score <id>')
+if (a0 === 'causes') await causesOnly(a1 ?? die('causes <id>'))
+else if (a0 === 'm2') await m2(a1 ?? die('m2 <id>'))
 else if (a0 === 'blind' && a1 === 'prep') await blindPrep(a2 ?? die('blind prep <id>'))
 else if (a0 === 'blind' && a1 === 'score') await blindScore(a2 ?? die('blind score <id>'))
 else await gate(a0)
