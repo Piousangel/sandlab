@@ -1,0 +1,12 @@
+{
+  "size": "640×960",
+  "backgroundPixelShare": 0.681,
+  "changedPixels": 418379,
+  "changedOutsideBackground": 0,
+  "linearGain": 4.19,
+  "medianLstar": {
+    "backgroundCurrent": 11.3,
+    "backgroundC": 28,
+    "wall": 45.2
+  }
+}
