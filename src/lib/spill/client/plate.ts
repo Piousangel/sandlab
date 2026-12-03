@@ -7,6 +7,7 @@
  * 판 높이는 상태와 무관하다(SpillHud가 bandOf 높이로 고정, 빈 줄은 visibility:hidden).
  */
 import type { Phase } from '../play/controller'
+import type { FailCause } from './cause'
 
 export type PlateState = 'brief' | 'setup' | 'run' | 'fail' | 'retry' | 'clear'
 
@@ -20,6 +21,8 @@ export interface PlateIn {
   goal: string
   verbs: string
   failText: string | null
+  /** 실패 원인 코드(cause.ts) — 판 data-cause(#216 최소분, #222 캡처 대리가 화면 글자보다 먼저 읽는다) */
+  failCause?: FailCause | null
   toastText: string | null
   hintText: string | null
 }
@@ -33,16 +36,18 @@ export interface Plate {
   state: PlateState
   l1: PlateLine | null
   l2: string | null
+  /** 실패 화면의 원인 코드. 그 밖의 상태는 null */
+  cause: FailCause | null
 }
 
 export function plateView(i: PlateIn): Plate {
-  if (i.phase === 'cleared') return { state: 'clear', l1: null, l2: null }
-  if (i.phase === 'failed') return { state: 'fail', l1: i.failText ? { text: i.failText, tone: 'fail' } : null, l2: i.toastText ?? i.hintText }
+  if (i.phase === 'cleared') return { state: 'clear', l1: null, l2: null, cause: null }
+  if (i.phase === 'failed') return { state: 'fail', l1: i.failText ? { text: i.failText, tone: 'fail' } : null, l2: i.toastText ?? i.hintText, cause: i.failCause ?? null }
   if (i.phase === 'run' || i.phase === 'paused') {
     const replay = i.mode === 'autoplay' || i.mode === 'watch'
-    return { state: 'run', l1: replay ? { text: 'Solution replay', tone: 'info' } : null, l2: i.toastText }
+    return { state: 'run', l1: replay ? { text: 'Solution replay', tone: 'info' } : null, l2: i.toastText, cause: null }
   }
   // 준비 화면: 첫 수 전(brief) · 설치 중(setup) · 실패 뒤 다시 준비(retry — #216이 L1을 'Last run: …'으로)
   const state: PlateState = i.fails > 0 ? 'retry' : i.moves === 0 ? 'brief' : 'setup'
-  return { state, l1: { text: i.goal, tone: 'goal' }, l2: i.toastText ?? i.hintText ?? i.verbs }
+  return { state, l1: { text: i.goal, tone: 'goal' }, l2: i.toastText ?? i.hintText ?? i.verbs, cause: null }
 }

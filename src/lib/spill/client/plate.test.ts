@@ -9,7 +9,7 @@ const base: PlateIn = { phase: 'setup', moves: 0, fails: 0, mode: 'play', goal: 
 
 describe('메시지 판 상태 전환(#215, D-1203-03 표)', () => {
   it('첫 수 전: L1 목표, L2 동사', () => {
-    expect(plateView(base)).toEqual({ state: 'brief', l1: { text: base.goal, tone: 'goal' }, l2: base.verbs })
+    expect(plateView(base)).toEqual({ state: 'brief', l1: { text: base.goal, tone: 'goal' }, l2: base.verbs, cause: null })
   })
   it('설치 중: 목표·동사 유지, 거절 토스트는 L2만 대체', () => {
     expect(plateView({ ...base, moves: 1 }).state).toBe('setup')
@@ -18,13 +18,15 @@ describe('메시지 판 상태 전환(#215, D-1203-03 표)', () => {
     expect(t.l2).toBe('Dig only through dirt')
   })
   it('실행 중: 비움(높이는 판이 유지), 해답 재생이면 L1에 알림', () => {
-    expect(plateView({ ...base, phase: 'run', moves: 1 })).toEqual({ state: 'run', l1: null, l2: null })
+    expect(plateView({ ...base, phase: 'run', moves: 1 })).toEqual({ state: 'run', l1: null, l2: null, cause: null })
     expect(plateView({ ...base, phase: 'paused', moves: 1, mode: 'watch' }).l1?.text).toBe('Solution replay')
   })
   it('실패: L1 원인(fail 톤) — 문장은 cause.ts 그대로(#216 범위)', () => {
     const p = plateView({ ...base, phase: 'failed', moves: 1, fails: 1, failText: 'Almost no water reached the right pot' })
     expect(p.state).toBe('fail')
     expect(p.l1).toEqual({ text: 'Almost no water reached the right pot', tone: 'fail' })
+    expect(p.cause).toBeNull()
+    expect(plateView({ ...base, phase: 'failed', moves: 1, fails: 1, failText: 'The left pot took it all', failCause: 'dry-split' }).cause).toBe('dry-split')
   })
   it('Retry 뒤: 상태 retry(#216 자리), 힌트가 동사보다 먼저', () => {
     const p = plateView({ ...base, moves: 1, fails: 1, hintText: 'One stream per pot.' })
@@ -32,7 +34,7 @@ describe('메시지 판 상태 전환(#215, D-1203-03 표)', () => {
     expect(p.l2).toBe('One stream per pot.')
   })
   it('클리어: 숨김', () => {
-    expect(plateView({ ...base, phase: 'cleared', moves: 1 })).toEqual({ state: 'clear', l1: null, l2: null })
+    expect(plateView({ ...base, phase: 'cleared', moves: 1 })).toEqual({ state: 'clear', l1: null, l2: null, cause: null })
   })
 })
 

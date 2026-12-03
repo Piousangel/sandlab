@@ -307,7 +307,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           break
         }
         case 'fail': {
-          // 원인은 실패가 확정된 격자를 읽기만 한다(시뮬 밖 관찰자, client/cause.ts)
+          // 원인은 실패가 확정된 격자를 읽기만 한다(시뮬 밖 관찰자, client/cause.ts). 컨트롤러가 틱마다 상태 캐시를 비우므로
+          // 여기서 읽는 getState()는 이번(실패) 틱 상태다(#216 — 예전엔 이전 틱 캐시라 failReason null → 게이트 판이 dry로 나왔다)
           const c = observeFail(ctl, level)
           setCause(c)
           if (live) {
@@ -632,7 +633,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const canWatch = coach.canWatch
   const hintBtn = coach.hintButton && message === hintText ? coach.hintButton : null
   // 보드 아래 종이 판 두 줄(#215, D-1203-03 상태 표) — 실패·Retry 뒤 문장 체계는 #216이 같은 자리를 바꾼다
-  const plate = plateView({ phase: s.phase, moves: s.moves, fails: s.fails, mode, goal: brief.goal, verbs: brief.verbs, failText, toastText, hintText })
+  const plate = plateView({ phase: s.phase, moves: s.moves, fails: s.fails, mode, goal: brief.goal, verbs: brief.verbs, failText, failCause: s.phase === 'failed' ? cause?.cause ?? null : null, toastText, hintText })
   // 설명 패널(LevelAside·DailyAside·본문)의 힌트·stuck 문(#187 ②) — 진행 줄과 같은 실패 수·연 단계를 쓴다
   const gate = { pull: coach.pull, fails: s.fails, opened, openHint }
   const gated = <CoachGateContext.Provider value={gate}>{children}</CoachGateContext.Provider>

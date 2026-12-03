@@ -348,6 +348,11 @@
 .sl-sp-goal[data-state='hit'] {
   box-shadow: inset 0 0 0 2px var(--sl-warn), var(--sp-plate-lift);
 }
+/* 해골 칩 경고(#216): 튄 물이 조금 닿았지만 실패 임계 미만 — 맞음(실선 테)과 다른 점선 한 겹 + 숫자(5/32) */
+.sl-sp-goal[data-state='warn'] {
+  outline: 1px dotted var(--sl-warn);
+  outline-offset: -3px;
+}
 /* 실패 원인 '물 미도달'의 마른 냄비(#199) — 해골 맞음(실선)과 형태로 구분: 점선 테 + 빈 항아리. 보드 위가 아니라 목표 칩에서만 */
 .sl-sp-goal[data-state='dry'] {
   outline: 2px dashed var(--sl-warn);
