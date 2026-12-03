@@ -17,15 +17,23 @@ describe('픽셀 → 타일', () => {
     expect(cssToPng(195.5)).toBe(391)
   })
 
-  it('드롭: 타일 중심 역변환(손가락 24px 아래)이 같은 타일로 돌아온다 — 얼음 2×2 포함', () => {
+  it('드롭: 타일 중심을 누르면 그 타일에 놓인다(보정 없음) — 얼음 2×2 포함', () => {
     const d = level('2-5')
     for (const [tx, ty] of [[11, 23], [0, 0], [30, 50]]) {
-      const p = tileToPng(tx, ty, RECT, { drop: true })
+      const p = tileToPng(tx, ty, RECT)
       const a = inputToAction(d, 'drop', p, p, RECT)!
       // 얼음은 2칸 도장이라 중심 반 칸 왼쪽·위로 붙는다(dropAnchor half=0.5) — 타일 중심을 누르면 그 타일이 오른쪽 아래 칸
       expect([a.tx, a.ty]).toEqual([Math.max(0, tx), Math.max(0, ty)])
       expect(a.arg).toBe('ice')
     }
+  })
+
+  // 12-03 회귀: 2-5 보정 첫 시도에서 대리가 (11,23) 타일 중심을 눌렀는데 옛 24px 보정 때문에 (11,21)에 놓였다(480 보드, 타일 12px)
+  it('드롭 회귀(2-5): 480 보드에서 (11,23) 중심을 누르면 (11,23)에 놓인다 — (11,21) 아님', () => {
+    const r480 = { left: 480, top: 64, width: 480, height: 720 }
+    const p = tileToPng(11, 23, r480)
+    const a = inputToAction(level('2-5'), 'drop', p, p, r480)!
+    expect([a.tx, a.ty]).toEqual([11, 23])
   })
 
   it('드롭: 보드 밖 픽셀은 가장자리로 붙는다(페이지 dropAnchor와 같음)', () => {
@@ -81,7 +89,7 @@ function gatePng(id: string, name: string) {
 // 시뮬을 끝까지 돌린다 — 부하(로컬 verify 병렬)에서 기본 5초를 넘는다
 describe('재검증(evaluate·failCause)', { timeout: 120_000 }, () => {
   it('2-5 dev 수를 픽셀로 두면 클리어하고, evaluate·salt·lh가 같다', () => {
-    const p = tileToPng(11, 23, RECT, { drop: true })
+    const p = tileToPng(11, 23, RECT)
     const [a] = replaySession(level('2-5'), [{ k: 'place', at: p, rect: RECT }, { k: 'run' }])
     expect(a.cleared).toBe(true)
     expect(a.evaluate.cleared).toBe(true)
@@ -91,8 +99,8 @@ describe('재검증(evaluate·failCause)', { timeout: 120_000 }, () => {
   })
 
   it('오답 검사: 틀린 좌표(다른 타일)는 불일치로 잡힌다', () => {
-    const ok = replaySession(level('2-5'), [{ k: 'place', at: tileToPng(11, 23, RECT, { drop: true }), rect: RECT }, { k: 'run' }])[0]
-    const bad = replaySession(level('2-5'), [{ k: 'place', at: tileToPng(20, 10, RECT, { drop: true }), rect: RECT }, { k: 'run' }])[0]
+    const ok = replaySession(level('2-5'), [{ k: 'place', at: tileToPng(11, 23, RECT), rect: RECT }, { k: 'run' }])[0]
+    const bad = replaySession(level('2-5'), [{ k: 'place', at: tileToPng(20, 10, RECT), rect: RECT }, { k: 'run' }])[0]
     const c = compareAttempt(asScreen(ok), bad)
     expect(c.ok).toBe(false)
     expect(c.diffs.some((x) => x.startsWith('actions'))).toBe(true)
