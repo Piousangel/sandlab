@@ -31,6 +31,13 @@ export async function generateMetadata({ params }: Props) {
 }
 
 const guidePages = new Set(materialStaticParams().map((p) => p.slug))
+
+/** 시작 보드 이미지의 alt — 목표·피할 것·재료(D-1202-09: 처음 보는 화면 이미지에 alt) */
+function boardAlt(id: string, name: string, d: ReturnType<typeof describeLevel>): string {
+  const goal = [...new Set([...d.goals, ...d.warnings])].map((g) => g.charAt(0).toLowerCase() + g.slice(1)).join('; ')
+  const mats = d.materials.length ? ` Built from ${d.materials.join(', ')}.` : ''
+  return `The ${id} ${name} board before Run. Goal: ${goal}.${mats}`
+}
 const a = { color: '#A04F00', fontWeight: 700 } as const
 
 export default async function Page({ params }: Props) {
@@ -39,7 +46,9 @@ export default async function Page({ params }: Props) {
   if (!level) notFound()
   const d = describeLevel(level)
   const next = nextLevel(LEVELS, level.id)
+  // <main> 하나(D-1202-09 #204): 플레이 화면 전체(헤더 h1·보드·설명 패널)가 이 쪽의 본문이다
   return (
+    <main className="sl-play-main">
     <SpillPlayer level={level} nextId={next?.id ?? null} nextName={next?.name ?? null}>
       {LevelAside ? (
         <LevelAside
@@ -52,6 +61,7 @@ export default async function Page({ params }: Props) {
           materials={d.materials.map((m) => ({ slug: m, page: guidePages.has(m) }))}
           hint={level.hint ?? null}
           notes={levelNoteFor(level.id)}
+          thumb={{ src: `/ui-next/levels/${level.id}.png`, alt: boardAlt(level.id, level.name, d) }}
           guide={!!guideFor(level.id)}
           next={next ? { id: next.id, name: next.name } : null}
         />
@@ -98,5 +108,6 @@ export default async function Page({ params }: Props) {
       </section>
       )}
     </SpillPlayer>
+    </main>
   )
 }

@@ -20,7 +20,8 @@ import type { IconName } from '../icons/icons'
 import { MenuSheet } from '../shell/ShellHeader'
 import { BottomSheet } from '../sheet/BottomSheet'
 import type { SpillFrameProps, SpillHudKit } from '../shell/spillTypes'
-import { hudDims, spillChrome } from './chrome'
+import { bandOf, bandPx, hudDims, spillChrome, type Band } from './chrome'
+import type { Plate } from '@/lib/spill/client/plate'
 import { JarGauge, StarMark } from './HudArt'
 import { hudConds, jarFill, worldRoom, type StarCond } from './hudModel'
 
@@ -122,9 +123,14 @@ function GemSocket({ got, total }: { got: number; total: number }) {
   )
 }
 
-/** 목표 띠: 항아리들 + 보석 칸. 해골 항아리(피해야 할 것)를 앞에 — GoalDock과 같은 순서. */
+/**
+ * 목표 띠: 항아리들 + 보석 칸. 칩은 보드 위 냄비의 화면 x 순서(왼쪽 → 오른쪽, #215) — 이름(Left pot·Right pot)과 자리가 맞게.
+ * x가 없으면(옛 호출) 해골 항아리를 앞에 — GoalDock과 같은 순서.
+ */
 export function GoalStrip({ goals, gems, named }: { goals: DockRow[]; gems: { got: number; total: number }; named: boolean }) {
-  const rows = [...goals].sort((a, b) => Number(b.kind === 'bad') - Number(a.kind === 'bad'))
+  const rows = goals.every((g) => g.x !== undefined)
+    ? goals.map((g, k) => ({ g, k })).sort((a, b) => a.g.x! - b.g.x! || a.k - b.k).map((o) => o.g)
+    : [...goals].sort((a, b) => Number(b.kind === 'bad') - Number(a.kind === 'bad'))
   return (
     // 가로 스크롤 목록은 키보드로도 스크롤되게 포커스를 받는다(axe scrollable-region-focusable)
     <ul className="sl-sp-goals" aria-label="Goals" tabIndex={0} data-n={rows.length}>
@@ -228,6 +234,36 @@ export function WatchSolution({ onWatch }: { onWatch(): void }) {
   )
 }
 
+/**
+ * 메시지 판(카드 #215, D-1203-03) — 보드 액자 아래·진행 줄 바로 위의 종이 판. 줄 수는 빈 띠 높이로(bandOf, 최대 2줄),
+ * 높이는 상태가 바뀌어도 그대로이고 비면 visibility:hidden(자리 유지 — layout-shift 0).
+ * L1(목표·실패)은 15px 굵게, L2(동사·힌트·토스트)는 14px. 글자는 정적 — 화면 읽기 알림은 .sl-sp-msg 한 곳(role=status)이 한다.
+ * inline(1440, 띠 < 22)은 L1만 진행 줄 안에 두고 L2는 사이드바 맨 위(SideLine).
+ */
+function MessagePlate({ plate, band, width }: { plate: Plate | null | undefined; band: Band; width?: number }) {
+  const l1 = plate?.l1 ?? null
+  const l2 = band.lines === 2 ? (plate?.l2 ?? null) : null
+  return (
+    <div
+      className="sl-sp-plate"
+      data-lines={band.lines}
+      data-state={plate?.state}
+      data-empty={!l1 && !l2 ? '1' : undefined}
+      style={band.lines === 'inline' ? undefined : { height: band.h, width }}
+    >
+      <p className="sl-sp-l1" data-tone={l1?.tone} data-off={l1 ? undefined : '1'}>
+        {l1?.tone === 'fail' && <Icon name="info" size={16} className="sl-sp-msg-i" />}
+        {l1 && <span key={l1.text}>{l1.text}</span>}
+      </p>
+      {band.lines === 2 && (
+        <p className="sl-sp-l2" data-off={l2 ? undefined : '1'}>
+          {l2 && <span key={l2}>{l2}</span>}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function VerbButton({ v, selected, compact, onVerb }: { v: TrayVerb; selected: boolean; compact: boolean; onVerb(v: Verb): void }) {
   const mode = v.verb !== 'trigger'
   return (
@@ -240,9 +276,10 @@ function VerbButton({ v, selected, compact, onVerb }: { v: TrayVerb; selected: b
       aria-label={`${v.label}${v.left !== null ? `, ${v.left} left` : ''}`}
       onClick={() => onVerb(v.verb)}
     >
-      <Icon name={VERB_ICON[v.verb]} />
-      {!compact && <span>{v.label}</span>}
-      {!compact && v.left !== null && <span className="sl-sp-verb-n">{v.left}</span>}
+      <Icon name={VERB_ICON[v.verb]} size={compact ? 22 : undefined} />
+      {/* 좁은 화면에서도 라벨은 숨기지 않는다(#215·#192 ③) — compact는 아이콘 아래 12px 굵게, 버튼 52px 안 */}
+      <span className="sl-sp-verb-l">{v.label}</span>
+      {v.left !== null && <span className="sl-sp-verb-n">{v.left}</span>}
     </button>
   )
 }
@@ -254,10 +291,13 @@ export function Frame(p: SpillFrameProps) {
   const d = hudDims(l.vw, l.vh, l.cssPerCell > 0 ? l.devicePerCell / l.cssPerCell : 1, l.safeBottom)
   const face = runFace(p.run.action, p.run.watching)
   const conds = hudConds(p.stars)
-  // 좁은 화면 + 동사 2개 이상이면 동사를 아이콘 칸으로 접는다(라벨·남은 수는 접근 이름에) — 도구 줄이 한 줄에 들어가게
-  const compactVerbs = p.verbs.length > 1 && l.stageW < 420
   const frameW = l.cssW + d.frameH * 2
   const frameH = l.cssH + d.frameV * 2
+  // 동사 2개 이상이 좁은 줄(390 화면 · 1366 액자 360)에 들 때는 세로 패드(아이콘 위 · 라벨 아래)로 — 라벨은 숨기지 않는다(#215)
+  const compactVerbs = p.verbs.length > 1 && (desk ? frameW < 420 : l.stageW < 420)
+  // 메시지 판 단계(#215): 액자 아래 빈 띠 높이로 2줄·1줄·inline(최대 2줄). 띠 안이라 보드·크롬 예산은 그대로
+  const band = bandOf(bandPx(l.trayH, d, l.safeBottom))
+  const inline = band.lines === 'inline'
   // P11 CLS: 서버 그림은 390×844 배치(SpillPlayer SSR_LAYOUT) — 넓은 화면은 측정 뒤 배치가 통째로 바뀌어 이동(1440 CLS 0.134)이 났다.
   // 마운트 표시(data-ready)가 붙기 전에는 900px 이상에서 숨긴다(spill.css) — 나타나는 것은 레이아웃 이동이 아니다. 모바일(390)은 그대로 보인다.
   const [ready, setReady] = useState(false)
@@ -303,6 +343,7 @@ export function Frame(p: SpillFrameProps) {
           </div>
         </div>
         <div className="sl-sp-tray" style={{ height: Math.max(0, l.trayH - d.frameV) + l.safeBottom, paddingBottom: d.padBottom + l.safeBottom }}>
+          {!inline && <MessagePlate plate={p.plate} band={band} width={frameW} />}
           <div className="sl-sp-line" style={{ height: d.line, width: desk ? frameW : undefined }}>
             <div className="sl-sp-lt">
               {/* 결과가 뜨면(도구 숨김) 진행 줄은 그리지 않는다 — 시트 기록 칸과 같은 정보가 두 번(카드 #173) */}
@@ -311,13 +352,10 @@ export function Frame(p: SpillFrameProps) {
                   {hudLine(p.progress.moves, p.progress.par)}
                 </span>
               )}
+              {inline && <MessagePlate plate={p.plate} band={band} />}
+              {/* 화면 읽기 알림 한 곳(토스트·실패·힌트) — 보이는 글자는 메시지 판. 목표 문장은 정적이라 로드 때 읽어 대지 않는다 */}
               <span className="sl-sp-msg" role="status" aria-live="polite" data-tone={p.message?.tone}>
-                {p.message && (
-                  <>
-                    {p.message.tone === 'fail' && <Icon name="info" size={16} className="sl-sp-msg-i" />}
-                    <span className="sl-sp-msg-t">{p.message.text}</span>
-                  </>
-                )}
+                {p.message?.text}
               </span>
             </div>
             {p.onHint && (
@@ -365,6 +403,12 @@ export function Frame(p: SpillFrameProps) {
         {p.overlay}
       </div>
       <aside className="sl-sp-aside">
+        {/* inline 판(1440)의 L2 — 사이드바 맨 위, 같은 종이 판 */}
+        {inline && (
+          <p className="sl-sp-l2" data-side="1" data-off={p.plate?.l2 ? undefined : '1'}>
+            {p.plate?.l2 && <span key={p.plate.l2}>{p.plate.l2}</span>}
+          </p>
+        )}
         {desk && p.onWatch && (
           <div className="sl-sp-solve-row">
             <WatchSolution onWatch={p.onWatch} />

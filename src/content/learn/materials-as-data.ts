@@ -5,6 +5,9 @@ export const materialsAsData: Article = {
   title: 'Materials as data: how Sandlab defines 18 elements without writing physics code for each',
   description:
     'Sandlab has 18 elements and no per-element physics code. One shader reads one table. Here is how a row becomes behaviour, and how tests keep it honest.',
+  summary:
+    'Follows the water row from the material table all the way to a moving pixel. It covers how each row is packed into two GPU buffers, how a water cell meeting lava becomes steam and stone inside one block, why every material gets exactly four reaction slots, and what breaks if a fifth is added.',
+  cover: { src: '/ui-next/wall/laZ7c3B20l4.webp', alt: 'A slanted beam of fire plunging into dark teal water and flaring where it hits the surface', width: 640, height: 320 },
   published: '2026-10-09',
   updated: '2026-10-09',
   sections: [

@@ -261,14 +261,18 @@ export function GalleryWall() {
             </h2>
             <span className="sl-gw-label">{PICKS.length} scenes</span>
           </div>
-          <p className="sl-gw-sub">Chosen and made by the Sandlab team.</p>
+          <p className="sl-gw-sub">
+            Chosen and made by the Sandlab team. Each picture is a still from the real simulation, taken a moment after the
+            scene starts. Open one to load it on the home glass, where you can watch it run and pour over it to make your own version.
+          </p>
           <ul className="sl-gw-grid">
             {PICKS.map((p, i) => (
-              <Frame key={p.id} id={p.id} lkey={liveKey('pick', p.id)} eager={i < EAGER_PICKS} title={p.title} thumb={pickThumb(p.id)} srcSet={pickSrcSet(p.id)} ctl={ctl}>
+              <Frame key={p.id} id={p.id} lkey={liveKey('pick', p.id)} eager={i < EAGER_PICKS} title={p.title} alt={p.alt} thumb={pickThumb(p.id)} srcSet={pickSrcSet(p.id)} ctl={ctl}>
                 <div className="sl-gw-by">
                   <p className="sl-gw-credit">{creditLine(SANDLAB_CREATOR)}</p>
                 </div>
                 <p className="sl-gw-meta">Sandlab pick</p>
+                <p className="sl-gw-note">{p.note}</p>
               </Frame>
             ))}
           </ul>
@@ -440,6 +444,7 @@ function Frame({
   id,
   lkey,
   title,
+  alt = '',
   thumb,
   srcSet,
   ctl,
@@ -450,6 +455,8 @@ function Frame({
   id: string
   lkey: string
   title: string
+  /** 썸네일 alt — 큐레이션은 장면 묘사(picks.ts), 사용자 장면은 제목이 바로 아래 있어 빈 값(장식) */
+  alt?: string
   thumb: string
   /** 큐레이션만(picks.ts 두 크기) — 사용자 장면 썸네일은 한 크기 */
   srcSet?: string
@@ -492,7 +499,7 @@ function Frame({
           <span className="sl-gw-frame">
             <span className="sl-gw-glass">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={thumb} srcSet={srcSet} sizes={srcSet ? PICK_SIZES : undefined} alt="" width={640} height={320} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+              <img src={thumb} srcSet={srcSet} sizes={srcSet ? PICK_SIZES : undefined} alt={alt} width={640} height={320} loading={eager ? 'eager' : 'lazy'} decoding="async" />
               {isLive && (
                 <LazyBoundary fallback={null} onError={() => ctl.end(lkey, 'end')}>
                   <Suspense fallback={null}>
