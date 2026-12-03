@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { LIMITS, checkBudget, findModelNames, run } from './docs-budget.mjs'
 import { parseOwnerReply, validateOpenDecisions } from './decisions.mjs'
-import { classifyHighRisk, findOverlaps, gateDecision, overlapComment, OVERLAP_MARKER } from './pr-guard.mjs'
+import {
+  classifyHighRisk, findOverlaps, gateDecision, overlapComment, OVERLAP_MARKER,
+  FREEZE_FILE, parseFreeze, previewLockDecision, renderDecision, renderExceptions,
+} from './pr-guard.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -189,6 +192,73 @@ describe('pr-guard: 고위험 분류·관문·겹침', () => {
     expect(overlapComment(o)).toContain(OVERLAP_MARKER)
     expect(overlapComment(o)).toContain('#7 B: `src/a.ts`')
     expect(overlapComment([])).toContain('✓')
+  })
+})
+
+describe('pr-guard: 렌더·크롬 동결(#231)', () => {
+  const ON = { renderFreeze: true }
+  const OFF = { renderFreeze: false }
+  const pr = (files, { labels = [], body = '', freeze = OFF } = {}) => renderDecision({ files, labels, body, freeze })
+  // 12-03 기준 열린 PR2(#256)와 로컬 PR3(card/227-pr3-layout)가 바꾸는 파일 일부 — 동결 대상이어야 한다
+  const PR2 = ['src/ui-next/spill/SpillHud.tsx', 'src/ui-next/spill/spill.css', 'src/components/spill/SpillPlayer.tsx', 'src/ui-next/icons/icons.ts', 'src/ui-next/spill/hudV3.test.tsx']
+  const PR3 = ['src/ui-next/result/result.css', 'src/ui-next/play/play.css', 'src/ui-next/spill/controls.css', 'scripts/checks/thin.mjs']
+  // #218(2-8 레벨)은 render·크롬 경로가 아니다 — 동결 중에도 통과
+  const PR218 = ['src/lib/spill/levels/w2/rain-check.ts', 'src/content/level-notes.ts', 'public/ui-next/levels/2-8.png']
+
+  it('동결 꺼짐: render 경로는 render-card 라벨 또는 2-8-readability·bugfix 예외 줄이 있어야 통과', () => {
+    expect(pr(['src/lib/spill/render/board.ts']).ok).toBe(false)
+    expect(pr(['src/lib/spill/render/canvas.ts'], { labels: ['render-card'] }).ok).toBe(true)
+    expect(pr(['src/lib/spill/render/fx.ts'], { body: '요약\nrender-exception: 2-8-readability\n' }).ok).toBe(true)
+    expect(pr(['src/lib/spill/render/fx.ts'], { body: '- render-exception: bugfix' }).ok).toBe(true)
+    // 동결 밖에서 zero-pixel은 render-card를 대신하지 못한다
+    expect(pr(['src/lib/spill/render/fx.ts'], { body: 'render-exception: zero-pixel' }).ok).toBe(false)
+    // 크롬 경로·테스트만·다른 경로는 동결 밖에서 제한 없음(이전 이름도 본다)
+    expect(pr(PR2).ok).toBe(true)
+    expect(pr(['src/lib/spill/render/render.test.ts']).ok).toBe(true)
+    expect(pr(['src/lib/spill/x.ts', 'src/lib/spill/render/old.ts']).ok).toBe(false)
+  })
+
+  it('동결 켜짐: render·크롬 경로는 라벨·판독/버그 예외로도 실패, zero-pixel 줄만 통과', () => {
+    for (const f of ['src/lib/spill/render/board.ts', 'src/ui-next/spill/spill.css', 'src/ui-next/result/model.ts', 'src/ui-next/play/LevelAside.tsx', 'src/components/spill/Hud.tsx']) {
+      expect(pr([f], { freeze: ON }).ok, f).toBe(false)
+    }
+    const r = pr(['src/lib/spill/render/board.ts'], { freeze: ON, labels: ['render-card'], body: 'render-exception: bugfix' })
+    expect(r.ok).toBe(false)
+    expect(r.why).toMatch(/동결/)
+    expect(pr(PR2, { freeze: ON, body: 'render-exception: zero-pixel' }).ok).toBe(true)
+    // 줄이 따로 있어야 한다(문장 속 언급은 예외가 아니다)
+    expect(pr(PR2, { freeze: ON, body: '여기서는 render-exception: zero-pixel 을 쓰지 않는다' }).ok).toBe(false)
+  })
+
+  it('동결 켜짐: 열린 PR2·PR3는 잡고 #218·문서·테스트만 바꾼 PR은 통과', () => {
+    const d2 = pr(PR2, { freeze: ON })
+    expect(d2.ok).toBe(false)
+    expect(d2.hits).toEqual(['src/components/spill/SpillPlayer.tsx', 'src/ui-next/spill/SpillHud.tsx', 'src/ui-next/spill/spill.css'])
+    expect(pr(PR3, { freeze: ON }).ok).toBe(false)
+    expect(pr(PR218, { freeze: ON }).ok).toBe(true)
+    expect(pr(['docs/learn/x.md', 'src/content/learn/x.ts', 'src/ui-next/spill/spill.test.tsx'], { freeze: ON }).ok).toBe(true)
+    expect(pr(['src/ui-next/spillover/a.ts', 'src/ui-next/home/a.tsx'], { freeze: ON }).ok).toBe(true)
+  })
+
+  it('표식 파일: 저장소의 기본값은 동결 켜짐·preview 잠금 없음, 주석·빈 파일 처리', () => {
+    const repoFile = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../..', FREEZE_FILE), 'utf8')
+    expect(parseFreeze(repoFile)).toEqual({ renderFreeze: true, previewLock: '0' })
+    expect(parseFreeze('')).toEqual({ renderFreeze: false, previewLock: '' })
+    expect(parseFreeze('# RENDER_FREEZE=1\nRENDER_FREEZE=0\n').renderFreeze).toBe(false)
+    expect(parseFreeze('RENDER_FREEZE = 1 \nPREVIEW_LOCK=card/186-level-2-8').previewLock).toBe('card/186-level-2-8')
+    expect(renderExceptions('render-exception: Zero-Pixel\nrender-exception: bugfix')).toEqual(new Set(['zero-pixel', 'bugfix']))
+  })
+
+  it('preview 잠금: 0·빈 값 통과, 1 전부 막음, 잠긴 브랜치·SHA만 통과', () => {
+    const at = (lock, ref = 'refs/heads/main', sha = 'abcdef1234567890') => previewLockDecision({ lock, ref, sha }).ok
+    expect(at('')).toBe(true)
+    expect(at('0')).toBe(true)
+    expect(at('1')).toBe(false)
+    expect(at('card/186-level-2-8', 'refs/heads/card/186-level-2-8')).toBe(true)
+    expect(at('card/186-level-2-8')).toBe(false)
+    expect(at('abcdef1')).toBe(true)
+    expect(at('abcdef2')).toBe(false)
+    expect(at('abc')).toBe(false) // 7자 미만 SHA는 SHA로 보지 않는다
   })
 })
 

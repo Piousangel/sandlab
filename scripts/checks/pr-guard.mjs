@@ -3,6 +3,9 @@
 //   node scripts/checks/pr-guard.mjs high-risk <PR번호>  → 고위험 경로면 `high-risk` 라벨을 붙이고,
 //        `high-risk`인데 `owner-ok`·`team-2review` 라벨도 승인 리뷰 2개도 없으면 exit 1(머지 차단 표시. 필수 체크 지정은 오너 몫)
 //   node scripts/checks/pr-guard.mjs overlap <PR번호>    → 다른 열린 PR과 같은 파일을 바꾸면 경고 코멘트(exit 0)
+//   node scripts/checks/pr-guard.mjs render <PR번호>     → 렌더·크롬 경로 규칙(#231) 판정을 PR head 커밋 상태 `pr-guard/render`로 올린다
+//   node scripts/checks/pr-guard.mjs render-sync         → 열린 PR 전부에 같은 판정을 다시 올린다(동결 표식이 main에서 바뀔 때)
+//   node scripts/checks/pr-guard.mjs preview-lock        → deploy-preview가 잠긴 ref 외로 dispatch되면 exit 1
 // 판정 로직은 순수 함수(classifyHighRisk·gateDecision·findOverlaps)로 두고 테스트한다. gh CLI와 GH_TOKEN·GITHUB_REPOSITORY가 필요하다.
 // 같은 파일이 minigames-hub·sandlab 두 저장소에 있다(규칙은 두 저장소의 경로 합집합).
 
@@ -100,6 +103,74 @@ export function overlapComment(overlaps) {
   return `${OVERLAP_MARKER}\n⚠️ **열린 PR과 같은 파일을 바꾼다**(문서 제외) — 이어받거나, 먼저 머지될 PR을 기다리거나, 다른 카드를 고른다(SHIFT 5장).\n${lines.join('\n')}`
 }
 
+// ---------------------------------------------------------------- 렌더·크롬 동결(#231, D-1203-05·10·11)
+// 판정은 job 실패가 아니라 PR head 커밋 상태(RENDER_STATUS_CONTEXT)로 올린다 — 동결 표식이 main에서 바뀌면
+// render-sync가 열린 PR 전부의 상태를 다시 써서, 표식 전에 초록이었던 PR도 빨강이 된다(해제하면 다시 초록).
+
+export const RENDER_CARD_LABEL = 'render-card'
+export const RENDER_STATUS_CONTEXT = 'pr-guard/render'
+/** 동결 표식 파일. PR이 아니라 main(기준 브랜치)에 있는 값을 읽는다 — PR이 표식을 바꿔 자기 자신을 풀 수 없다. */
+export const FREEZE_FILE = '.github/blind-freeze'
+
+const RENDER_RE = /^src\/lib\/spill\/render\// // BOARD_STYLE 기본값(render/canvas.ts) 포함
+const CHROME_RE = /^src\/(ui-next\/(spill|result|play)|components\/spill)\//
+const EXCEPTION_RE = /^[ \t>*-]*render-exception:[ \t]*([a-z0-9-]+)[ \t]*$/gim
+/** 동결이 꺼져 있을 때 render-card 라벨 대신 통과시키는 예외(리뷰가 확인). */
+const OPEN_EXCEPTIONS = ['2-8-readability', 'bugfix']
+/** 동결 중에도 통과시키는 예외 — 0픽셀 PR(토큰·preload). 리뷰가 픽셀 비교를 확인한다. */
+const FREEZE_EXCEPTION = 'zero-pixel'
+
+/** `KEY=VALUE` 줄(# 주석·빈 줄 무시)을 읽는다. 파일이 없으면 text=''로 부른다 → 동결 꺼짐·잠금 없음. */
+export function parseFreeze(text) {
+  const kv = {}
+  for (const raw of String(text ?? '').split('\n')) {
+    const line = raw.trim()
+    const m = /^([A-Z_]+)\s*=\s*(.*)$/.exec(line)
+    if (m && !line.startsWith('#')) kv[m[1]] = m[2].trim()
+  }
+  return { renderFreeze: kv.RENDER_FREEZE === '1', previewLock: kv.PREVIEW_LOCK ?? '' }
+}
+
+export function renderExceptions(body) {
+  return new Set([...String(body ?? '').matchAll(EXCEPTION_RE)].map((m) => m[1].toLowerCase()))
+}
+
+/**
+ * @param {{files: string[], labels: string[], body: string, freeze: {renderFreeze: boolean}}} pr  files = 바뀐 파일(이전 이름 포함)
+ * @returns {{ok: boolean, why: string, hits: string[]}}
+ */
+export function renderDecision({ files, labels, body, freeze }) {
+  const code = [...new Set(files)].filter((f) => !TEST_RE.test(f)).sort() // 테스트만 바꾸면 화면이 안 바뀐다
+  const render = code.filter((f) => RENDER_RE.test(f))
+  const chrome = code.filter((f) => CHROME_RE.test(f))
+  const ex = renderExceptions(body)
+  if (freeze.renderFreeze) {
+    const hits = [...new Set([...render, ...chrome])].sort()
+    if (!hits.length) return { ok: true, why: '블라인드 동결 중 — render·크롬 경로 변경 없음', hits }
+    if (ex.has(FREEZE_EXCEPTION)) return { ok: true, why: `블라인드 동결 중이지만 render-exception: ${FREEZE_EXCEPTION}(리뷰가 픽셀 비교 확인)`, hits }
+    return { ok: false, why: `블라인드 동결 중 render·크롬 경로 ${hits.length}개 변경 — 해제 뒤 머지(0픽셀이면 본문에 render-exception: ${FREEZE_EXCEPTION})`, hits }
+  }
+  if (!render.length) return { ok: true, why: 'render 경로 변경 없음', hits: [] }
+  if (labels.includes(RENDER_CARD_LABEL)) return { ok: true, why: `${RENDER_CARD_LABEL} 라벨`, hits: render }
+  const open = OPEN_EXCEPTIONS.find((e) => ex.has(e))
+  if (open) return { ok: true, why: `render-exception: ${open}(리뷰가 확인)`, hits: render }
+  return { ok: false, why: `render 경로 ${render.length}개 변경인데 ${RENDER_CARD_LABEL} 라벨도 render-exception(${OPEN_EXCEPTIONS.join('|')}) 줄도 없다`, hits: render }
+}
+
+/**
+ * deploy-preview 잠금. lock = '' | '0' → 잠금 없음, '1' → 전부 막음, 그 밖 → 그 브랜치 이름 또는 커밋 SHA(앞 7자 이상)만 허용.
+ * @returns {{ok: boolean, why: string}}
+ */
+export function previewLockDecision({ lock, ref, sha }) {
+  const l = String(lock ?? '').trim()
+  if (l === '' || l === '0') return { ok: true, why: 'PREVIEW_LOCK 꺼짐' }
+  if (l === '1') return { ok: false, why: 'PREVIEW_LOCK=1 — 블라인드 기간이라 preview 배포를 전부 막는다' }
+  const name = String(ref ?? '').replace(/^refs\/heads\//, '')
+  if (l === name || l === ref) return { ok: true, why: `PREVIEW_LOCK=${l} 브랜치와 같다` }
+  if (/^[0-9a-f]{7,40}$/i.test(l) && String(sha ?? '').toLowerCase().startsWith(l.toLowerCase())) return { ok: true, why: `PREVIEW_LOCK=${l} 커밋과 같다` }
+  return { ok: false, why: `PREVIEW_LOCK=${l} — 잠긴 ref만 배포할 수 있다(이번 ref ${name || '?'} @ ${String(sha ?? '?').slice(0, 7)})` }
+}
+
 // ---------------------------------------------------------------- gh 호출(Actions)
 
 function gh(args, { json = true } = {}) {
@@ -157,15 +228,62 @@ function cmdOverlap(n) {
   if (overlaps.length) console.log(`::warning::열린 PR ${overlaps.map((o) => `#${o.number}`).join(' ')}과 같은 파일을 바꾼다`)
 }
 
+/** main(또는 기준 브랜치)의 동결 표식. 파일이 없으면(404) '' → 동결 꺼짐. 다른 오류는 그대로 던진다(판정 없이 job 실패). */
+function readFreeze(ref = 'main') {
+  try {
+    return parseFreeze(gh(['api', `repos/${repo()}/contents/${FREEZE_FILE}?ref=${encodeURIComponent(ref)}`, '-H', 'Accept: application/vnd.github.raw'], { json: false }))
+  } catch (e) {
+    if (/HTTP 404|Not Found/.test(`${e.stderr ?? ''}${e.message ?? ''}`)) return parseFreeze('')
+    throw e
+  }
+}
+
+function renderOne(n, freeze) {
+  const files = prFiles(n).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean))
+  const view = gh(['pr', 'view', String(n), '-R', repo(), '--json', 'labels,body,headRefOid'])
+  const d = renderDecision({ files, labels: view.labels.map((l) => l.name), body: view.body, freeze })
+  console.log(`#${n} ${view.headRefOid.slice(0, 7)} ${d.ok ? '통과' : '실패'} — ${d.why}${d.hits.length ? `\n${d.hits.map((h) => `    ${h}`).join('\n')}` : ''}`)
+  const runUrl = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repo()}/actions/runs/${process.env.GITHUB_RUN_ID}` : ''
+  gh(['api', '-X', 'POST', `repos/${repo()}/statuses/${view.headRefOid}`,
+    '-f', `state=${d.ok ? 'success' : 'failure'}`, '-f', `context=${RENDER_STATUS_CONTEXT}`,
+    '-f', `description=${d.why.slice(0, 140)}`, ...(runUrl ? ['-f', `target_url=${runUrl}`] : [])], { json: false })
+  return d
+}
+
+function cmdRender(n) {
+  const base = gh(['pr', 'view', String(n), '-R', repo(), '--json', 'baseRefName']).baseRefName
+  const freeze = readFreeze(base)
+  console.log(`동결 표식(${base}:${FREEZE_FILE}): RENDER_FREEZE=${freeze.renderFreeze ? 1 : 0}`)
+  renderOne(n, freeze)
+}
+
+function cmdRenderSync() {
+  const freeze = readFreeze('main')
+  console.log(`동결 표식(main:${FREEZE_FILE}): RENDER_FREEZE=${freeze.renderFreeze ? 1 : 0}`)
+  const open = gh(['pr', 'list', '-R', repo(), '--state', 'open', '--base', 'main', '--limit', '100', '--json', 'number'])
+  const bad = open.map((p) => [p.number, renderOne(p.number, freeze)]).filter(([, d]) => !d.ok)
+  console.log(`열린 PR ${open.length}개 중 실패 ${bad.length}개${bad.length ? `: ${bad.map(([n]) => `#${n}`).join(' ')}` : ''}`)
+}
+
+function cmdPreviewLock() {
+  const fromVar = (process.env.PREVIEW_LOCK ?? '').trim()
+  const lock = fromVar || readFreeze('main').previewLock
+  const d = previewLockDecision({ lock, ref: process.env.GITHUB_REF, sha: process.env.GITHUB_SHA })
+  console.log(`preview 잠금(${fromVar ? '저장소 변수 PREVIEW_LOCK' : `main:${FREEZE_FILE}`}): ${d.ok ? '통과' : '막음'} — ${d.why}`)
+  if (!d.ok) process.exit(1)
+}
+
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (isMain) {
   const [cmd, num] = process.argv.slice(2)
   const n = Number(num)
-  if (!Number.isInteger(n) || n <= 0) {
-    console.error('사용법: pr-guard.mjs high-risk|overlap <PR번호>')
+  if (cmd === 'render-sync') cmdRenderSync()
+  else if (cmd === 'preview-lock') cmdPreviewLock()
+  else if (!Number.isInteger(n) || n <= 0) {
+    console.error('사용법: pr-guard.mjs high-risk|overlap|render <PR번호> | render-sync | preview-lock')
     process.exit(2)
-  }
-  if (cmd === 'high-risk') cmdHighRisk(n)
+  } else if (cmd === 'high-risk') cmdHighRisk(n)
+  else if (cmd === 'render') cmdRender(n)
   else if (cmd === 'overlap') cmdOverlap(n)
   else {
     console.error(`알 수 없는 명령: ${cmd}`)

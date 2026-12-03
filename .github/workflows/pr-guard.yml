@@ -2,21 +2,30 @@
 # - high-risk: 고위험 경로(저장 형식·D1·wrangler·slug/레벨 id·.claude·hooks·deploy.yml)면 `high-risk` 라벨을 붙이고,
 #   `owner-ok` 라벨 또는 승인 리뷰 2개가 없으면 실패한다. 지금은 표시만 — main 필수 체크 지정은 오너 몫.
 # - overlap: 다른 열린 PR과 같은 코드 파일을 바꾸면 경고 코멘트 1개(갱신). 실패시키지 않는다. 문서(*.md·docs/·decisions/)는 제외.
+# - render(#231): 렌더·크롬 경로 규칙 판정을 PR head 커밋 상태 `pr-guard/render`로 올린다(job 자체는 초록 — 상태가 판정).
+#   동결 표식은 main의 .github/blind-freeze. 그 파일이 main에서 바뀌면(push) render-sync가 열린 PR 전부의 상태를 다시 쓴다.
+#   본문의 render-exception 줄을 고치면(edited) 다시 판정한다. 수동 재판정: Actions > pr-guard > Run workflow.
 # GITHUB_TOKEN으로 붙인 라벨은 새 워크플로를 깨우지 않는다(무한 반복 없음). 오너가 owner-ok를 붙이면 labeled로 다시 돈다.
 name: pr-guard
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled, edited]
   pull_request_review:
     types: [submitted, dismissed]
+  push:
+    branches: [main]
+    paths: ['.github/blind-freeze']
+  workflow_dispatch:
 permissions:
   contents: read
   pull-requests: write
   issues: write
+  statuses: write
 jobs:
   high-risk:
     name: high-risk
+    if: (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') && github.event.action != 'edited'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -33,7 +42,7 @@ jobs:
 
   overlap:
     name: overlap
-    if: github.event_name == 'pull_request' && github.event.action != 'labeled' && github.event.action != 'unlabeled'
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -45,5 +54,39 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/checks/pr-guard.mjs overlap ${{ github.event.pull_request.number }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  render:
+    name: render
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: pr-guard-render-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/checks/pr-guard.mjs render ${{ github.event.pull_request.number }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  render-sync:
+    name: render-sync
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: pr-guard-render-sync
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/checks/pr-guard.mjs render-sync
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
