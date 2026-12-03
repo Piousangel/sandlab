@@ -5,6 +5,9 @@ export const history: Article = {
   title: 'A short history of falling-sand games',
   description:
     'From a 2005 Java applet on a Japanese blog to Powder Game, The Powder Toy, Sandspiel and Noita: how the genre grew, and what Sandlab took from it.',
+  summary:
+    'Traces the genre from a Java applet on a Japanese blog in 2005 through Powder Game, The Powder Toy, Sandspiel and Noita, with dates and quotes taken from the original posts and archives. It ends with what Sandlab copied from each of them, like the voted gallery and sharing without accounts, and where it chose differently.',
+  cover: { src: '/ui-next/wall/rIxeixvTdzg.webp', alt: 'A brown tree of branching wood lines grown from a single root, a scene from the Sandlab gallery', width: 640, height: 320 },
   published: '2026-10-09',
   updated: '2026-10-09',
   sections: [

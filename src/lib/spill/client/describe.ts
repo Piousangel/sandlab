@@ -47,6 +47,13 @@ function materialsOf(def: LevelDef): string[] {
   }
 }
 
+/** 같은 목표가 여러 번(항아리 여러 개)이면 한 문장으로 — 요약에서 같은 문장이 두 번 나오지 않게(#204 리뷰) */
+function goalsOnce(goals: string[]): string[] {
+  const n = new Map<string, number>()
+  for (const g of goals) n.set(g, (n.get(g) ?? 0) + 1)
+  return [...n].map(([g, k]) => (k === 1 ? g : g.startsWith('Fill the pot ') ? g.replace('Fill the pot ', `Fill each of the ${k} pots `) : `${g} (${k} times)`))
+}
+
 export function describeLevel(def: LevelDef): LevelDescription {
   const goals = def.targets.filter((t) => t.kind !== 'bad').map(goalText)
   const warnings = def.targets.filter((t) => t.kind === 'bad').map(goalText)
@@ -56,7 +63,7 @@ export function describeLevel(def: LevelDef): LevelDescription {
   const gems = def.gems?.length ?? 0
   const lines = [
     `${def.id} ${def.name} is a falling-sand physics puzzle in Sandlab Spill, world ${def.world}.`,
-    `${goals.join('. ')}${goals.length ? '.' : ''}`,
+    `${goalsOnce(goals).join('. ')}${goals.length ? '.' : ''}`,
     warnings.length ? `${warnings.join('. ')}.` : '',
     materials.length ? `The scene is built from ${materials.join(', ')}.` : '',
     `Plan your moves while the scene is frozen, then press Run and watch the materials do the work. Every action counts as one move, Undo is free before you run, and Retry keeps your placements.`,
