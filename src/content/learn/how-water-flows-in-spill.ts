@@ -5,6 +5,9 @@ export const howWaterFlowsInSpill: Article = {
   title: 'How water flows in Spill: pressure, momentum and a floor that is never quite level',
   description:
     'Spill water remembers which way it was flowing, is pushed sideways by water above it and settles on a gentle staircase. Measured in the simulator.',
+  summary:
+    'Measures how water in the puzzle simulator falls, spreads and stops: hole flow that grows with width but barely with depth, a pressure rule that collapses a water column in seconds, and the gentle staircase the surface settles into instead of a level floor.',
+  cover: { src: '/learn/how-water-flows-in-spill/dam-break.svg', alt: 'Four frames of a water column collapsing across a dark floor in the Spill simulator', width: 676, height: 450 },
   published: '2026-12-03',
   updated: '2026-12-03',
   sections: [
