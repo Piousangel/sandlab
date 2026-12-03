@@ -19,7 +19,9 @@
     "lint:ui": "node scripts/lint-ui-rules.mjs",
     "check:contrast": "node scripts/check-contrast.mjs",
     "qa:gallery": "node scripts/qa/gallery-e2e.cjs",
-    "qa:preview": "node scripts/qa/preview.mjs"
+    "qa:preview": "node scripts/qa/preview.mjs",
+    "qa:blind:selftest": "npx tsx scripts/qa/blind/selftest.mts",
+    "qa:blind:check": "npx tsx scripts/qa/blind/check.mts"
   },
   "dependencies": {
     "mediabunny": "^1.50.8",
