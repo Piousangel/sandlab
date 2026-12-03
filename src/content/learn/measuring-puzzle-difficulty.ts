@@ -5,6 +5,9 @@ export const measuringPuzzleDifficulty: Article = {
   title: 'Measuring how hard a Spill level is: random players, knowers and Par minus one',
   description:
     'How Sandlab puts a number on puzzle difficulty: 1,000 random plans, a scripted player who knows the idea, and an exhaustive search one move short of Par.',
+  summary:
+    'Explains the numbers used to grade a puzzle level: the share of a thousand random plans that clear, the share of plans a player who knows the idea would try, an exhaustive search one move short of Par, decoys and solution clusters.',
+  cover: { src: '/learn/measuring-puzzle-difficulty/random-clear-rate.svg', alt: 'Bar chart of the random-plan clear rate for each of the seventeen Spill levels', width: 680, height: 436 },
   published: '2026-12-03',
   updated: '2026-12-03',
   sections: [
