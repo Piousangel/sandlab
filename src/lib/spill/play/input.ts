@@ -1,11 +1,10 @@
-import type { Verb } from '../level/define'
+import type { LevelDef, Verb } from '../level/define'
 import type { ParsedLevel } from '../level/parse'
 import { tilePath } from '../sim/actions'
 import { H, TH, TILE, TW, W, type Grid } from '../sim/grid'
 import { M } from '../sim/materials'
 import type { CellRect } from '../sim/sensors'
 
-export const DROP_GHOST_PX = 24
 export const HIT_PX = 44
 
 export interface TileLine {
@@ -72,11 +71,48 @@ export function stampSize(kind: string): number {
   return kind === 'ice' ? 2 : 1
 }
 
+/**
+ * 놓을 스탬프의 왼쪽 위 타일 — 누른 타일이 스탬프 안에 든다(1×1이면 누른 타일 그대로). 포인터 종류와 무관.
+ * 예전엔 손가락 가림 보정으로 24 CSS px 위를 잡았지만 마우스에도 걸리고 탭에서는 보이지 않아
+ * "누른 곳보다 위에 놓인다"(오너 12-03)로 읽혔다. 가림은 위치를 옮기지 않고 돋보기(showLoupe)로 보여 준다.
+ */
 export function dropAnchor(px: number, py: number, rect: CssRect, size: number): { tx: number; ty: number } {
-  const { fx, fy } = pointerToTile(px, py - DROP_GHOST_PX, rect)
+  const { fx, fy } = pointerToTile(px, py, rect)
   const half = (size - 1) / 2
   const c = (f: number, max: number) => Math.min(Math.max(Math.floor(f - half), 0), max - size)
   return { tx: c(fx, TW), ty: c(fy, TH) }
+}
+
+/**
+ * 포인터가 지금 가리키는 수(고스트) — 손을 떼면 이 action 그대로 ctl.act에 들어간다. 놓인 타일 = 누른 타일.
+ * dig·line은 누른 점(start)에서 지금 점까지 8방향 스냅, start가 없으면(아직 안 누름) null.
+ */
+export function pointerAction(
+  verbs: LevelDef['verbs'],
+  verb: Verb,
+  px: number,
+  py: number,
+  rect: CssRect,
+  start: { fx: number; fy: number } | null,
+): ActionInput | null {
+  const v = verbs ?? {}
+  if (verb === 'drop' && v.drop) {
+    const a = dropAnchor(px, py, rect, stampSize(v.drop.kind))
+    return { verb: 'drop', tx: a.tx, ty: a.ty, tx2: a.tx, ty2: a.ty, arg: v.drop.kind }
+  }
+  if ((verb === 'dig' && v.dig) || (verb === 'line' && v.line)) {
+    if (!start) return null
+    const p = pointerToTile(px, py, rect)
+    const maxLen = verb === 'dig' ? v.dig!.maxLen : v.line!.maxLen
+    const l = snapLine(start.fx, start.fy, p.fx, p.fy, maxLen)
+    return verb === 'line' ? { verb, ...l, arg: v.line!.mat } : { verb, ...l }
+  }
+  return null
+}
+
+/** 누르는 동안 손가락 위에 돋보기(대상 = 누른 타일 그대로)를 띄울지 — 손가락이 타일을 가리는 터치·펜만. 마우스 커서는 가리지 않는다. */
+export function showLoupe(pointerType: string, verb: Verb): boolean {
+  return pointerType !== 'mouse' && (verb === 'drop' || verb === 'dig' || verb === 'line')
 }
 
 export interface GateBox extends CellRect {

@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ARTICLES, articleBySlug } from './articles'
 
 const words = (a: (typeof ARTICLES)[number]) =>
@@ -20,11 +22,41 @@ describe('learn 기사', () => {
       expect(a.sources.length, a.slug).toBeGreaterThan(0)
     }
   })
+  it('목록 요약(#204)은 30단어 이상이고 description과 다르며, 캡처는 실제 파일·alt가 있다', () => {
+    for (const a of ARTICLES) {
+      expect(a.summary.split(/\s+/).length, a.slug).toBeGreaterThanOrEqual(30)
+      expect(a.summary, a.slug).not.toBe(a.description)
+      expect(existsSync(`public${a.cover.src}`), a.cover.src).toBe(true)
+      expect(a.cover.alt.split(/\s+/).length, a.slug).toBeGreaterThanOrEqual(6)
+    }
+  })
   it('자리표시자·미완성 흔적이 없다', () => {
     for (const a of ARTICLES) {
       const all = JSON.stringify(a)
       expect(all, a.slug).not.toMatch(/\[maker name\]|\[date\]|TODO|TBD|lorem/i)
     }
+  })
+  it('도식: 파일이 있고 alt·캡션이 비지 않으며 크기가 파일과 같다. 12-03 이후 글은 편마다 2개 이상(D-1203-06)', () => {
+    for (const a of ARTICLES) {
+      const figs = a.sections.flatMap((s) => s.figures ?? [])
+      if (a.published >= '2026-12-03') expect(figs.length, a.slug).toBeGreaterThanOrEqual(2)
+      for (const f of figs) {
+        expect(f.src, a.slug).toMatch(new RegExp(`^/learn/${a.slug}/[a-z0-9-]+\\.svg$`))
+        const file = join(process.cwd(), 'public', f.src)
+        expect(existsSync(file), f.src).toBe(true)
+        const svg = readFileSync(file, 'utf8')
+        expect(svg, f.src).toContain(`width="${f.width}" height="${f.height}"`)
+        expect(f.alt.trim().split(/\s+/).length, f.src).toBeGreaterThanOrEqual(8)
+        expect(f.caption.trim().length, f.src).toBeGreaterThan(0)
+      }
+    }
+  })
+  it('본문 링크는 사이트 안 경로이고 라벨이 있다', () => {
+    for (const a of ARTICLES)
+      for (const l of a.sections.flatMap((s) => s.links ?? [])) {
+        expect(l.href, a.slug).toMatch(/^\/[a-z0-9/-]*$/)
+        expect(l.label.trim().length, a.slug).toBeGreaterThan(0)
+      }
   })
   it('articleBySlug는 없는 slug에 undefined', () => {
     expect(articleBySlug('nope')).toBeUndefined()

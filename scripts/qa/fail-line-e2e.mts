@@ -24,7 +24,7 @@ import { serve } from './lib/server.mjs'
 import { LEVELS } from '../../src/lib/spill/levels'
 import { causeSamples, lastRunText } from '../../src/lib/spill/client/cause'
 import { isPull } from '../../src/lib/spill/client/coach'
-import { gateBoxes, DROP_GHOST_PX } from '../../src/lib/spill/play/input'
+import { gateBoxes } from '../../src/lib/spill/play/input'
 import { parseLevel } from '../../src/lib/spill/level/parse'
 import { W, H } from '../../src/lib/spill/sim/grid'
 import type { LevelDef } from '../../src/lib/spill/level/define'
@@ -102,11 +102,11 @@ async function drag(page: any, tx: number, ty: number, tx2: number, ty2: number)
   await page.mouse.up()
   await page.clock.runFor(300)
 }
-/** 떨구기(얼음·산·불꽃): 고스트가 손가락 위 DROP_GHOST_PX에 뜨므로 그만큼 아래를 누른다 */
+/** 떨구기(얼음·산·불꽃): 누른 칸 = 놓인 칸(#248 — 손가락 보정 제거) */
 async function drop(page: any, tx: number, ty: number) {
   const { tile } = await tilePx(page)
   const [x, y] = tile(tx, ty)
-  await page.mouse.move(x, y + DROP_GHOST_PX)
+  await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.up()
   await page.clock.runFor(300)

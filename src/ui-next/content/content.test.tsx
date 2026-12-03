@@ -136,7 +136,7 @@ describe('본문 글자 = prod 데이터 그대로', () => {
       const expected = [
         a.title,
         'By Piousangel',
-        ...a.sections.flatMap((s) => [s.heading, ...s.paragraphs, s.code ?? '']),
+        ...a.sections.flatMap((s) => [s.heading, ...s.paragraphs, ...(s.figures ?? []).map((f) => f.caption), ...(s.links ?? []).map((l) => l.label), s.code ?? '']),
         'Sources',
         ...a.sources.map((s) => (s.url ? s.label : `${s.label} (Sandlab source code)`)),
       ].join(' ')
