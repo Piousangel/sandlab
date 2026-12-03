@@ -1071,11 +1071,10 @@
   box-shadow: none;
 }
 /* Run·Retry·Next·Resume = 주 pill(.sl-btn-primary — ember 면, lead 17, 52/48). Pause는 보조 pill(같은 높이, 돌 면).
- * 최소 폭 = Pause 글자 폭(390 106.6 → 108 · 380 미만 102.6 → 104): Run→Pause→Next/Retry가 같은 폭이라 margin-left:auto인
- * 버튼의 왼쪽 x가 움직이지 않는다 — 입력 없이 바뀌는 Pause→Next/Retry가 layout-shift로 잡히던 것(375×667 CI 0.00106, #256 리뷰). Resume만 더 넓다(누른 직후라 CLS 제외) */
+ * 모바일 최소 폭은 아래 .sl-spill:not([data-desk]) 규칙(Pause 폭 104로 고정) */
 .sl-sp-run {
   height: var(--sl-btn-primary-h);
-  min-width: 108px;
+  min-width: 92px;
   padding: 0 16px 0 12px;
   margin-left: auto;
   display: inline-flex;
@@ -1096,12 +1095,21 @@
 }
 /* controls.css(.sl-btn-primary — 뒤에 불림)의 여백 24를 트레이 폭에 맞춘다(390 동사 2개 + 원형 3개 + Run이 한 줄, 넘침 0) */
 .sl-sp-run.sl-btn-primary {
-  min-width: 108px;
+  min-width: 92px;
   padding: 0 16px 0 12px;
   border: 0;
   background: var(--sl-ember);
   color: var(--sl-on-ember);
   box-shadow: var(--sl-lift-ember);
+}
+/* 모바일 Run = Pause 글자 폭 하나(104, 여백 14/12·간격 6 — 380 미만과 같은 값): Run→Pause→Next/Retry가 같은 폭이라
+ * margin-left:auto인 버튼의 왼쪽 x가 움직이지 않는다. 입력 없이 바뀌는 Pause→Next/Retry가 layout-shift로 잡히던 것
+ * (375×667 CI 0.00106, #256 리뷰). 390 동사 2개 + 원형 3개 + 104 = 트레이 382 안. Resume만 더 넓다(누른 직후라 CLS 제외) */
+.sl-spill:not([data-desk]) .sl-sp-run,
+.sl-spill:not([data-desk]) .sl-sp-run.sl-btn-primary {
+  min-width: 104px;
+  padding: 0 14px 0 12px;
+  gap: 6px;
 }
 .sl-spill[data-desk] .sl-sp-run,
 .sl-spill[data-tier='C'] .sl-sp-run {
@@ -1142,12 +1150,6 @@
   .sl-sp-verb {
     min-width: 56px;
     padding: 0 10px;
-  }
-  .sl-sp-run,
-  .sl-sp-run.sl-btn-primary {
-    min-width: 104px;
-    padding: 0 14px 0 12px;
-    gap: 6px;
   }
 }
 
