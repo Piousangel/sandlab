@@ -4,8 +4,37 @@ import { margolus } from '@/content/learn/margolus'
 import { materialsAsData } from '@/content/learn/materials-as-data'
 import { history } from '@/content/learn/history'
 import { howSpillPuzzlesAreChecked } from '@/content/learn/how-spill-puzzles-are-checked'
+// 장문 2차분(D-1203-06) 자리 — 편별 PR이 서로 충돌하지 않게 자기 번호 줄 하나만 import로 바꾼다(줄 사이 빈 줄은 지우지 않는다).
+// learn-slot-1
 
-export const ARTICLES: Article[] = [margolus, materialsAsData, history, howSpillPuzzlesAreChecked]
+// learn-slot-2
+
+// learn-slot-3
+
+// learn-slot-4
+
+// learn-slot-5
+
+// learn-slot-6
+
+export const ARTICLES: Article[] = [
+  margolus,
+  materialsAsData,
+  history,
+  howSpillPuzzlesAreChecked,
+  // 아래도 같은 규칙: 자기 번호 줄만 바꾼다.
+  // learn-slot-1
+
+  // learn-slot-2
+
+  // learn-slot-3
+
+  // learn-slot-4
+
+  // learn-slot-5
+
+  // learn-slot-6
+]
 
 export function articleBySlug(slug: string): Article | undefined {
   return ARTICLES.find((a) => a.slug === slug)

@@ -16,7 +16,9 @@ export type ContentFrameProps = {
 
 export type PageLink = { href: string; label: string }
 
-export type ArticleSectionData = { heading: string; paragraphs: string[]; code?: string }
+export type ArticleFigureData = { src: string; alt: string; caption: string; width: number; height: number }
+
+export type ArticleSectionData = { heading: string; paragraphs: string[]; code?: string; figures?: ArticleFigureData[]; links?: PageLink[] }
 
 /** /learn/[slug] — prod 페이지와 같은 문장(제목·바이라인·섹션·출처·Keep reading). */
 export type LearnArticleProps = {
