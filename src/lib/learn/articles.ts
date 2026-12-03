@@ -11,7 +11,7 @@ import { spillReactionRules } from '@/content/learn/spill-reaction-rules'
 
 // learn-slot-3
 
-// learn-slot-4
+import { iceSteamAndLava } from '@/content/learn/ice-steam-and-lava'
 
 // learn-slot-5
 
@@ -29,7 +29,7 @@ export const ARTICLES: Article[] = [
 
   // learn-slot-3
 
-  // learn-slot-4
+  iceSteamAndLava,
 
   // learn-slot-5
 
