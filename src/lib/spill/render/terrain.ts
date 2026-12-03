@@ -23,7 +23,7 @@ const px = (r: number, g: number, b: number) => (0xff000000 | (cl(b) << 16) | (c
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
 
 /** 렌더 버전 — 셰이딩 식을 바꾸면 올린다(썸네일 manifest `rv`) */
-export const RENDER_VERSION_V2 = 'v2.2'
+export const RENDER_VERSION_V2 = 'v2.3'
 
 /** 빈 배경 원근 그라데이션(위 → 가운데 → 아래, 아래로 갈수록 깊고 어둡다). 근흑(luma < 20)이 아니게 */
 export const BG2_TOP = '#382823'
@@ -37,6 +37,13 @@ export const POT2_GLAZE = '#E0D2B4'
 export const POT2_LINE = '#5FB0FF'
 /** 돌덩이 따뜻한 쪽 색(돌마다 wall 표시색과 섞어 색 변화를 준다) */
 const STONE_WARM: RGB = [0x70, 0x69, 0x67]
+/**
+ * 돌(`stone`, 무른 마개) 표시색(카드 #234, 2-8 판독 '돌 마개가 벽과 같은 회색·무늬만 달라 1366에서 거의 안 보임') — 밝은 사암 회색.
+ * 벽(#6A7690 계열 푸른 슬레이트) 대비 안쪽 휘도비 ≥ 1.5(legibility.test.ts ③), 흙(주황)·얼음(하늘색 + 흰 테)·산(형광 연두)과는 색상으로 갈린다.
+ * 시뮬 색(`MATS.color`)은 그대로 — 렌더에서만 덮는다
+ */
+export const STONE2 = '#B2A898'
+const STONE_RGB = hexRgb(STONE2)
 
 const TOP = hexRgb(BG2_TOP), MID = hexRgb(BG2_MID), BOT = hexRgb(BG2_BOTTOM)
 const IS_STATIC = Uint8Array.from({ length: 256 }, (_, m) => (m < MATS.length && MOVE[m] === MV_STATIC ? 1 : 0))
@@ -598,6 +605,8 @@ export class Terrain {
     if (R === FULL) out.set(bg)
     else for (let Y = R.y0 * s; Y < R.y1 * s; Y++) out.set(bg.subarray(Y * DW + R.x0 * s, Y * DW + R.x1 * s), Y * DW + R.x0 * s)
     const hiT = s === 1 ? 0 : Math.max(0.26, 1 / s) // 이음매 두께(셀) — 최소 1 기기 픽셀, scale 1에는 없음
+    // 돌 마개 윤곽(카드 #234): 다른 정적 재료(벽 등)와 맞닿는 쪽은 돌 안쪽 2/3셀을 어둡게 — 벽에 박힌 마개의 테두리. scale 1(썸네일)은 색만
+    const stoneT = s === 1 ? 0 : Math.max(0.67, 1 / s)
     const iceT = Math.max(0.34, 1 / s) // 얼음 테 두께(셀) — scale 1이면 가장자리 칸 전체
     const iceF = Math.max(1, Math.round(s * 0.3)) // 얼음 결정 면 줄 두께(기기 픽셀)
     for (let cy = R.y0; cy < R.y1; cy++) for (let cx = R.x0; cx < R.x1; cx++) {
@@ -634,7 +643,9 @@ export class Terrain {
       const seamR = cx < W - 1 && key[i + 1] !== 0 && key[i + 1] !== m
       const seam = seamU || seamD || seamL || seamR
       let r0 = base[0], g0 = base[1], b0 = base[2]
-      if (isWall) {
+      if (m === M.stone) {
+        r0 = STONE_RGB[0]; g0 = STONE_RGB[1]; b0 = STONE_RGB[2]
+      } else if (isWall) {
         // 돌마다 따뜻한 회색 쪽으로 섞고, 줄눈·베벨 빛을 더한 평균이 1차 wall 휘도와 같게 0.95(1-3 마개 ÷ wall ≥ 1.8)
         const t = STONE.t[i] * 0.55
         r0 = (base[0] + (STONE_WARM[0] - base[0]) * t) * 0.95; g0 = (base[1] + (STONE_WARM[1] - base[1]) * t) * 0.95; b0 = (base[2] + (STONE_WARM[2] - base[2]) * t) * 0.95
@@ -661,7 +672,10 @@ export class Terrain {
             else if ((cx * s + sx + cy * s + sy) % (3 * s) < iceF) w = 0.5
             if (w) { r += (ICE_HI[0] - r) * w; g += (ICE_HI[1] - g) * w; b += (ICE_HI[2] - b) * w }
           }
-          if (seam) {
+          if (seam && m === M.stone) {
+            const fx = (sx + 0.5) * inv, fy = (sy + 0.5) * inv
+            if ((seamU && fy < stoneT) || (seamD && 1 - fy < stoneT) || (seamL && fx < stoneT) || (seamR && 1 - fx < stoneT)) { r *= 0.5; g *= 0.5; b *= 0.5 }
+          } else if (seam) {
             const fx = (sx + 0.5) * inv, fy = (sy + 0.5) * inv
             if ((seamU && fy < hiT) || (seamD && 1 - fy < hiT) || (seamL && fx < hiT) || (seamR && 1 - fx < hiT)) { r *= 0.62; g *= 0.62; b *= 0.62 }
           }

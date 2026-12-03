@@ -84,6 +84,22 @@ function SectionWithAd({ s, id, ad, ads }: { s: ArticleSectionData; id: string; 
         {s.paragraphs.map((p) => (
           <p key={p}>{p}</p>
         ))}
+        {s.figures?.map((f) => (
+          // 도식(D-1203-06) — 크기 명시·lazy로 CLS 0. alt는 데이터에서(빈 alt 금지, articles.test.ts)
+          <figure key={f.src} className="sl-cs-fig">
+            <img src={f.src} alt={f.alt} width={f.width} height={f.height} loading="lazy" decoding="async" />
+            <figcaption>{f.caption}</figcaption>
+          </figure>
+        ))}
+        {s.links && (
+          <ul className="sl-cs-links">
+            {s.links.map((l) => (
+              <li key={l.href}>
+                <a href={l.href}>{l.label}</a>
+              </li>
+            ))}
+          </ul>
+        )}
         {s.code && (
           // 가로 스크롤 영역 — 키보드로 닿게(axe scrollable-region-focusable)
           <pre className="sl-cs-code" tabIndex={0}>
