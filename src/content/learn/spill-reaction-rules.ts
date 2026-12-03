@@ -5,6 +5,9 @@ export const spillReactionRules: Article = {
   title: 'Fifteen rules: how Spill decides what burns, melts and dissolves',
   description:
     'The whole chemistry of Sandlab\'s puzzle mode is 15 rules and a burn timer. What each one does, why the numbers are what they are, and measured burn times.',
+  summary:
+    'Reads the fifteen reaction rules of the puzzle simulator one by one, explains why each chance has the value it does, and times how long one spark takes to open a plank or wood plug and how fast a fuse burns.',
+  cover: { src: '/learn/spill-reaction-rules/reaction-table.svg', alt: 'Grid of the fifteen Spill reactions with the chance of each one', width: 782, height: 304 },
   published: '2026-12-03',
   updated: '2026-12-03',
   sections: [
