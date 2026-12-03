@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check:docs": "node scripts/checks/docs-budget.mjs && node scripts/checks/decisions.mjs",
-    "verify": "pnpm typecheck && pnpm lint:ui && pnpm check:contrast && node scripts/verify-margolus.mjs && pnpm test && pnpm check:docs && pnpm spill:verify && pnpm run build:prod && node scripts/verify-ads.mjs",
+    "check:thin": "node scripts/checks/thin.mjs",
+    "verify": "pnpm typecheck && pnpm lint:ui && pnpm check:contrast && node scripts/verify-margolus.mjs && pnpm test && pnpm check:docs && pnpm spill:verify && pnpm run build:prod && node scripts/verify-ads.mjs && pnpm check:thin",
     "spill:verify": "npx tsx scripts/spill-verify.ts",
     "spill:difficulty": "npx tsx scripts/spill-difficulty.ts",
     "deploy": "pnpm run build:prod && node scripts/verify-ads.mjs && wrangler deploy",
@@ -19,7 +20,9 @@
     "lint:ui": "node scripts/lint-ui-rules.mjs",
     "check:contrast": "node scripts/check-contrast.mjs",
     "qa:gallery": "node scripts/qa/gallery-e2e.cjs",
-    "qa:preview": "node scripts/qa/preview.mjs"
+    "qa:preview": "node scripts/qa/preview.mjs",
+    "qa:blind:selftest": "npx tsx scripts/qa/blind/selftest.mts",
+    "qa:blind:check": "npx tsx scripts/qa/blind/check.mts"
   },
   "dependencies": {
     "mediabunny": "^1.50.8",

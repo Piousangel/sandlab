@@ -24,6 +24,16 @@ describe('큐레이션 Sandlab pick 12점', () => {
       expect(statSync(f).size, p.id).toBeLessThanOrEqual(20_000)
     }
   })
+  it('큐레이션 12점마다 장면 alt·설명 1~2문장(#204), 서로 겹치지 않는다', () => {
+    for (const p of PICKS) {
+      expect(p.alt.split(/\s+/).length, p.id).toBeGreaterThanOrEqual(8)
+      const sentences = p.note.split(/(?<=[.!?])\s+/).filter(Boolean)
+      expect(sentences.length, p.id).toBeGreaterThanOrEqual(1)
+      expect(sentences.length, p.id).toBeLessThanOrEqual(2)
+    }
+    expect(new Set(PICKS.map((p) => p.note)).size).toBe(PICKS.length)
+    expect(new Set(PICKS.map((p) => p.alt)).size).toBe(PICKS.length)
+  })
   it('색조 메모가 이웃끼리 같지 않다(다양성 검토용 tone)', () => {
     for (let i = 1; i < PICKS.length; i++) expect(PICKS[i].tone).not.toBe(PICKS[i - 1].tone)
   })
