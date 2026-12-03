@@ -193,7 +193,7 @@ describe('pr-guard: 고위험 분류·관문·겹침', () => {
 })
 
 // ---------- check:thin(D-1202-09 #205): 얇은 페이지 검사가 '실패해야 할 때 실패'하는지 ----------
-import { LIMITS as THIN, analyze, countTag, htmlPathFor, jaccard, mainText, shingles, words } from './thin.mjs'
+import { LIMITS as THIN, W1_FLOOR, analyze, countTag, htmlPathFor, jaccard, mainText, shingles, words } from './thin.mjs'
 
 const lorem = (seed, n) => Array.from({ length: n }, (_, i) => `w${seed}x${i}`).join(' ')
 const page = (body, { main = 1, h1 = 1 } = {}) =>
@@ -230,6 +230,18 @@ describe('check:thin', () => {
     const exempt = [{ path: '/contact', html: page('short') }, { path: '/terms', html: page('short') }]
     expect(analyze(okSite([...thin(THIN.maxThin), ...exempt])).failures).toEqual([])
     expect(analyze(okSite(thin(THIN.maxThin + 1))).failures.join()).toMatch(/300단어 미만 4쪽/)
+  })
+  it(`W1 레벨 화면(/play/1-<n>) <main> ${THIN.w1Min}단어 미만이면 실패, 다른 월드·공략은 대상 아님(#227 단언 7)`, () => {
+    expect(analyze(okSite([{ path: '/play/1-3', html: page(lorem('c', THIN.w1Min)) }])).failures).toEqual([])
+    const r = analyze(okSite([{ path: '/play/1-3', html: page(lorem('c', THIN.w1Min - 1)) }]))
+    expect(r.failures.join()).toMatch(/\/play\/1-3: W1 레벨 <main> 319단어/)
+    const other = analyze(okSite([{ path: '/play/2-3', html: page(lorem('e', 310)) }, { path: '/play/1-3/guide', html: page(lorem('f', 310)) }]))
+    expect(other.failures).toEqual([])
+    // 래칫: 12-03에 모자란 판(1-6 319·1-10 317)은 그 값 아래로만 실패
+    expect(analyze(okSite([{ path: '/play/1-6', html: page(lorem('g', 319)) }, { path: '/play/1-10', html: page(lorem('h', 317)) }])).failures).toEqual([])
+    expect(analyze(okSite([{ path: '/play/1-6', html: page(lorem('g', 318)) }])).failures.join()).toMatch(/1-6: W1 레벨 <main> 318단어 < 319/)
+    expect(analyze(okSite([{ path: '/play/1-10', html: page(lorem('h', 316)) }])).failures.join()).toMatch(/1-10: W1 레벨 <main> 316단어 < 317/)
+    for (const v of Object.values(W1_FLOOR)) expect(v).toBeLessThan(THIN.w1Min)
   })
   it('홈 350단어 미만이면 실패', () => {
     const r = analyze([{ path: '/', html: page(lorem('h', 340)) }])

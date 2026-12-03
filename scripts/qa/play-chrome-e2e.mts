@@ -1,0 +1,353 @@
+#!/usr/bin/env -S npx tsx
+/**
+ * /play 크롬 정리 결정적 단언(카드 #227, D-1203-07 수락 기준 11개) — prod 빌드(out/, ui-next 셸)를 3폭으로 연다.
+ *
+ *   pnpm run build:prod && npx tsx scripts/qa/play-chrome-e2e.mts [--out <dir>] [--json r.json] [--shots <dir>] [--mutate board|header|scroll|words] [--quick]
+ *
+ * 390×844 DPR2(터치) · 1366×768 · 1440×900 × /play/1-1·1-3·2-5 × 준비(첫 화면)·실패(수 없이 Run)·클리어(1-1·1-3 dev 해답).
+ * `/api/**`·분석·광고 요청은 route abort(서버도 /api를 404) — 라이브 분석 요청 0. 시계는 `page.clock`으로 고정.
+ *
+ * 단언마다 상태가 있다(아래 ASSERTIONS):
+ *  - on    : 지금 켜져 있다. 틀리면 exit 1.
+ *  - xfail : 기대 실패 — PR2(C: HUD·도구바·글자·버튼)·PR3(D: 레벨 카드·결과 판·사이드바)가 통과시킬 항목. 지금 값을 기록만 하고
+ *            exit에 영향 없다. 통과하면 XPASS로 알린다 → 그 PR에서 `on`으로 바꾼다(한 번 켠 단언은 다시 끄지 않는다).
+ *  - 다른 곳 : 이 스크립트 밖에서 도는 단언(vitest·하네스) — 목록에만 있다.
+ *
+ * --mutate 오답 검사(켜진 단언이 빨개야 정상, exit 1):
+ *   board  = 데스크톱 진행 줄 +5px(CSS만 커짐 — 그린 높이 ≠ chrome.ts 예산) → [9] 진행 줄·도구 줄 = 예산
+ *   header = 헤더 CSS 높이 60(chrome.ts 44·52 그대로) → [9] 보드 rect(보드가 아래로 밀림)
+ *   scroll = html·body overflow-x:hidden + 보드 칸 뒤 2000px 띠(숨은 가로 스크롤) → [9] 가로 스크롤
+ *   words  = 서버 HTML `<main>`의 <p>를 지움 → [7] W1 단어 수
+ * --shots <dir>: 전후 캡처 6장면(① 1-3 첫 화면 ② 1-3 수 없이 Run 실패 ③ 2-5 수 없이 Run ④ 1-1 클리어 ⑤ 1-3 클리어 ⑥ 1-3 Dig 선택) × 3폭.
+ *   같은 시계·같은 입력이라 빌드 둘을 찍어 픽셀을 비교할 수 있다(0픽셀 PR 증명·PR2·3 전후 캡처).
+ */
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+// @ts-expect-error — .mjs 도구(타입 없음)
+import { ROOT, launch } from './lib/deps.mjs'
+// @ts-expect-error — .mjs 도구(타입 없음)
+import { serve } from './lib/server.mjs'
+// @ts-expect-error — .mjs 도구(타입 없음)
+import { mainText, words, LIMITS as THIN, isW1Level, w1MinFor } from '../checks/thin.mjs'
+import { LEVELS } from '../../src/lib/spill/levels'
+import type { LevelDef } from '../../src/lib/spill/level/define'
+
+type State = 'on' | 'xfail' | 'elsewhere'
+/** 수락 기준 11개(#227 코멘트 순서). PR2·3은 여기 state만 바꾼다. */
+export const ASSERTIONS: { n: number; state: State; title: string; pr?: string; where?: string }[] = [
+  { n: 1, state: 'xfail', pr: 'PR2·3', title: '보이는 글자 font-size 집합 ⊆ {12,14,17,24}, h1 ≥22' },
+  { n: 2, state: 'xfail', pr: 'PR2·3', title: 'JetBrains 요소의 글자는 숫자 정규식만' },
+  { n: 3, state: 'xfail', pr: 'PR2·3', title: '버튼은 원형(w=h ≥44, r ≥h/2)이나 pill(w>h, r ≥h/2)뿐, box-shadow ≤1층' },
+  { n: 4, state: 'xfail', pr: 'PR2', title: '보이는 버튼 접근 이름 첫 단어 중복 0' },
+  { n: 5, state: 'xfail', pr: 'PR2·3', title: '.sl-sp-main 안 /\\bpar\\b/i 가시 노드 정확히 1' },
+  { n: 6, state: 'xfail', pr: 'PR3', title: 'aside 문장 중복 0', where: 'vitest src/ui-next/play/asideDup.test.tsx(전 레벨, it.fails) + 여기서 3판 기록' },
+  { n: 7, state: 'on', title: `W1 전 판 <main> ≥${THIN.w1Min}단어(1-6·1-10은 12-03 값 319·317 바닥만 on, 320은 xfail → PR3)`, where: '여기 + check:thin(CI)' },
+  // 12-03 main에서 이미 3폭 통과(결과 판 v3) — PR3(결과 판 정리)이 깨지 않게 지금 켠다
+  { n: 8, state: 'on', title: '1-1 클리어: 별과 Next 1개가 보이고 Next의 elementFromPoint가 자기 자신' },
+  { n: 9, state: 'on', title: '보드 rect 정확값·진행 줄/도구 줄 = 예산(준비·실패; 클리어는 변환 전 레이아웃 크기) + 숨은 가로 스크롤 0(전 상태)' },
+  { n: 10, state: 'elsewhere', title: 'chrome.ts hudDims 표(390·360·375·414·1366·1440) 불변', where: 'vitest src/ui-next/spill/chrome.test.ts' },
+  { n: 11, state: 'elsewhere', title: '하네스 계약 15/15', where: 'pnpm qa:blind:selftest · vitest scripts/qa/blind' },
+]
+const STATE = new Map(ASSERTIONS.map((a) => [a.n, a.state]))
+
+const argv = process.argv.slice(2)
+const opt = (k: string, d: string) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d)
+const OUT = resolve(ROOT, opt('--out', 'out'))
+const JSON_OUT = opt('--json', '')
+const SHOTS = opt('--shots', '')
+const MUTATE = opt('--mutate', '')
+const QUICK = argv.includes('--quick')
+const BLOCK = /\/api\/|cdn-cgi\/(rum|beacon)|googlesyndication|googletagmanager|google-analytics|doubleclick|adtrafficquality/
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+
+interface View { name: string; viewport: { width: number; height: number }; deviceScaleFactor: number; isMobile?: boolean; hasTouch?: boolean; board: { x: number; y: number; w: number; h: number } }
+/** 보드 rect 정확값(D-1203-07 12-03 실측 = boardSize.test 표) */
+const VIEWS: View[] = [
+  { name: '390', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, board: { x: 35, y: 120, w: 320, h: 480 } },
+  { name: '1366', viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, board: { x: 363, y: 72, w: 320, h: 480 } },
+  { name: '1440', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, board: { x: 320, y: 72, w: 480, h: 720 } },
+]
+const IDS = QUICK ? ['1-1'] : ['1-1', '1-3', '2-5']
+const CLEAR_IDS = new Set(['1-1', '1-3'])
+const level = (id: string) => (LEVELS as LevelDef[]).find((l) => l.id === id)!
+
+const MUT_CSS: Record<string, string> = {
+  board: '.sl-spill[data-desk] .sl-sp-line{height:29px!important}',
+  header: '.sl-sp-hdr{height:auto!important;min-height:60px!important}',
+  scroll: 'html,body{overflow-x:hidden!important}.sl-sp-stage::after{content:"";position:absolute;left:0;top:0;width:2000px;height:1px}',
+}
+
+// ---------- 결과 모음 ----------
+const results: { n: number; state: State; name: string; ok: boolean; detail: string }[] = []
+const fails: string[] = []
+const xpass = new Set<number>()
+const xfailSeen = new Set<number>()
+const check = (n: number, name: string, ok: boolean, detail = '', force?: State) => {
+  const state = force ?? STATE.get(n) ?? 'on'
+  results.push({ n, state, name, ok, detail })
+  const tag = ok ? (state === 'xfail' ? 'XPASS' : 'OK   ') : state === 'xfail' ? 'xfail' : 'FAIL '
+  console.log(`${tag} [${n}] ${name}${detail ? ' — ' + detail : ''}`)
+  if (state === 'xfail') (ok ? xpass : xfailSeen).add(n)
+  if (!ok && state !== 'xfail') fails.push(`[${n}] ${name} ${detail}`)
+}
+
+// ---------- 7: W1 <main> 단어 수(서버 HTML — 브라우저 없이) ----------
+const w1 = readdirSync(join(OUT, 'play'))
+  .filter((f) => /^1-\d+\.html$/.test(f))
+  .map((f) => `/play/${f.replace(/\.html$/, '')}`)
+  .filter((p) => isW1Level(p))
+  .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+check(7, `W1 레벨 HTML ${w1.length}개 찾음`, w1.length >= 9, w1.join(' '))
+for (const p of w1) {
+  let html = readFileSync(join(OUT, `${p.slice(1)}.html`), 'utf8')
+  if (MUTATE === 'words') html = html.replace(/<p[\s>][\s\S]*?<\/p>/g, '')
+  const n = (words(mainText(html)) as string[]).length
+  const floor: number = w1MinFor(p)
+  // 12-03 main에서 이미 320 미만인 판(thin.mjs W1_FLOOR)은 바닥(래칫)을 켜고, 320은 xfail(PR3이 채운다)
+  check(7, `${p} <main> ≥${floor}단어`, n >= floor, `${n}`)
+  if (floor < THIN.w1Min) check(7, `${p} <main> ≥${THIN.w1Min}단어(PR3)`, n >= THIN.w1Min, `${n}`, 'xfail')
+}
+
+const srv = await serve(OUT, 0, { api: 'none' })
+const BASE: string = srv.base
+const browser = await launch()
+console.log(`base ${BASE} (out ${OUT})${MUTATE ? ` [mutate ${MUTATE}]` : ''}`)
+
+async function open(view: View, path: string) {
+  const { name: _n, board: _b, ...ctxOpt } = view
+  const ctx = await browser.newContext(ctxOpt)
+  await ctx.route(BLOCK, (r: { abort(): Promise<void> }) => r.abort())
+  // tsx(esbuild keepNames)가 evaluate 함수에 __name(...)을 끼워 넣는다 — 페이지에 같은 이름을 둔다
+  await ctx.addInitScript({ content: 'window.__name = (f) => f' })
+  await ctx.addInitScript(() => {
+    try {
+      localStorage.setItem('spill.v1.sound', '0')
+    } catch {}
+  })
+  if (MUT_CSS[MUTATE]) {
+    await ctx.addInitScript((c: string) => {
+      addEventListener('DOMContentLoaded', () => {
+        const s = document.createElement('style')
+        s.textContent = c
+        document.head.appendChild(s)
+      })
+    }, MUT_CSS[MUTATE])
+  }
+  const page = await ctx.newPage()
+  await page.clock.install({ time: new Date('2026-12-03T00:00:00Z') })
+  await page.goto(BASE + path, { waitUntil: 'load' })
+  await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
+  await page.clock.runFor(3000)
+  return { ctx, page }
+}
+
+async function until(page: any, fn: string, step = 500, max = 120_000) {
+  for (let t = 0; t < max; t += step) {
+    if (await page.evaluate(fn)) return true
+    await page.clock.runFor(step)
+  }
+  return false
+}
+const runLabel = `document.querySelector('[data-spill-run]')?.innerText.trim()`
+const clearedJs = `!!document.querySelector('.sl-spill [data-state="clear"]') || ${runLabel} === 'Next' || !!document.querySelector('[role=dialog]')`
+
+/** dev 해답의 dig·line을 마우스 끌기로 놓는다(message-line-e2e와 같은 방식) */
+async function playDev(page: any, def: LevelDef) {
+  const ov = page.locator('[data-spill-board] canvas').last()
+  const q = await ov.boundingBox()
+  const px = (tx: number, ty: number) => [q.x + ((tx + 0.5) / 40) * q.width, q.y + ((ty + 0.5) / 60) * q.height]
+  for (const a of (def.dev ?? []).filter((x) => x[1] === 'dig' || x[1] === 'line')) {
+    const [ax, ay] = px(a[2] as number, a[3] as number)
+    const [bx, by] = px(a[4] as number, a[5] as number)
+    await page.mouse.move(ax, ay)
+    await page.mouse.down()
+    for (let i = 1; i <= 8; i++) await page.mouse.move(ax + ((bx - ax) * i) / 8, ay + ((by - ay) * i) / 8)
+    await page.mouse.up()
+    await page.clock.runFor(200)
+  }
+}
+
+/** 한 상태의 원자료 — 단언은 이 값으로만 판정한다(PR2·3 전후 비교용으로 JSON에 그대로 남긴다) */
+async function measure(page: any) {
+  return page.evaluate(() => {
+    const scope = (document.querySelector('main') ?? document.body) as HTMLElement
+    const vis = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      if (r.width === 0 || r.height === 0) return false
+      if (typeof (el as any).checkVisibility === 'function' && !(el as any).checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false
+      return !el.closest('[hidden],[inert],[aria-hidden="true"]')
+    }
+    // 1·2·5: 보이는 글자 노드
+    const sizes: Record<string, number> = {}
+    const mono: string[] = []
+    const par: string[] = []
+    const walk = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT)
+    const spMain = document.querySelector('.sl-sp-main')
+    while (walk.nextNode()) {
+      const t = walk.currentNode as Text
+      const el = t.parentElement
+      const txt = (t.textContent ?? '').trim()
+      if (!el || !txt || !vis(el)) continue
+      const rg = document.createRange()
+      rg.selectNodeContents(t)
+      const rr = rg.getBoundingClientRect()
+      if (rr.width === 0 || rr.height === 0) continue
+      const cs = getComputedStyle(el)
+      const fs = String(Math.round(parseFloat(cs.fontSize) * 100) / 100)
+      sizes[fs] = (sizes[fs] ?? 0) + 1
+      if (/JetBrains/i.test(cs.fontFamily.split(',')[0])) mono.push(txt)
+      if (spMain?.contains(el) && /\bpar\b/i.test(txt)) par.push(txt)
+    }
+    const h1 = document.querySelector('h1')
+    const h1Size = h1 ? parseFloat(getComputedStyle(h1).fontSize) : 0
+    // 3·4·8: 보이는 버튼
+    // 버튼 = button·role=button + 버튼 모양 링크(결과 판 Next = a.sl-rs-go[data-rs-next])
+    const btns = [...document.querySelectorAll('button, [role=button], a[data-rs-next]')].filter(vis).map((b) => {
+      const r = b.getBoundingClientRect()
+      const cs = getComputedStyle(b)
+      const rad = (v: string) => (v.endsWith('%') ? (parseFloat(v) / 100) * Math.min(r.width, r.height) : parseFloat(v) || 0)
+      const radius = Math.min(rad(cs.borderTopLeftRadius), rad(cs.borderTopRightRadius), rad(cs.borderBottomLeftRadius), rad(cs.borderBottomRightRadius))
+      const shadow = cs.boxShadow === 'none' ? 0 : cs.boxShadow.split(/,(?![^(]*\))/).length
+      const name = (b.getAttribute('aria-label') || (b as HTMLElement).innerText || '').trim().replace(/\s+/g, ' ')
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      const hit = cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight ? document.elementFromPoint(cx, cy) : null
+      return { name, next: b.hasAttribute('data-rs-next') || /^Next\b/.test(name), cls: String((b as HTMLElement).className || ''), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, radius: Math.round(radius * 10) / 10, shadow, self: !!hit && (hit === b || b.contains(hit)) }
+    })
+    // 6: aside 문장
+    const aside = document.querySelector('.sl-sp-aside') as HTMLElement | null
+    const sentences = (aside?.innerText ?? '')
+      .split(/\n+|(?<=[.!?])\s+/)
+      .map((s) => s.toLowerCase().replace(/[.,;:!?'"’]/g, '').replace(/\s+/g, ' ').trim()) // asideDup.test.tsx와 같은 비교 규칙
+      .filter((s) => s.split(' ').length >= 3)
+    const dupSentences = [...new Set(sentences.filter((s, i) => sentences.indexOf(s) !== i))]
+    // 8: 별(결과 판)
+    const stars = [...document.querySelectorAll('.sl-rs-plate, [class*="sl-rs-star"]')].filter(vis).length
+    // 9: 보드·가로 스크롤(문서·body·main·스필 루트 — overflow-x:hidden으로 숨긴 넘침도 잡는다)
+    const boardEl = document.querySelector('[data-spill-board]') as HTMLElement | null
+    const board = boardEl?.getBoundingClientRect().toJSON() ?? null
+    // 변환 전 레이아웃 크기 — 390 클리어는 결과 시트 때문에 보드를 transform으로 줄여 보여 준다(기존 동작, 예산과 무관)
+    const boardLayout = boardEl ? { w: boardEl.offsetWidth, h: boardEl.offsetHeight } : null
+    // 그린 높이 = 예산(board-size-e2e와 같은 단언): chrome.ts가 인라인으로 내린 높이와 실제 높이
+    const budget = (s: string) => {
+      const e = document.querySelector(s) as HTMLElement | null
+      return e ? { h: e.getBoundingClientRect().height, budget: parseFloat(e.style.height || 'NaN') } : null
+    }
+    const lineBudget = budget('.sl-sp-line')
+    const toolsBudget = budget('.sl-sp-tools')
+    const cw = document.documentElement.clientWidth
+    const scrollers = (['html', 'body', 'main', '.sl-spill', '.sl-sp-main', '.sl-sp-stage'] as const)
+      .map((s) => [s, document.querySelector(s)] as const)
+      .filter(([, e]) => !!e)
+      .map(([s, e]) => ({ s, sw: e!.scrollWidth, cw: e!.clientWidth }))
+    const hscroll = scrollers.filter((x) => x.sw > Math.max(x.cw, x.s === 'html' || x.s === 'body' ? cw : x.cw) + 1).map((x) => `${x.s} ${x.sw}/${x.cw}`)
+    return { sizes, h1Size, h1Text: h1?.textContent ?? '', mono, par, btns, dupSentences, stars, board, boardLayout, lineBudget, toolsBudget, hscroll, docScroll: { sw: document.documentElement.scrollWidth, cw } }
+  })
+}
+
+const NUMERIC = /^[\d\s.,/:×x%+−-]*s?$/
+const ALLOWED = new Set(['12', '14', '17', '24'])
+type M = Awaited<ReturnType<typeof measure>>
+const raw: Record<string, M> = {}
+
+function judge(view: View, id: string, st: string, m: M) {
+  const tag = `${view.name} ${id} ${st}`
+  raw[tag] = m
+  const bad = Object.keys(m.sizes).filter((s) => !ALLOWED.has(s))
+  check(1, `${tag} 글자 단 ⊆ {12,14,17,24}·h1 ≥22`, bad.length === 0 && m.h1Size >= 22, `단 ${Object.keys(m.sizes).sort((a, b) => +a - +b).join('/')} (${Object.keys(m.sizes).length}단) · h1 ${m.h1Size}`)
+  const monoBad = m.mono.filter((t: string) => !NUMERIC.test(t))
+  check(2, `${tag} mono 글자 = 숫자만`, monoBad.length === 0, monoBad.slice(0, 6).join(' | '))
+  const shapeBad = m.btns.filter((b: M['btns'][number]) => {
+    const round = Math.abs(b.w - b.h) < 1 && b.w >= 44 && b.radius >= b.h / 2 - 0.5
+    const pill = b.w > b.h && b.radius >= b.h / 2 - 0.5
+    return !(round || pill) || b.shadow > 1
+  })
+  check(3, `${tag} 버튼 원형·pill뿐, 그림자 ≤1층`, shapeBad.length === 0, `${shapeBad.length}/${m.btns.length}: ` + shapeBad.slice(0, 5).map((b: M['btns'][number]) => `${b.name || b.cls} ${b.w}×${b.h} r${b.radius} sh${b.shadow}`).join(', '))
+  const first = m.btns.map((b: M['btns'][number]) => b.name.split(/[\s,(·]/)[0]).filter(Boolean)
+  const dup = [...new Set(first.filter((n: string, i: number) => first.indexOf(n) !== i))]
+  check(4, `${tag} 버튼 이름 첫 단어 중복 0`, dup.length === 0, dup.join(', '))
+  check(5, `${tag} .sl-sp-main 'par' 가시 노드 = 1`, m.par.length === 1, `${m.par.length}: ${m.par.slice(0, 4).join(' | ')}`)
+  check(6, `${tag} aside 문장 중복 0`, m.dupSentences.length === 0, m.dupSentences.slice(0, 3).join(' | '))
+  const b = m.board
+  const near = (a: number, e: number) => Math.abs(a - e) < 0.5
+  if (st === '클리어') {
+    const L = m.boardLayout
+    check(9, `${tag} 보드 레이아웃 ${view.board.w}×${view.board.h}(변환 전)`, !!L && near(L.w, view.board.w) && near(L.h, view.board.h), L ? `${L.w}×${L.h} · 보이는 rect (${b?.x.toFixed(1)},${b?.y.toFixed(1)}) ${b?.width.toFixed(1)}×${b?.height.toFixed(1)}` : '보드 없음')
+  } else check(9, `${tag} 보드 rect (${view.board.x},${view.board.y}) ${view.board.w}×${view.board.h}`, !!b && near(b.x, view.board.x) && near(b.y, view.board.y) && near(b.width, view.board.w) && near(b.height, view.board.h), b ? `(${b.x},${b.y}) ${b.width}×${b.height}` : '보드 없음')
+  check(9, `${tag} 숨은 가로 스크롤 0`, m.hscroll.length === 0, m.hscroll.join(', '))
+  const lb = m.lineBudget
+  const tb = m.toolsBudget
+  if (st !== '클리어') check(9, `${tag} 진행 줄·도구 줄 높이 = chrome.ts 예산`, !!lb && !!tb && near(lb.h, lb.budget) && near(tb.h, tb.budget), `line ${lb?.h}/${lb?.budget} tools ${tb?.h}/${tb?.budget}`)
+}
+
+async function shot(page: any, name: string) {
+  if (!SHOTS) return
+  await page.waitForTimeout(450) // 글자 나타남(opacity 160ms)은 실제 시간 — 캡처 전에 끝나게
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true, animations: 'disabled', caret: 'hide' })
+}
+
+for (const view of VIEWS) {
+  for (const id of IDS) {
+    const def = level(id)
+    // 준비
+    {
+      const { ctx, page } = await open(view, `/play/${id}`)
+      judge(view, id, '준비', await measure(page))
+      if (id === '1-3') {
+        await shot(page, `${view.name}-s1-1-3-ready`)
+        const dig = page.locator('button.sl-sp-verb', { hasText: /Dig/ }).first()
+        if (await dig.count()) {
+          await dig.click()
+          await page.clock.runFor(300)
+        }
+        await shot(page, `${view.name}-s6-1-3-dig`)
+      }
+      // 실패: 수 없이 Run
+      await page.locator('[data-spill-run]').click()
+      const failed = await until(page, `${runLabel} === 'Retry'`, 500, 90_000)
+      if (!failed) check(0, `${view.name} ${id} 수 없이 Run → 실패 도달`, false)
+      await page.clock.runFor(600)
+      judge(view, id, '실패', await measure(page))
+      if (id === '1-3') await shot(page, `${view.name}-s2-1-3-fail`)
+      if (id === '2-5') await shot(page, `${view.name}-s3-2-5-fail`)
+      await ctx.close()
+    }
+    // 클리어(dev 해답)
+    if (CLEAR_IDS.has(id)) {
+      const { ctx, page } = await open(view, `/play/${id}`)
+      await playDev(page, def)
+      await page.locator('[data-spill-run]').click()
+      const cleared = await until(page, clearedJs, 500, 90_000)
+      if (!cleared) check(0, `${view.name} ${id} dev 해답 → 클리어 도달`, false)
+      await page.clock.runFor(1500)
+      const m = await measure(page)
+      judge(view, id, '클리어', m)
+      if (id === '1-1') {
+        const next = m.btns.filter((b: M['btns'][number]) => b.next)
+        check(8, `${view.name} 1-1 클리어: 별 보임·Next 1개·elementFromPoint = Next`, m.stars > 0 && next.length === 1 && next[0].self, `별 ${m.stars} · Next ${next.length}(${next.map((b: M['btns'][number]) => `${b.cls} self=${b.self}`).join(', ')})`)
+      }
+      await shot(page, `${view.name}-s${id === '1-1' ? '4' : '5'}-${id}-clear`)
+      await ctx.close()
+    }
+  }
+}
+
+await browser.close()
+srv.close()
+
+const summary = ASSERTIONS.map((a) => {
+  const rs = results.filter((r) => r.n === a.n)
+  const ok = rs.filter((r) => r.ok).length
+  return { ...a, ok, total: rs.length }
+})
+console.log('\n단언 요약(#227 수락 기준):')
+for (const s of summary)
+  console.log(`  [${s.n}] ${s.state.padEnd(9)} ${s.total ? `${s.ok}/${s.total}` : '-'.padStart(3)}  ${s.title}${s.pr ? ` (${s.pr})` : ''}${s.where ? ` — ${s.where}` : ''}`)
+if (xpass.size) console.log(`XPASS(통과했는데 xfail): ${[...xpass].map((n) => `[${n}]`).join(' ')} — 모든 행이 통과면 그 PR에서 on으로 켠다`)
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ base: BASE, out: OUT, mutate: MUTATE, summary, results, raw }, null, 1))
+const on = results.filter((r) => r.state === 'on')
+console.log(`\n켜진 단언 ${on.length - fails.length}/${on.length} OK · xfail 기록 ${results.filter((r) => r.state === 'xfail').length}행`)
+if (fails.length) {
+  console.log('실패:\n' + fails.map((f) => '  - ' + f).join('\n'))
+  process.exit(1)
+}
