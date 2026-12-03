@@ -15,7 +15,7 @@ import { spillReactionRules } from '@/content/learn/spill-reaction-rules'
 
 // learn-slot-5
 
-// learn-slot-6
+import { measuringPuzzleDifficulty } from '@/content/learn/measuring-puzzle-difficulty'
 
 export const ARTICLES: Article[] = [
   margolus,
@@ -33,7 +33,7 @@ export const ARTICLES: Article[] = [
 
   // learn-slot-5
 
-  // learn-slot-6
+  measuringPuzzleDifficulty,
 ]
 
 export function articleBySlug(slug: string): Article | undefined {
