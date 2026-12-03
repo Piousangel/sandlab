@@ -1,4 +1,4 @@
-export { SpillController, TICK_MS, MAX_FRAME_MS, FRAME_BUDGET_MS, CAP_SAMPLE_TICKS, capFor } from './controller'
+export { SpillController, TICK_MS, MAX_FRAME_MS, FRAME_BUDGET_MS, CAP_SAMPLE_TICKS, STALL_BOOST_TICKS, BOOST_SPEED, capFor } from './controller'
 export type { Phase, Speed, PlayState, PlayEvent, TargetView, ControllerOptions } from './controller'
 export { Attempt, MAX_ACTIONS, devActions, simulate } from './attempt'
 export type { PlayAction, RunResult, AttemptStatus, SimulateOptions } from './attempt'

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { LevelDef, Verb } from '@/lib/spill/level/define'
-import { SpillController, type PlayState } from '@/lib/spill/play/controller'
+import { BOOST_SPEED, SpillController, type PlayState, type Speed } from '@/lib/spill/play/controller'
 import { startAutoplay, startWatch } from '@/lib/spill/play/autoplay'
 import { gateWindowState } from '@/lib/spill/play/gatewin'
 import { checkAction, dropAnchor, hitGate, pointerToTile, snapLine, stampSize, type ActionInput, type CssRect } from '@/lib/spill/play/input'
@@ -27,6 +27,7 @@ import { trackEvent } from '@/lib/sand/gallery'
 import { failEvent, firstCluster, stuckEventFor } from '@/lib/spill/client/stuck'
 import { CAUSE_CODES, observeFail, type CauseLine } from '@/lib/spill/client/cause'
 import { coachView } from '@/lib/spill/client/coach'
+import { CoachGateContext } from '@/lib/spill/client/coachGate'
 import { currentUaClass } from '@/lib/sand/ua'
 import Hud from './Hud'
 import Tray, { RUN_CENTER_Y, TRAY_ROW } from './Tray'
@@ -619,6 +620,9 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const message = toastText ?? failText ?? hintText ?? (mode === 'autoplay' || mode === 'watch' ? 'Solution replay' : null)
   const canWatch = coach.canWatch
   const hintBtn = coach.hintButton && message === hintText ? coach.hintButton : null
+  // 설명 패널(LevelAside·DailyAside·본문)의 힌트·stuck 문(#187 ②) — 진행 줄과 같은 실패 수·연 단계를 쓴다
+  const gate = { pull: coach.pull, fails: s.fails, opened, openHint }
+  const gated = <CoachGateContext.Provider value={gate}>{children}</CoachGateContext.Provider>
   const dryRows = s.phase === 'failed' && cause ? cause.dry : []
   const gemTotal = s.gems.length
   const gemGot = s.gems.filter(Boolean).length
@@ -700,7 +704,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           stars={{ phase: s.phase, gemsGot: gemGot, gemTotal, moves: s.moves, ticks: s.tick, par: s.par ?? null }}
           progress={showMovesFor(level.id) ? { moves: s.moves, par: s.par, over: parts.movesOver || parts.timeOver } : null}
           message={message ? { text: message, tone: failText && message === failText ? 'fail' : 'info' } : null}
-          onWatch={canWatch && message === hintText ? watch : null}
+          // 헤더 Solution(#187 ①): 문 수치는 그대로(coach.ts) — 토스트가 잠깐 뜰 때 헤더 버튼이 깜박이지 않게 hintText 기준
+          onWatch={canWatch && hintText !== null ? watch : null}
           onHint={hintBtn ? { stage: hintBtn.stage, onOpen: () => openHint(hintBtn.stage) } : null}
           verbs={verbs}
           selected={selected}
@@ -712,7 +717,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           onUndo={() => ctl.undo()}
           onRetry={retry}
           onClearAll={clearAll}
-          speed={s.speed}
+          // #190: 진전 없음 부스트 중에는 실제로 도는 배속(4배, cap 이내)을 보인다 — 사용자 배속 s.speed는 그대로
+          speed={s.boost ? (Math.min(BOOST_SPEED, s.speedCap) as Speed) : s.speed}
           speedOn={(s.phase === 'run' || s.phase === 'paused') && s.speedCap > 1}
           onSpeed={speedUp}
           sound={sound}
@@ -751,7 +757,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
                 <li>{desc.par ?? 'No par for this level'}</li>
               </ul>
               {best > 0 && <p style={{ margin: '10px 0 0' }}>Your best: {best} of 3 stars</p>}
-              {children}
+              {gated}
             </>
           }
         />
@@ -871,7 +877,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
         {best > 0 && (
           <p style={{ margin: '10px 0 0', color: K.accentText }}>Your best: {starRow(best)}</p>
         )}
-        {children}
+        {gated}
       </aside>
     </div>
   )
