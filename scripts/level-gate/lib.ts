@@ -9,7 +9,8 @@ import type { LevelNote } from '../../src/content/level-notes'
 import type { CheckRow } from '../qa/blind/record'
 import { LIMITS, isLevelPage, jaccard, mainText, shingles, words } from '../checks/thin.mjs'
 
-export type Verdict = 'PASS' | 'FAIL' | 'INFO' | 'PENDING' | 'N/A'
+/** WARN = 경고만(판정·exit 불변, D-1203-14 첫 프레임 시각) */
+export type Verdict = 'PASS' | 'FAIL' | 'INFO' | 'PENDING' | 'N/A' | 'WARN'
 export interface GateRow {
   layer: string
   item: string
@@ -52,12 +53,76 @@ function needOf(id: string, tier: Tier): string {
   return `rules.ts ${tier} · ${id}`
 }
 
-/** PR 본문용 수치 한 줄(par·M1·M2·M3·decoy·이웃·ablation·클러스터) */
-export function numbersTable(m: LevelMetrics): string {
-  const out = ['| par | M1 par−1 | M2 무작위 | M3 knower | decoy(등록·par 안 클리어) | 이웃 1칸 | ablation | 클러스터 | 순서 | 3★ | sims |', '|---|---|---|---|---|---|---|---|---|---|---|']
+/** PR 본문용 수치 한 줄(par·M1·M2·M3·decoy·함정별 원인 코드·이웃·ablation·클러스터) */
+export function numbersTable(m: LevelMetrics, causes: readonly CauseRun[] = []): string {
+  const out = ['| par | M1 par−1 | M2 무작위 | M3 knower | decoy(등록·par 안 클리어) | 함정별 원인 코드(탭 없음/탭 0) | 이웃 1칸 | ablation | 클러스터 | 순서 | 3★ | sims |', '|---|---|---|---|---|---|---|---|---|---|---|---|']
   const decoys = m.decoys.length ? m.decoys.map((d) => `${d.plan}: ${d.parClears}/${d.tried}${d.exhaustive ? '' : '(표본)'}`).join('<br>') : '—'
-  out.push(`| ${m.par} | ${m.shorter.clears}/${m.shorter.tried}${m.shorter.exhaustive ? ' 전수' : ' 표본'} | ${m.random.clears}/${m.random.n} = ${pct(m.random.clears, m.random.n)}${m.random.exhaustive ? ' 전수' : ''} | ${m.knower ? `${m.knower.clears}/${m.knower.n} = ${pct(m.knower.clears, m.knower.n)}` : 'null'} | ${decoys} | ${m.neighbor.clears}/${m.neighbor.n} | ${m.ablation.clears}/${m.ablation.n} | ${m.clusters} | ${m.order} | ${m.threeStar ? 'Y' : 'N'} | ${m.sims} |`)
+  out.push(`| ${m.par} | ${m.shorter.clears}/${m.shorter.tried}${m.shorter.exhaustive ? ' 전수' : ' 표본'} | ${m.random.clears}/${m.random.n} = ${pct(m.random.clears, m.random.n)}${m.random.exhaustive ? ' 전수' : ''} | ${m.knower ? `${m.knower.clears}/${m.knower.n} = ${pct(m.knower.clears, m.knower.n)}` : 'null'} | ${decoys} | ${decoyCauseCell(causes)} | ${m.neighbor.clears}/${m.neighbor.n} | ${m.ablation.clears}/${m.ablation.n} | ${m.clusters} | ${m.order} | ${m.threeStar ? 'Y' : 'N'} | ${m.sims} |`)
   return out.join('\n')
+}
+
+// ───────────── 등록 함정 원인 코드(#263, D-1203-14) ─────────────
+/** 등록 함정 한 런(causes.ts decoyCauseRuns) */
+export interface CauseRun {
+  /** T1·T2…(등록 순서) 또는 참고 런 이름(무행동·탭만) */
+  label: string
+  plan: string
+  /** 'none' = 탭 없음, '0' = 탭 가능한 문 전부 틱 0 */
+  tap: 'none' | '0'
+  /** 종류 수에 넣는가(등록 함정 런만) */
+  counted: boolean
+  cleared: boolean
+  /** cause.ts FailCause(새 코드가 붙어도 스크립트를 고치지 않게 문자열로 받는다) */
+  cause: string | null
+  text: string | null
+  /** 설치가 거절된 수(정의 오류) */
+  illegal: number
+}
+
+/** 원인 코드 ≥2종 FAIL 적용 시작 판(D-1203-14 엔지니어링 조건: 2-9부터, 기존 판 소급 없음) */
+export const CAUSE_GATE_FROM = '2-9'
+export const CAUSE_KINDS_MIN = 2
+
+const worldNo = (id: string): [number, number] | null => {
+  const m = /^(\d+)-(\d+)$/.exec(id)
+  return m ? [Number(m[1]), Number(m[2])] : null
+}
+/** id가 2-9 이후인가. 'w-n' 꼴이 아니면(새 판·픽스처) 적용한다 */
+export function causeGateApplies(id: string): boolean {
+  const a = worldNo(id)
+  const b = worldNo(CAUSE_GATE_FROM)!
+  return !a || a[0] > b[0] || (a[0] === b[0] && a[1] >= b[1])
+}
+
+const runOut = (r: CauseRun) => (r.cleared ? '클리어' : (r.cause ?? '끝나지 않음'))
+/** 수치 표 칸: T1 bad / bad-pool<br>T2 … */
+export function decoyCauseCell(runs: readonly CauseRun[]): string {
+  const byLabel = new Map<string, CauseRun[]>()
+  for (const r of runs) if (r.counted) byLabel.set(r.label, [...(byLabel.get(r.label) ?? []), r])
+  return byLabel.size ? [...byLabel].map(([l, rs]) => `${l} ${rs.map(runOut).join(' / ')}`).join('<br>') : '—'
+}
+
+/**
+ * '등록 함정 원인 코드 종류 ≥2'(D-1203-14) — 등록 함정 × (탭 없음/탭 0) 실패 런의 원인 코드 종류.
+ * 원인이 한 종류면 원인 일치(대리 발화 ↔ data-cause)가 거짓 양성으로 통과한다. 2-9부터 FAIL, 그 전 판은 INFO.
+ */
+export function causeRows(id: string, runs: readonly CauseRun[]): GateRow[] {
+  const applies = causeGateApplies(id)
+  const counted = runs.filter((r) => r.counted)
+  const kinds = [...new Set(counted.filter((r) => !r.cleared && r.cause).map((r) => r.cause!))]
+  const ok = kinds.length >= CAUSE_KINDS_MIN
+  const per = counted.map((r) => `${r.label}${r.tap === '0' ? '+탭0' : ''} ${runOut(r)}`).join(', ')
+  const ref = runs.filter((r) => !r.counted).map((r) => `${r.label} ${runOut(r)}`).join(', ')
+  const illegal = counted.reduce((a, r) => a + r.illegal, 0)
+  const rows: GateRow[] = [{
+    layer: '(a) 함정 원인',
+    item: '등록 함정 원인 코드 종류',
+    need: `≥${CAUSE_KINDS_MIN}종 — 등록 함정 × (탭 없음/탭 0), cause.ts failCause (D-1203-14, ${CAUSE_GATE_FROM}부터 FAIL)`,
+    got: `${kinds.length}종${kinds.length ? ` (${kinds.join('·')})` : ''}${counted.length ? ` — ${per}` : ' — 등록 함정 0개'}${ref ? ` · 참고 ${ref}` : ''}${applies ? '' : ` · ${CAUSE_GATE_FROM} 전 판: 기록만`}`,
+    verdict: applies ? (ok ? 'PASS' : 'FAIL') : 'INFO',
+  }]
+  if (illegal) rows.push({ layer: '(a) 함정 원인', item: '함정 수 설치', need: '등록 함정의 첫 수가 놓인다', got: `거절 ${illegal}수`, verdict: applies ? 'FAIL' : 'INFO' })
+  return rows
 }
 
 /** level-notes.test.ts '수치 문장 속 숫자' 대조와 같은 규칙 */
@@ -193,7 +258,7 @@ export function overall(rows: readonly GateRow[]): 'PASS' | 'FAIL' | 'PENDING' {
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ')
 export function renderRows(rows: readonly GateRow[]): string {
   const out = ['| 층 | 항목 | 기준 | 값 | 판정 |', '|---|---|---|---|---|']
-  for (const r of rows) out.push(`| ${cell(r.layer)} | ${cell(r.item)} | ${cell(r.need)} | ${cell(r.got)} | ${r.verdict === 'FAIL' ? '**FAIL**' : r.verdict} |`)
+  for (const r of rows) out.push(`| ${cell(r.layer)} | ${cell(r.item)} | ${cell(r.need)} | ${cell(r.got)} | ${r.verdict === 'FAIL' ? '**FAIL**' : r.verdict === 'WARN' ? '**경고**' : r.verdict} |`)
   return out.join('\n')
 }
 
