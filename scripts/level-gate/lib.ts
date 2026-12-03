@@ -1,0 +1,244 @@
+/**
+ * 레벨 관문(#257, D-1203-12) — 판정·표 만들기 순수 함수. 시뮬·빌드·브라우저를 돌리지 않으므로 vitest unit에서 돈다.
+ * 실행은 gate.mts. 기준 수치는 새로 만들지 않는다: 솔버 = src/lib/spill/difficulty/rules.ts(judge.ts 그대로),
+ * 콘텐츠 = scripts/checks/thin.mjs(LIMITS·단어·shingle·Jaccard 그대로), 대리 = D-1203-12 (b)·D-1203-10 분모.
+ */
+import { judgeLevel, judgeShares, type LevelMetrics } from '../../src/lib/spill/difficulty/judge'
+import { TIERS, type Tier } from '../../src/lib/spill/difficulty/rules'
+import type { LevelNote } from '../../src/content/level-notes'
+import type { CheckRow } from '../qa/blind/record'
+import { LIMITS, isLevelPage, jaccard, mainText, shingles, words } from '../checks/thin.mjs'
+
+export type Verdict = 'PASS' | 'FAIL' | 'INFO' | 'PENDING' | 'N/A'
+export interface GateRow {
+  layer: string
+  item: string
+  need: string
+  got: string
+  verdict: Verdict
+}
+
+/** D-1203-12 (a): '머리 쓰는 판'은 mid 이상. 선언 등급이 더 높으면 그 등급으로 본다. */
+export function gateTier(declared: Tier, as?: Tier): Tier {
+  if (as) return as
+  return TIERS.indexOf(declared) >= TIERS.indexOf('mid') ? declared : 'mid'
+}
+
+const pct = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : '—')
+
+/**
+ * (a) 솔버 — `pnpm spill:difficulty <id> --as <tier>`와 같은 판정(legacy 면제 없이 새 판 기준) + 판 묶음 decoy 비율 + knower 실측.
+ * others: 같은 리포트의 다른 판(판 묶음 decoy 비율 계산용).
+ */
+export function solverRows(m: LevelMetrics, tier: Tier, others: readonly LevelMetrics[], fresh: boolean): GateRow[] {
+  const judged = { ...m, tier, legacy: false }
+  const v = judgeLevel(judged)
+  const rows: GateRow[] = []
+  const L = `(a) 솔버 ${tier}`
+  rows.push({ layer: L, item: 'difficulty.json 최신', need: 'lh·SIM_VERSION 일치(level-notes 수치 대조의 근거)', got: fresh ? `lh ${m.lh}` : `낡음/없음 — 이번 값은 새로 잰 것(pnpm spill:difficulty ${m.id} 후 커밋)`, verdict: fresh ? 'PASS' : 'FAIL' })
+  for (const c of v.checks) rows.push({ layer: L, item: c.id, need: needOf(c.id, tier), got: c.detail, verdict: c.pass ? 'PASS' : 'FAIL' })
+  // D-1203-12: 새 판은 knower 실측(null 금지) — judgeLevel이 mid 이상이면 이미 'not declared'로 FAIL을 낸다. intro로 볼 때도 막는다.
+  if (!v.checks.some((c) => c.id === 'knower'))
+    rows.push({ layer: L, item: 'knower', need: `실측(null 금지, D-1203-12)`, got: m.knower ? `${m.knower.clears}/${m.knower.n}` : 'null', verdict: m.knower && m.knower.n > 0 ? 'PASS' : 'FAIL' })
+  const pool = [...others.filter((o) => o.id !== m.id && !o.legacy), judged]
+  const share = judgeShares(pool).find((s) => s.tier === tier)
+  if (share) rows.push({ layer: L, item: 'decoy 비율(판 묶음)', need: `이 판 포함 ${tier} 판 중 decoy 있는 판`, got: share.detail, verdict: share.pass ? 'PASS' : 'FAIL' })
+  if (!m.decoys.length) rows.push({ layer: L, item: 'decoy 등록', need: '등록 decoy 첫 직관 수 실패(D-1203-12)', got: '등록 decoy 0개', verdict: tier === 'intro' ? 'INFO' : 'FAIL' })
+  rows.push({ layer: L, item: 'M2 ≤2% (기록 지표)', need: '설계 목표, 관문 아님', got: `${m.random.clears}/${m.random.n} = ${pct(m.random.clears, m.random.n)}`, verdict: 'INFO' })
+  return rows
+}
+
+function needOf(id: string, tier: Tier): string {
+  return `rules.ts ${tier} · ${id}`
+}
+
+/** PR 본문용 수치 한 줄(par·M1·M2·M3·decoy·이웃·ablation·클러스터) */
+export function numbersTable(m: LevelMetrics): string {
+  const out = ['| par | M1 par−1 | M2 무작위 | M3 knower | decoy(등록·par 안 클리어) | 이웃 1칸 | ablation | 클러스터 | 순서 | 3★ | sims |', '|---|---|---|---|---|---|---|---|---|---|---|']
+  const decoys = m.decoys.length ? m.decoys.map((d) => `${d.plan}: ${d.parClears}/${d.tried}${d.exhaustive ? '' : '(표본)'}`).join('<br>') : '—'
+  out.push(`| ${m.par} | ${m.shorter.clears}/${m.shorter.tried}${m.shorter.exhaustive ? ' 전수' : ' 표본'} | ${m.random.clears}/${m.random.n} = ${pct(m.random.clears, m.random.n)}${m.random.exhaustive ? ' 전수' : ''} | ${m.knower ? `${m.knower.clears}/${m.knower.n} = ${pct(m.knower.clears, m.knower.n)}` : 'null'} | ${decoys} | ${m.neighbor.clears}/${m.neighbor.n} | ${m.ablation.clears}/${m.ablation.n} | ${m.clusters} | ${m.order} | ${m.threeStar ? 'Y' : 'N'} | ${m.sims} |`)
+  return out.join('\n')
+}
+
+/** level-notes.test.ts '수치 문장 속 숫자' 대조와 같은 규칙 */
+const nums = (s: string) => new Set((s.match(/\d[\d,]*(\.\d+)?/g) ?? []).map((x) => x.replace(/,/g, '')))
+function expectedNums(stat: string, m: LevelMetrics): number[] {
+  switch (stat) {
+    case 'random': return [m.random.n, m.random.clears]
+    case 'neighbor': return [m.neighbor.n, m.neighbor.clears]
+    case 'shorter': return [m.shorter.tried, m.shorter.clears]
+    case 'ablation': return [m.ablation.n, m.ablation.clears]
+    case 'clusters': return [m.clusters]
+    default: return []
+  }
+}
+const wc = (s: string) => s.split(/\s+/).filter(Boolean).length
+
+/**
+ * 콘텐츠 — 판 고유 Notes(D-1203-12 2-9부터: 함정 첫 수·솔버 수치·첫 실패 설명). 빌드 없이 LEVEL_NOTES를 본다.
+ * designRequired: level-notes.test.ts DESIGN_REQUIRED(여기 있어야 vitest가 매 PR 지킨다).
+ */
+export function notesRows(id: string, notes: Record<string, LevelNote>, m: LevelMetrics | null, designRequired: readonly string[]): GateRow[] {
+  const L = '콘텐츠 Notes'
+  const n = notes[id]
+  if (!n) return [{ layer: L, item: '노트', need: 'LEVEL_NOTES에 항목', got: '없음', verdict: 'FAIL' }]
+  const rows: GateRow[] = []
+  const d = n.design
+  rows.push({ layer: L, item: '설계 노트(design)', need: '함정 첫 수·첫 실패 자리·원리 각 ≥15단어, 수치 3종', got: d ? `trap ${wc(d.trap)} · failSite ${wc(d.failSite)} · rule ${wc(d.rule)}단어 · 수치 ${new Set(d.numbers.map((x) => x.stat)).size}종` : '없음', verdict: d && [d.trap, d.failSite, d.rule].every((t) => wc(t) >= 15) && new Set(d.numbers.map((x) => x.stat)).size === 3 && d.numbers.length === 3 ? 'PASS' : 'FAIL' })
+  if (d && m) {
+    const miss: string[] = []
+    for (const { stat, text } of d.numbers) for (const v of expectedNums(stat, m)) if (!nums(text).has(String(v))) miss.push(`${stat} ${v}`)
+    rows.push({ layer: L, item: 'Notes 수치 = difficulty', need: '문장 속 숫자가 리포트와 같다', got: miss.length ? `없음: ${miss.join(', ')}` : '일치', verdict: miss.length ? 'FAIL' : 'PASS' })
+  }
+  // 고유: 이 판의 문장이 다른 판 노트와 같으면 틀 문장
+  const mine = [n.setup, n.principle, ...n.stuck, ...(d ? [d.trap, d.failSite, d.rule, ...d.numbers.map((x) => x.text)] : [])]
+  const dup: string[] = []
+  for (const [other, o] of Object.entries(notes)) {
+    if (other === id) continue
+    const theirs = new Set([o.setup, o.principle, ...o.stuck, ...(o.design ? [o.design.trap, o.design.failSite, o.design.rule, ...o.design.numbers.map((x) => x.text)] : [])])
+    for (const t of mine) if (theirs.has(t)) dup.push(`${other}: "${t.slice(0, 40)}…"`)
+  }
+  rows.push({ layer: L, item: '고유 문장', need: '다른 판 노트와 같은 문장 0', got: dup.length ? dup.join('; ') : '0', verdict: dup.length ? 'FAIL' : 'PASS' })
+  rows.push({ layer: L, item: 'DESIGN_REQUIRED 등록', need: 'level-notes.test.ts가 매 PR 지킨다', got: designRequired.includes(id) ? '있음' : '없음', verdict: designRequired.includes(id) ? 'PASS' : 'FAIL' })
+  return rows
+}
+
+/**
+ * 콘텐츠 — 빌드 HTML(`<main>` 단어 수·이웃 판 Jaccard). 셈은 check:thin과 같은 함수.
+ * pages: 레벨 화면(/play/<id>)들의 HTML. minWords: D-1203-12 ≥320.
+ */
+export function pageRows(id: string, pages: readonly { path: string; html: string | null }[], buildNote: string, minWords = LIMITS.w1Min): GateRow[] {
+  const L = '콘텐츠 빌드'
+  const me = pages.find((p) => p.path === `/play/${id}`)
+  if (!me?.html) return [{ layer: L, item: '<main> 단어', need: `≥${minWords}`, got: `빌드에 /play/${id} 없음 (${buildNote})`, verdict: 'FAIL' }]
+  const ws = words(mainText(me.html))
+  const sh = shingles(ws, LIMITS.shingle)
+  const js = pages
+    .filter((p) => p.path !== me.path && isLevelPage(p.path) && p.html)
+    .map((p) => ({ path: p.path, j: jaccard(sh, shingles(words(mainText(p.html!)), LIMITS.shingle)) }))
+    .sort((a, b) => b.j - a.j)
+  const top = js[0]
+  return [
+    { layer: L, item: '<main> 단어', need: `≥${minWords} (D-1203-12)`, got: `${ws.length} (${buildNote})`, verdict: ws.length >= minWords ? 'PASS' : 'FAIL' },
+    { layer: L, item: '이웃 Jaccard 최대', need: `≤${LIMITS.jaccardFail} (5-단어 shingle, check:thin)`, got: top ? `${top.j.toFixed(3)} ↔ ${top.path}; 다음 ${js.slice(1, 3).map((x) => `${x.j.toFixed(3)} ${x.path}`).join(', ')}` : '비교할 판 없음', verdict: !top || top.j <= LIMITS.jaccardFail ? 'PASS' : 'FAIL' },
+  ]
+}
+
+/** 대리 한 세션 — check.mts의 CheckRow에서 목표 판 시도만, 기록 순서대로 */
+export interface BlindSession {
+  name: string
+  rows: CheckRow[]
+  /** 첫 실패 원인 일치(사람 판정, causes.json). null = 아직 */
+  causeMatch: boolean | null
+}
+
+export const RUN_CAP = 8
+export const targetRuns = (rows: readonly CheckRow[], id: string) => rows.filter((r) => r.level === id || r.level.startsWith(`${id}#`))
+const okClear = (r: CheckRow) => r.status === 'OK' && !!r.screen?.cleared
+
+/** 세션별 요약 — 첫 시도 클리어·8회 안 클리어·첫 실패 원인 코드 */
+export function sessionSummary(s: BlindSession, id: string) {
+  const runs = targetRuns(s.rows, id)
+  const first = runs[0]
+  const firstClear = !!first && okClear(first)
+  const clearAt = runs.slice(0, RUN_CAP).findIndex(okClear)
+  return {
+    name: s.name,
+    runs: runs.length,
+    firstClear,
+    clearedIn8: clearAt >= 0,
+    clearAt: clearAt >= 0 ? clearAt + 1 : null,
+    firstFailCause: first && !firstClear ? (first.integrity?.cause ?? first.rerun?.cause ?? null) : null,
+    inCauseDenominator: !!first && !firstClear && first.status !== 'WATCHED' && first.status !== 'ABANDONED',
+    bad: runs.filter((r) => r.status === 'MISMATCH' || r.status === 'NO-END').length,
+    watched: runs.filter((r) => r.status === 'WATCHED').length,
+    causeMatch: s.causeMatch,
+  }
+}
+
+/** (b) 캡처 대리 3명 — D-1203-12: 첫 시도 클리어 ≤1/3 · 8회 안 클리어 ≥2/3 · 원인 일치 ≥2/3(분모: 첫 시도 실패 대리, D-1203-10) */
+export function blindRows(sessions: readonly BlindSession[], id: string, want = 3): GateRow[] {
+  const L = '(b) 대리'
+  const s = sessions.map((x) => sessionSummary(x, id))
+  const n = s.length
+  const rows: GateRow[] = []
+  const played = s.filter((x) => x.runs > 0)
+  rows.push({ layer: L, item: '대리 수', need: `${want}명, 모두 이 판 실행`, got: `${played.length}/${n}명 실행${n !== want ? ` (세션 ${n}개)` : ''}`, verdict: n === want && played.length === n ? 'PASS' : 'FAIL' })
+  const bad = s.reduce((a, x) => a + x.bad, 0)
+  rows.push({ layer: L, item: '무결성(check.mts)', need: '불일치 0(있으면 그 시도 재실행)', got: `불일치 ${bad}`, verdict: bad ? 'FAIL' : 'PASS' })
+  const fc = s.filter((x) => x.firstClear).length
+  rows.push({ layer: L, item: '첫 시도 클리어', need: '≤1/3', got: `${fc}/${n} (${s.filter((x) => x.firstClear).map((x) => x.name).join(', ') || '없음'})`, verdict: n && fc * 3 <= n ? 'PASS' : 'FAIL' })
+  const c8 = s.filter((x) => x.clearedIn8).length
+  rows.push({ layer: L, item: `${RUN_CAP}회 안 클리어`, need: '≥2/3', got: `${c8}/${n} (${s.map((x) => `${x.name} ${x.clearAt ?? '✗'}`).join(', ')})`, verdict: n && c8 * 3 >= 2 * n ? 'PASS' : 'FAIL' })
+  const den = s.filter((x) => x.inCauseDenominator)
+  const judged = den.filter((x) => x.causeMatch !== null)
+  const yes = den.filter((x) => x.causeMatch === true).length
+  const detail = den.map((x) => `${x.name} ${x.firstFailCause ?? '?'}:${x.causeMatch === null ? '☐' : x.causeMatch ? 'Y' : 'N'}`).join(', ')
+  let verdict: Verdict
+  if (den.length < 2) verdict = 'N/A' // D-1203-10: 실패 대리 1명뿐이면 보조 기록, 판정에 쓰지 않는다
+  else if (judged.length < den.length) verdict = 'PENDING'
+  else verdict = yes * 3 >= 2 * den.length ? 'PASS' : 'FAIL'
+  rows.push({ layer: L, item: '원인 일치(첫 실패)', need: '≥2/3, 분모 = 첫 시도 실패 대리(D-1203-10)', got: `${yes}/${den.length}${den.length ? ` — ${detail}` : ''}${verdict === 'N/A' ? ' — 실패 대리 <2명: 보조 기록' : ''}${verdict === 'PENDING' ? ' — causes.json의 match를 채운다' : ''}`, verdict })
+  const w = s.reduce((a, x) => a + x.watched, 0)
+  if (w) rows.push({ layer: L, item: '해답 보기', need: '목표 판에서 누르지 않는다(brief)', got: `${w}회(재검증 제외)`, verdict: 'INFO' })
+  return rows
+}
+
+export function overall(rows: readonly GateRow[]): 'PASS' | 'FAIL' | 'PENDING' {
+  if (rows.some((r) => r.verdict === 'FAIL')) return 'FAIL'
+  if (rows.some((r) => r.verdict === 'PENDING')) return 'PENDING'
+  return 'PASS'
+}
+
+const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ')
+export function renderRows(rows: readonly GateRow[]): string {
+  const out = ['| 층 | 항목 | 기준 | 값 | 판정 |', '|---|---|---|---|---|']
+  for (const r of rows) out.push(`| ${cell(r.layer)} | ${cell(r.item)} | ${cell(r.need)} | ${cell(r.got)} | ${r.verdict === 'FAIL' ? '**FAIL**' : r.verdict} |`)
+  return out.join('\n')
+}
+
+/** M2 일괄 한 줄 */
+export interface M2Row {
+  variant: string
+  salt: number
+  par: number
+  devClears: boolean
+  n: number
+  clears: number
+  exhaustive: boolean
+  secs: number
+}
+export const M2_MAX = 0.05
+export const M2_GOAL = 0.02
+export const m2Pass = (r: M2Row) => r.devClears && r.n > 0 && r.clears / r.n <= M2_MAX + 1e-12
+
+export function renderM2(rows: readonly M2Row[]): string {
+  const sorted = [...rows].sort((a, b) => Number(m2Pass(b)) - Number(m2Pass(a)) || a.clears / (a.n || 1) - b.clears / (b.n || 1))
+  const out = ['| 변형 | salt | par | dev 클리어 | M2 | 비율 | ≤5% 관문 | ≤2% 목표 | 초 |', '|---|---|---|---|---|---|---|---|---|']
+  for (const r of sorted)
+    out.push(`| ${cell(r.variant)} | ${r.salt} | ${r.par} | ${r.devClears ? 'Y' : '**N**'} | ${r.clears}/${r.n}${r.exhaustive ? ' 전수' : ''} | ${pct(r.clears, r.n)} | ${m2Pass(r) ? 'PASS' : '**FAIL**'} | ${r.n && r.clears / r.n <= M2_GOAL + 1e-12 ? 'Y' : 'N'} | ${r.secs.toFixed(1)} |`)
+  return out.join('\n')
+}
+
+/** '0-15,20,0x2a07' → [0..15, 20, 10759] (레벨 정의의 salt가 16진수라 그대로 받는다) */
+export function parseSalts(s: string): number[] {
+  const out: number[] = []
+  for (const part of s.split(',').map((x) => x.trim()).filter(Boolean)) {
+    const m = /^(0x[0-9a-f]+|\d+)(?:-(0x[0-9a-f]+|\d+))?$/i.exec(part)
+    if (!m) throw new Error(`salt 목록 형식: 0-15,20,0x2a07 (받은 값 ${part})`)
+    const a = Number(m[1])
+    const b = m[2] === undefined ? a : Number(m[2])
+    if (b < a) throw new Error(`salt 범위 거꾸로: ${part}`)
+    for (let i = a; i <= b; i++) out.push(i)
+  }
+  return [...new Set(out)]
+}
+
+/** brief.md 템플릿 채우기(recal-2-5.sh와 같은 치환, 머리 주석 삭제) — 남은 {…}가 있으면 에러 */
+export function fillBrief(tpl: string, v: { SESS: string; PLAY: string; PORT: string | number; BOARDS: string; TARGET: string }): string {
+  let b = tpl.replace(/^<!--[\s\S]*?-->\n/, '')
+  for (const [k, x] of Object.entries(v)) b = b.split(`{${k}}`).join(String(x))
+  const left = b.match(/\{(SESS|PLAY|PORT|BOARDS|TARGET)\}/)
+  if (left) throw new Error(`brief 치환 누락: ${left[0]}`)
+  return b
+}
