@@ -1070,10 +1070,12 @@
   transform: translateY(var(--sl-press-y));
   box-shadow: none;
 }
-/* Run·Retry·Next·Resume = 주 pill(.sl-btn-primary — ember 면, lead 17, 52/48). Pause는 보조 pill(같은 높이, 돌 면) */
+/* Run·Retry·Next·Resume = 주 pill(.sl-btn-primary — ember 면, lead 17, 52/48). Pause는 보조 pill(같은 높이, 돌 면).
+ * 최소 폭 = Pause 글자 폭(390 106.6 → 108 · 380 미만 102.6 → 104): Run→Pause→Next/Retry가 같은 폭이라 margin-left:auto인
+ * 버튼의 왼쪽 x가 움직이지 않는다 — 입력 없이 바뀌는 Pause→Next/Retry가 layout-shift로 잡히던 것(375×667 CI 0.00106, #256 리뷰). Resume만 더 넓다(누른 직후라 CLS 제외) */
 .sl-sp-run {
   height: var(--sl-btn-primary-h);
-  min-width: 92px;
+  min-width: 108px;
   padding: 0 16px 0 12px;
   margin-left: auto;
   display: inline-flex;
@@ -1094,7 +1096,7 @@
 }
 /* controls.css(.sl-btn-primary — 뒤에 불림)의 여백 24를 트레이 폭에 맞춘다(390 동사 2개 + 원형 3개 + Run이 한 줄, 넘침 0) */
 .sl-sp-run.sl-btn-primary {
-  min-width: 92px;
+  min-width: 108px;
   padding: 0 16px 0 12px;
   border: 0;
   background: var(--sl-ember);
@@ -1143,7 +1145,7 @@
   }
   .sl-sp-run,
   .sl-sp-run.sl-btn-primary {
-    min-width: 88px;
+    min-width: 104px;
     padding: 0 14px 0 12px;
     gap: 6px;
   }
