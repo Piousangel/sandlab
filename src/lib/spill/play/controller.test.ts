@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { SpillController, TICK_MS, MAX_FRAME_MS, CAP_SAMPLE_TICKS, type Phase, type PlayEvent } from './controller'
+import { SpillController, TICK_MS, MAX_FRAME_MS, CAP_SAMPLE_TICKS, FIRST_PROGRESS_BOOST_TICKS, QUIET_BOOST_TICKS, type Phase, type PlayEvent } from './controller'
 import { BAD_LEVEL, GATE_LEVEL, POT_LEVEL } from './fixtures'
-import { simulate } from './attempt'
+import { asParsed, devActions, simulate, type PlayAction } from './attempt'
 import { LEVELS } from '../levels'
 import type { LevelDef } from '../level/define'
 import { M } from '../sim/materials'
@@ -523,5 +523,66 @@ describe('D-1202-05: 실행 중에는 설치형 수(dig·drop·line) 잠금, 게
     c.advance(10)
     expect(c.getState().run).toEqual([{ tick: 4, ...DIG }])
     expect(c.getState().moves).toBe(1)
+  })
+})
+
+describe('#276: 표시 부스트는 실패 꼬리에만 — 해답 재생 0, 정지한 실패 런 ≥1', () => {
+  /** 준비 수는 바로 두고 나머지는 예약 → Run. 60Hz 프레임으로 끝까지 돌리며 부스트 프레임을 센다. */
+  function play(def: LevelDef, actions: readonly PlayAction[]) {
+    const c = new SpillController(def, { now: () => 0, salt: def.salt })
+    const later: PlayAction[] = []
+    for (const a of actions) {
+      if (a.tick === 0 && a.verb !== 'trigger') expect(c.act(a).ok).toBe(true)
+      else later.push(a)
+    }
+    c.schedule(later)
+    c.run()
+    let boost = 0
+    let frames = 0
+    while (c.phase === 'run' && frames < 5000) {
+      if (c.getState().boost) boost++
+      c.frame(TICK_MS)
+      frames++
+    }
+    return { c, boost, frames }
+  }
+
+  for (const def of LEVELS)
+    it(`${def.id} 해답 재생: 부스트 프레임 0, 1x 틱 = 프레임, 결과는 simulate와 같다`, () => {
+      const dev = devActions(asParsed(def))
+      const { c, boost, frames } = play(def, dev)
+      expect(c.phase).toBe('cleared')
+      expect(boost).toBe(0)
+      expect(c.getState().tick).toBe(frames)
+      const ref = simulate(def, dev, { salt: def.salt })
+      expect(c.getState().result).toMatchObject({ ticks: ref.ticks, reason: ref.reason, hash: ref.hash })
+    })
+
+  it('해답에서 수 하나를 뺀 실패 런: 게이트가 다 열린 채 정지로 실패하면 꼬리 부스트 ≥1, 판정은 simulate와 같다', () => {
+    let checked = 0
+    for (const def of LEVELS) {
+      const dev = devActions(asParsed(def))
+      for (let i = 0; i < dev.length; i++) {
+        const plan = dev.filter((_, j) => j !== i)
+        const { c, boost } = play(def, plan)
+        const s = c.getState()
+        const ref = simulate(def, plan, { salt: def.salt })
+        expect(s.result, `${def.id} -${i}`).toMatchObject({ ticks: ref.ticks, reason: ref.reason, hash: ref.hash })
+        if (c.phase !== 'failed' || s.failReason !== 'stalled' || s.gatesClosed > 0 || s.tick < QUIET_BOOST_TICKS) continue
+        expect(boost, `${def.id} -${i}`).toBeGreaterThan(0)
+        checked++
+      }
+    }
+    expect(checked).toBeGreaterThanOrEqual(15)
+  })
+
+  it('첫 진전 없이 오래 흐르는 런(2-3 빈 실행)도 FIRST_PROGRESS_BOOST_TICKS부터 부스트 — 꼬리 단축 유지', () => {
+    const def = LEVELS.find((l) => l.id === '2-3')!
+    const { c, boost, frames } = play(def, [])
+    expect(c.phase).toBe('failed')
+    const ticks = c.getState().tick
+    expect(ticks).toBeGreaterThan(FIRST_PROGRESS_BOOST_TICKS + 120)
+    expect(boost).toBeGreaterThan(0)
+    expect(frames).toBeLessThan(ticks - 200)
   })
 })
