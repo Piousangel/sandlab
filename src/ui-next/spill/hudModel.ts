@@ -18,6 +18,8 @@ export interface StarCond {
   state: StarState
   /** 접근 이름(상태 포함). */
   aria: string
+  /** 레벨 카드 줄 글자(#227 PR3) — 'Clear the room' · 'Collect the gem' · 'Par 2 moves in 5.3s'. */
+  text: string
 }
 
 export interface StarInput {
@@ -55,9 +57,9 @@ export function starConds(i: StarInput): StarCond[] {
   const gemWord = i.gemTotal > 1 ? `Collect all ${i.gemTotal} gems` : i.gemTotal === 1 ? 'Collect the gem' : 'No gems here'
   const parWord = i.par ? `Par: ${i.par.moves} ${i.par.moves === 1 ? 'move' : 'moves'} in ${i.par.secs.toFixed(1)}s` : 'No par for this level'
   return [
-    { key: 'clear', label: 'Clear', detail: null, state: clear, aria: `Star: clear the level, ${STATE_WORD[clear]}` },
-    { key: 'gem', label: 'Gem', detail: null, state: gem, aria: `Star: ${gemWord}, ${STATE_WORD[gem]}` },
-    { key: 'par', label: 'Par', detail, state: par, aria: `Star: ${parWord}, ${STATE_WORD[par]}` },
+    { key: 'clear', label: 'Clear', detail: null, state: clear, aria: `Star: clear the level, ${STATE_WORD[clear]}`, text: 'Clear the room' },
+    { key: 'gem', label: 'Gem', detail: null, state: gem, aria: `Star: ${gemWord}, ${STATE_WORD[gem]}`, text: gemWord },
+    { key: 'par', label: 'Par', detail, state: par, aria: `Star: ${parWord}, ${STATE_WORD[par]}`, text: parWord.replace('Par: ', 'Par ') },
   ]
 }
 

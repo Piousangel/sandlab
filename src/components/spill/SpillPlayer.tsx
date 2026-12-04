@@ -791,7 +791,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
               <ul>
                 <li>Clear the level</li>
                 <li>{gemTotal ? `Collect ${gemTotal === 1 ? 'the gem' : `all ${gemTotal} gems`}` : 'Gems (none in this level)'}</li>
-                <li>{desc.par ?? 'No par for this level'}</li>
+                {/* Par 숫자는 진행 줄·레벨 카드 한 곳(#227 PR3, D-1203-07 '사이드바 Stars의 Par 숫자는 지운다') */}
+                <li>{desc.par ? `Beat par on ${level.name} for the third star` : 'No par for this level'}</li>
               </ul>
               {/* 자리 예약(#224 ui-e2e 단언 7): 첫 클리어 때 이 줄이 생기며 아래 노트 전체가 33px 밀렸다(1366·1440 layout-shift 0.003) */}
               <p style={{ margin: '10px 0 0', minHeight: '1.6em' }} aria-hidden={best > 0 ? undefined : true}>

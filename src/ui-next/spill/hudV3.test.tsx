@@ -123,9 +123,11 @@ describe('③ 크기·재질 규칙(CSS 정적 검사 — 실측은 PR의 390 e2
     for (const sel of ['.sl-sp-goal-v', '.sl-sp-prog', '.sl-sp-l1', '.sl-sp-l2', '.sl-sp-verb', '.sl-sp-eyebrow', '.sl-sp-title'])
       expect([...css.matchAll(new RegExp(`\\n${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join(''), sel).toMatch(/font-size:\s*var\(--sl-play-fs-(cap|body|lead|title)\)/)
   })
-  it('Undo·Reset·속도 비활성은 opacity 없이 점선 테(controls.css .sl-btn-round:disabled)', () => {
+  it('Undo·Reset·속도 비활성은 opacity 없이 오목 소켓(실선 1px + 면 없음, 점선 0 — #227 PR3)', () => {
     const controls = readFileSync('src/ui-next/spill/controls.css', 'utf8')
-    expect(controls).toMatch(/\.sl-btn-round:disabled \{[^}]*border: 1px dashed/)
+    expect(controls).toMatch(/\.sl-btn-round:disabled \{[^}]*border: 1px solid/)
+    expect(controls).toMatch(/\.sl-btn-round:disabled \{[^}]*background: var\(--sl-bone-2\)/)
+    expect(controls).not.toMatch(/dashed/)
     expect(rule('.sl-sp-tool:disabled')).not.toMatch(/opacity/)
   })
   it('누름 면 그림자는 한 겹(--sl-lift·--sl-lift-ember) — 다층 돌 그림자(--sp-stone-lift) 0', () => {
