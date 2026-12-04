@@ -19,7 +19,7 @@ type Rep = {
 const REP = (report as unknown as { levels: Record<string, Rep> }).levels
 
 /** 판별 설계 노트가 있어야 하는 판 — W2 둘째 판부터(2-1은 W2 도입 판, 기존 노트로 충분). 새 판은 여기 더한다. */
-export const DESIGN_REQUIRED = ['2-2', '2-3', '2-4', '2-5', '2-6', '2-7', '2-8']
+export const DESIGN_REQUIRED = ['2-2', '2-3', '2-4', '2-5', '2-6', '2-7', '2-8', '2-9']
 
 const nums = (s: string) => new Set((s.match(/\d[\d,]*(\.\d+)?/g) ?? []).map((x) => x.replace(/,/g, '')))
 function expected(stat: SolverStat, r: Rep): number[] {
