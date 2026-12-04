@@ -38,7 +38,7 @@ export const materialsAsData: Article = {
         'packMaterials() flattens the table into two typed arrays that the engine uploads once with device.queue.writeBuffer, as the props and rx storage buffers. The props buffer holds two vec4<f32> per material. The first is (r, g, b, packed); the second is (emissive, 0, 0, 0). The colour comes from the hex string divided by 255. The packed value squeezes three numbers into one float: movement + density * 10 + lifetime * 100, with a null lifetime treated as 0.',
         'For water that is 2 (liquid) + 3 * 10 + 0 = 32. Steam, a gas with density 1 and a lifetime of 160 ticks, packs to 3 + 10 + 16000 = 16013. Stone, static with density 8, is 80. It works because density is one digit and every packed value is an integer a 32-bit float holds exactly.',
         'The figure shows the whole journey for one row: the colour, movement, density, lifetime and emissive fields land in two vec4s of props, and the two reactions land in the first two of water\'s four rx slots, with the other two left as zeros.',
-        'The shader decodes it with integer arithmetic:',
+        'Below the figure, the shader decodes it with integer arithmetic:',
       ],
       figures: [
         {
