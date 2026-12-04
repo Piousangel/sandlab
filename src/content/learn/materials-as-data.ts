@@ -9,7 +9,7 @@ export const materialsAsData: Article = {
     'Follows the water row from the material table all the way to a moving pixel. It covers how each row is packed into two GPU buffers, how a water cell meeting lava becomes steam and stone inside one block, why every material gets exactly four reaction slots, and what breaks if a fifth is added.',
   cover: { src: '/ui-next/wall/laZ7c3B20l4.webp', alt: 'A slanted beam of fire plunging into dark teal water and flaring where it hits the surface', width: 640, height: 320 },
   published: '2026-10-09',
-  updated: '2026-10-09',
+  updated: '2026-12-04',
   sections: [
     {
       heading: 'One shader, one table',
@@ -37,7 +37,18 @@ export const materialsAsData: Article = {
       paragraphs: [
         'packMaterials() flattens the table into two typed arrays that the engine uploads once with device.queue.writeBuffer, as the props and rx storage buffers. The props buffer holds two vec4<f32> per material. The first is (r, g, b, packed); the second is (emissive, 0, 0, 0). The colour comes from the hex string divided by 255. The packed value squeezes three numbers into one float: movement + density * 10 + lifetime * 100, with a null lifetime treated as 0.',
         'For water that is 2 (liquid) + 3 * 10 + 0 = 32. Steam, a gas with density 1 and a lifetime of 160 ticks, packs to 3 + 10 + 16000 = 16013. Stone, static with density 8, is 80. It works because density is one digit and every packed value is an integer a 32-bit float holds exactly.',
+        'The figure shows the whole journey for one row: the colour, movement, density, lifetime and emissive fields land in two vec4s of props, and the two reactions land in the first two of water\'s four rx slots, with the other two left as zeros.',
         'The shader decodes it with integer arithmetic:',
+      ],
+      figures: [
+        {
+          src: '/learn/materials-as-data/water-row-packed.svg',
+          alt: 'Diagram of the water row and its packed form: props holds 0.180, 0.435, 0.851 and 32, then emissive 0; rx holds fire and lava reactions in slots 0 and 1 and two empty slots.',
+          caption:
+            'Values read from packMaterials(PRESETS). Packed = movement + density × 10 + lifetime × 100; chanceQ = chance × 65535, so 0.9 becomes 58982 and 0.7 becomes 45875.',
+          width: 640,
+          height: 426,
+        },
       ],
       code: `fn packedOf(mat : u32) -> u32 { return u32(props[mat * 2u].w); }
 fn movementOf(mat : u32) -> u32 { return packedOf(mat) % 10u; }
@@ -67,6 +78,17 @@ fn lifespanOf(mat : u32) -> u32 { return packedOf(mat) / 100u; }`,
         'Two sentinels let a row describe outcomes relative to itself. \'self\' is packed as 0xffff, and the shader replaces it with the reacting cell\'s own material. \'empty\' is just the ID of empty, 0. Salt touching water becomes empty and leaves the water alone, so it dissolves. Acid touching metal stays acid and turns the metal into empty.',
         'Burning works through these sentinels as well. When wood touches fire, the wood becomes fire and the flame cell is rewritten as fresh fire with a full lifetime rather than turning into wood; the same holds for oil, plant and the other things lava and fire set alight. Each new fire cell burns out on its own 45-tick lifetime.',
         'The trade-offs are real. Four is a hard ceiling: acid (metal, stone, wood, water) and lava (wood, plant, oil, ice) already use all four, and packMaterials() does slice(0, MAX_REACTIONS), so a fifth entry would be silently dropped. The first slot that matches and passes its roll wins. Every material pays for four slots even if it reacts with nothing, though 19 rows come to only 76 vec4s.',
+        'Laid out as a grid, the table is mostly empty. Only 25 of the 76 slots hold a reaction, and the two full rows, acid and lava, stand out.',
+      ],
+      figures: [
+        {
+          src: '/learn/materials-as-data/reaction-slots.svg',
+          alt: 'Grid of 19 materials by 4 reaction slots: most rows are empty or half full, while acid and lava fill all four slots and are outlined in orange.',
+          caption:
+            'Every reaction in PRESETS, in table order, with the partner material and its chance per check. 25 of 76 slots are used; acid and lava are at the four-slot ceiling.',
+          width: 640,
+          height: 514,
+        },
       ],
     },
     {
