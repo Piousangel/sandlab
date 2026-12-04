@@ -30,7 +30,7 @@ describe('sitemap', () => {
   })
   // D-1204-02 조건 6 '바뀐 URL의 sitemap lastmod가 T 이후' — /play/<id>에도 lastmod가 있어야 잴 수 있다(#112)
   it('레벨 화면 /play/<id>마다 lastmod가 있고 형식·범위가 맞다', () => {
-    const today = new Date().toISOString().slice(0, 10)
+    const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) // 날짜는 KST로 적는다
     const play = sitemap().filter((e) => /\/play\/[^/]+$/.test(e.url))
     expect(play).toHaveLength(LEVELS.length)
     for (const e of play) {
