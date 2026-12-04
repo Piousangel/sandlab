@@ -15,6 +15,7 @@
     "verify": "pnpm typecheck && pnpm lint:ui && pnpm check:contrast && node scripts/verify-margolus.mjs && pnpm test && pnpm check:docs && pnpm spill:verify && pnpm run build:prod && node scripts/verify-ads.mjs && pnpm check:thin",
     "spill:verify": "npx tsx scripts/spill-verify.ts",
     "spill:difficulty": "npx tsx scripts/spill-difficulty.ts",
+    "level:gate": "npx tsx scripts/level-gate/gate.mts",
     "deploy": "pnpm run build:prod && node scripts/verify-ads.mjs && wrangler deploy",
     "deploy:preview": "pnpm run build:preview && node scripts/verify-ads.mjs --preview && wrangler deploy --env preview",
     "lint:ui": "node scripts/lint-ui-rules.mjs",

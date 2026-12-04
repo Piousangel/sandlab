@@ -1,0 +1,358 @@
+/**
+ * 레벨 관문 한 명령(#257, D-1203-12) — 레벨 id 하나로 '머리 쓰는 판' 3층 판정 중 기계가 할 수 있는 것을 한 번에 돌리고 마크다운 표를 낸다.
+ *
+ *   pnpm level:gate <id> [--as mid|hard|finale] [--force] [--no-build] [--out out] [--md 파일] [--workers n]
+ *       (a) 솔버: difficulty.json(lh 일치면 그대로, 아니면 새로 측정 — 리포트는 쓰지 않는다)을 mid 이상 기준으로 판정
+ *           (= `pnpm spill:difficulty <id> --as mid`), knower 실측(null 금지), 판 묶음 decoy 비율, M2 ≤2%(기록)
+ *       함정 원인(#263): 등록 함정 × (탭 없음/탭 0) 런의 원인 코드(cause.ts) ≥2종 — 2-9부터 FAIL, 그 전 판 INFO
+ *       첫 프레임 시각(#263): 썸네일 L*<20 ≤55%·빈 흙 덩어리 ≤25% — 경고만(exit 불변)
+ *       콘텐츠: LEVEL_NOTES 설계 노트·수치 대조·고유 문장, 빌드 `<main>` ≥320단어·이웃 Jaccard ≤0.35(check:thin 셈), 썸네일 최신
+ *       (b) 대리: `blind score`를 돌렸으면 그 결과, 아니면 PENDING. (c) 오너: 항상 PENDING(사람)
+ *       exit: (a)·콘텐츠에 FAIL이 있으면 1
+ *
+ *   pnpm level:gate causes <id> [--md 파일]   # 함정 원인·시각 경고만(빌드·측정 없이 수 초). exit: 함정 원인 FAIL이면 1
+ *
+ *   pnpm level:gate m2 <id> --salts 0-63 [--variants 파일.ts] [--md 파일] [--json 파일] [--workers n]   # 밤사이 일괄 M2 필터
+ *       후보 salt(× 지형 변형: default export LevelDef[])마다 dev 클리어 + M2만 재고 ≤5% 통과 표. id의 현재 salt가 목록에 있고
+ *       difficulty.json이 최신이면 그 줄을 리포트 random과 대조한다(어긋나면 exit 2 — 측정식 불일치).
+ *
+ *   pnpm level:gate blind prep <id> [--boards 2-5,2-6,<id>] [--port 4870] [--sessions 3] [--skip-build] [--no-selftest] [--bin 폴더] [--fresh]
+ *       고정 커밋 빌드(prepare.mts) → 하네스 세션 N개를 포트를 나눠 띄움(백그라운드) → 그 상태에서 selftest(15/15) → 세션마다 brief 생성.
+ *       대리 투입은 사람·코디네이터가 brief를 새 세션에 그대로 준다(리포 경로를 주지 않는다).
+ *   pnpm level:gate blind score <id> [--end]
+ *       (--end면 세션 서버 종료) → 세션마다 check(무결성 + report.md) → (b) 표. 원인 일치는 사람 판정: causes.json의 match를 채우고 다시 돌린다.
+ *       exit: FAIL 1, PENDING 2, PASS 0
+ */
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { performance } from 'node:perf_hooks'
+import { fileURLToPath } from 'node:url'
+import { LEVEL_NOTES } from '../../src/content/level-notes'
+import type { LevelDef } from '../../src/lib/spill/level/define'
+import { levelHash } from '../../src/lib/spill/level/hash'
+import { LEVELS } from '../../src/lib/spill/levels'
+import { tierOf, type LevelMetrics, type Report } from '../../src/lib/spill/difficulty/judge'
+import { measureLevel } from '../../src/lib/spill/difficulty/measure'
+import { SIM_VERSION, TIERS, type Tier } from '../../src/lib/spill/difficulty/rules'
+import { loadPages } from '../checks/thin.mjs'
+import { checkRecord, renderReport, type BlindRecord } from '../qa/blind/record'
+import { parseLevel } from '../../src/lib/spill/level/parse'
+import { M } from '../../src/lib/spill/sim/materials'
+import { H, W } from '../../src/lib/spill/sim/grid'
+import { decoyCauseRuns } from './causes'
+import { decodePng, visualRows } from './visual'
+import { causeRows, decoyCauseCell, blindRows, fillBrief, m2Pass, notesRows, numbersTable, overall, pageRows, parseSalts, renderM2, renderRows, sessionSummary, solverRows, targetRuns, gateTier, type BlindSession, type GateRow, type M2Row } from './lib'
+import { measureM2 } from './m2'
+import { defaultWorkers, poolRunner } from './pool'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const ROOT = resolve(HERE, '../..')
+const REPORT_FILE = join(ROOT, 'src/lib/spill/levels/difficulty.json')
+const BLIND = join(ROOT, 'node_modules/.cache/sandlab-blind')
+const GATE_DIR = (id: string) => join(BLIND, 'gate', id)
+
+const args = process.argv.slice(2)
+const VALUED = ['--as', '--out', '--md', '--json', '--workers', '--salts', '--variants', '--boards', '--port', '--sessions', '--bin']
+const flag = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined }
+const has = (n: string) => args.includes(n)
+const pos = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && VALUED.includes(args[i - 1])))
+const git = (...a: string[]) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim()
+const die = (m: string): never => { console.error(m); process.exit(1) }
+const defOf = (id: string): LevelDef => LEVELS.find((l) => l.id === id) ?? die(`unknown level id: ${id} (있는 판: ${LEVELS.map((l) => l.id).join(' ')})`)
+const workers = () => Number(flag('--workers') ?? defaultWorkers())
+
+function loadReport(): Report {
+  try {
+    const r = JSON.parse(readFileSync(REPORT_FILE, 'utf8')) as Report
+    return r.sim === SIM_VERSION ? r : { about: '', sim: SIM_VERSION, levels: {} }
+  } catch {
+    return { about: '', sim: SIM_VERSION, levels: {} }
+  }
+}
+
+function write(file: string | undefined, text: string) {
+  if (!file) return
+  mkdirSync(dirname(resolve(file)), { recursive: true })
+  writeFileSync(resolve(file), text)
+  console.error(`→ ${resolve(file)}`)
+}
+
+/** 함정 원인(FAIL 대상) + 첫 프레임 시각(경고만) — 빌드·측정 없이 돈다 */
+function causeAndVisual(id: string, def: LevelDef) {
+  const runs = decoyCauseRuns(def)
+  const png = join(ROOT, 'public/ui-next/levels', `${id}.png`)
+  const img = existsSync(png) ? decodePng(readFileSync(png)) : null
+  const grid = { mat: parseLevel(def).mat, w: W, h: H, empty: M.empty, dirt: M.dirt }
+  return { runs, cause: causeRows(id, runs), visual: visualRows(img, grid, png.replace(ROOT + '/', '')) }
+}
+
+const warnLine = (rows: readonly GateRow[]) => {
+  const w = rows.filter((r) => r.verdict === 'WARN')
+  return w.length ? `**시각 경고 ${w.length}건**(판정 불변): ${w.map((r) => `${r.item} ${r.got.split(' (')[0]}`).join(', ')}` : ''
+}
+
+async function causesOnly(id: string) {
+  const def = defOf(id)
+  const { runs, cause, visual } = causeAndVisual(id, def)
+  const verdict = overall(cause)
+  const md = [`## 함정 원인·첫 프레임 — ${id} ${def.name}: **${verdict}**`, '', renderRows([...cause, ...visual]), '', `함정별 원인 코드: ${decoyCauseCell(runs).replace(/<br>/g, ' · ')}`, warnLine(visual) ? `\n${warnLine(visual)}` : '', '', `<sub>pnpm level:gate ${args.join(' ')} · 커밋 ${git('rev-parse', '--short=12', 'HEAD')}</sub>`].join('\n')
+  console.log(md)
+  write(flag('--md'), md + '\n')
+  process.exit(verdict === 'FAIL' ? 1 : 0)
+}
+
+// ───────────────────────── 한 명령 관문 ─────────────────────────
+async function gate(id: string) {
+  const def = defOf(id)
+  const as = flag('--as') as Tier | undefined
+  if (as !== undefined && !TIERS.includes(as)) die(`--as: ${TIERS.join('|')}`)
+  const tier = gateTier(tierOf(def), as)
+  const t0 = performance.now()
+
+  // (a) 솔버
+  const report = loadReport()
+  const cached = report.levels[id]
+  const fresh = !!cached && cached.lh === levelHash(def) && cached.sim === SIM_VERSION
+  let m: LevelMetrics
+  let solverSrc: string
+  if (fresh && !has('--force')) {
+    m = cached
+    solverSrc = `difficulty.json (lh ${cached.lh} 일치, 측정 ${cached.sims} sims)`
+  } else {
+    console.error(`[gate] ${id} 측정 중(${workers()} workers) — mid 판은 수 분 걸린다`)
+    const pool = poolRunner(workers())
+    const s0 = performance.now()
+    m = await measureLevel(def, pool.run)
+    await pool.close()
+    solverSrc = `새로 측정 ${m.sims} sims ${((performance.now() - s0) / 1000).toFixed(0)}s (리포트에 쓰지 않음)${fresh ? ' — difficulty.json과 ' + (JSON.stringify(m) === JSON.stringify(cached) ? '같음' : '**다름**') : ''}`
+  }
+  const others = Object.values(report.levels).filter((x) => x.id !== id && LEVELS.some((l) => l.id === x.id))
+  const rows: GateRow[] = solverRows(m, tier, others, fresh)
+  if (fresh && has('--force') && JSON.stringify(m) !== JSON.stringify(cached))
+    rows.push({ layer: `(a) 솔버 ${tier}`, item: '재측정 = 리포트', need: '같아야 한다(결정적)', got: '다름 — pnpm spill:difficulty --check', verdict: 'FAIL' })
+
+  // 콘텐츠: Notes(빌드 없이)
+  const testSrc = readFileSync(join(ROOT, 'src/content/level-notes.test.ts'), 'utf8')
+  const designRequired = [...(/DESIGN_REQUIRED\s*=\s*\[([^\]]*)\]/.exec(testSrc)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1])
+  rows.push(...notesRows(id, LEVEL_NOTES, fresh ? m : null, designRequired))
+
+  // 콘텐츠: 빌드 HTML
+  const outDir = resolve(ROOT, flag('--out') ?? 'out')
+  let buildNote: string
+  if (!has('--no-build') && !flag('--out')) {
+    console.error('[gate] pnpm run build:prod (약 30초)')
+    const b = spawnSync('pnpm', ['run', 'build:prod'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] })
+    if (b.status !== 0) die('build:prod 실패')
+    buildNote = `방금 빌드 ${git('rev-parse', '--short=12', 'HEAD')}${git('status', '--porcelain', '--', 'src', 'public').length ? '+작업 트리' : ''}`
+  } else {
+    const stamp = join(outDir, '..', 'build.json')
+    const page = join(outDir, 'play', `${id}.html`)
+    const age = existsSync(page) ? statSync(page).mtime : null
+    buildNote = existsSync(stamp) ? `고정 빌드 ${JSON.parse(readFileSync(stamp, 'utf8')).commit}` : `기존 ${outDir.replace(ROOT + '/', '')}${age ? ' ' + age.toISOString().slice(0, 16) : ''}`
+    if (age && age.getTime() / 1000 < Number(git('log', '-1', '--format=%ct'))) buildNote += ' — HEAD 커밋보다 오래됨'
+  }
+  const pages = existsSync(join(outDir, 'sitemap.xml')) ? loadPages(outDir) : []
+  rows.push(...pageRows(id, pages, buildNote))
+  const th = spawnSync('npx', ['tsx', join(ROOT, 'scripts/gen-level-thumbs.mts'), '--check'], { cwd: ROOT, encoding: 'utf8' })
+  rows.push({ layer: '콘텐츠 빌드', item: '썸네일', need: 'gen-level-thumbs --check', got: (th.stdout + th.stderr).trim().split('\n').slice(-1)[0] ?? '', verdict: th.status === 0 ? 'PASS' : 'FAIL' })
+  const cv = causeAndVisual(id, def)
+  rows.push(...cv.cause, ...cv.visual)
+
+  const machine = overall(rows)
+  // (b)·(c)
+  const blind = existsSync(join(GATE_DIR(id), 'score.json')) ? (JSON.parse(readFileSync(join(GATE_DIR(id), 'score.json'), 'utf8')) as { rows: GateRow[]; at: string; commit: string }) : null
+  const later: GateRow[] = blind
+    ? blind.rows.map((r) => ({ ...r, got: `${r.got} (score ${blind.at.slice(0, 16)}, 빌드 ${blind.commit})` }))
+    : [{ layer: '(b) 대리', item: '캡처 대리 3명', need: '첫 시도 클리어 ≤1/3 · 8회 안 클리어 ≥2/3 · 원인 일치 ≥2/3', got: `아직 — pnpm level:gate blind prep ${id}`, verdict: 'PENDING' }]
+  later.push({ layer: '(c) 오너', item: '오너 블라인드', need: '2-2 기준선보다 높음, 없으면 ≥7(D-1203-10)', got: '사람 판정', verdict: 'PENDING' })
+
+  const md = [
+    `## 레벨 관문 — ${id} ${def.name} (판정 등급 ${tier}${tier !== tierOf(def) ? `, 선언 ${tierOf(def)}` : ''})`,
+    '',
+    `기계 관문 (a)+콘텐츠: **${machine}** · (b) 대리: **${overall(later.filter((r) => r.layer === '(b) 대리'))}** · (c) 오너: PENDING`,
+    ...(warnLine(cv.visual) ? ['', warnLine(cv.visual)] : []),
+    '',
+    renderRows([...rows, ...later]),
+    '',
+    `솔버 수치(${solverSrc}):`,
+    '',
+    numbersTable(m, cv.runs),
+    '',
+    `<sub>pnpm level:gate ${args.join(' ')} · 커밋 ${git('rev-parse', '--short=12', 'HEAD')} · ${((performance.now() - t0) / 1000).toFixed(0)}s</sub>`,
+  ].join('\n')
+  console.log(md)
+  write(flag('--md'), md + '\n')
+  process.exit(machine === 'FAIL' ? 1 : 0)
+}
+
+// ───────────────────────── 밤사이 일괄 M2 ─────────────────────────
+async function m2(id: string) {
+  const base = defOf(id)
+  const salts = flag('--salts') ? parseSalts(flag('--salts')!) : [base.salt]
+  const variants: { label: string; def: LevelDef }[] = [{ label: `${id} (현재 지형)`, def: base }]
+  const vf = flag('--variants')
+  if (vf) {
+    const mod = (await import(resolve(vf))) as { default?: LevelDef[] | LevelDef; variants?: LevelDef[] }
+    const list = mod.variants ?? (Array.isArray(mod.default) ? mod.default : mod.default ? [mod.default] : [])
+    if (!list.length) die(`${vf}: default export(LevelDef 또는 LevelDef[]) 또는 variants가 없다`)
+    list.forEach((d, i) => variants.push({ label: `${d.name ?? 'variant'} #${i + 1}`, def: { ...d, id } }))
+    if (has('--only-variants')) variants.shift()
+  }
+  const total = variants.length * salts.length
+  console.error(`[m2] ${id}: 변형 ${variants.length} × salt ${salts.length} = ${total}건, ${workers()} workers`)
+  const pool = poolRunner(workers())
+  const rows: M2Row[] = []
+  const t0 = performance.now()
+  let sims = 0
+  for (const v of variants)
+    for (const salt of salts) {
+      const s0 = performance.now()
+      const r = await measureM2(v.def, salt, pool.run)
+      sims += r.sims
+      const row: M2Row = { variant: v.label, salt, par: r.par, devClears: r.devClears, n: r.n, clears: r.clears, exhaustive: r.exhaustive, secs: (performance.now() - s0) / 1000 }
+      rows.push(row)
+      console.error(`  ${rows.length}/${total} ${v.label} salt ${salt}: dev ${r.devClears ? 'clear' : 'FAIL'} M2 ${r.clears}/${r.n} ${m2Pass(row) ? 'PASS' : 'FAIL'} (${row.secs.toFixed(1)}s)`)
+    }
+  await pool.close()
+  const secs = (performance.now() - t0) / 1000
+  // 측정식 대조: 현재 지형·현재 salt 줄 = difficulty.json random
+  const rep = loadReport().levels[id]
+  const self = rows.find((r) => r.variant === variants[0].label && r.salt === base.salt && variants[0].def === base)
+  let cross = '대조 없음(현재 salt가 목록에 없거나 difficulty.json이 낡음)'
+  let crossBad = false
+  if (self && rep && rep.lh === levelHash(base)) {
+    crossBad = self.n !== rep.random.n || self.clears !== rep.random.clears
+    cross = `현재 salt ${base.salt} = difficulty.json random ${rep.random.clears}/${rep.random.n}: ${crossBad ? `**다름**(m2 ${self.clears}/${self.n})` : '같음'}`
+  }
+  const pass = rows.filter(m2Pass)
+  const md = [`## M2 일괄 — ${id} (${total}건, ${sims} sims, ${secs.toFixed(0)}s, ${(sims / secs).toFixed(1)} sims/s)`, '', `≤5% 통과 ${pass.length}/${rows.length} · 측정식 ${cross}`, '', renderM2(rows), ''].join('\n')
+  console.log(md)
+  write(flag('--md'), md)
+  write(flag('--json'), JSON.stringify({ id, salts, variants: variants.map((v) => v.label), rows, sims, secs }, null, 2) + '\n')
+  process.exit(crossBad ? 2 : 0)
+}
+
+// ───────────────────────── 캡처 대리 병렬 ─────────────────────────
+interface Manifest {
+  id: string
+  commit: string
+  build: string
+  boards: string
+  bin: string
+  createdAt: string
+  sessions: { name: string; port: number; pid: number; log: string; brief: string; record: string }[]
+}
+
+const portFree = (port: number) => new Promise<boolean>((ok) => { const s = createServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true))).listen(port, '127.0.0.1') })
+async function waitReady(log: string, secs = 90) {
+  for (let i = 0; i < secs * 4; i++) {
+    const t = existsSync(log) ? readFileSync(log, 'utf8') : ''
+    if (/ready \d+/.test(t)) return t.trim().split('\n').find((l) => /ready \d+/.test(l))!
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  throw new Error(`하네스가 ${secs}초 안에 ready를 안 냈다: ${log}\n${existsSync(log) ? readFileSync(log, 'utf8') : ''}`)
+}
+
+async function blindPrep(id: string) {
+  defOf(id)
+  const n = Number(flag('--sessions') ?? 3)
+  const base = Number(flag('--port') ?? 4870)
+  const boards = flag('--boards') ?? [...new Set(['2-5', '2-6', id])].join(', ')
+  for (const b of boards.split(',').map((x) => x.trim())) defOf(b)
+  // 1) 고정 커밋 빌드
+  execFileSync('npx', ['tsx', join(ROOT, 'scripts/qa/blind/prepare.mts'), ...(has('--skip-build') ? ['--skip-build'] : [])], { cwd: ROOT, stdio: 'inherit' })
+  const buildDir = readlinkSync(join(BLIND, 'current'))
+  const build = JSON.parse(readFileSync(join(buildDir, 'build.json'), 'utf8')) as { commit: string }
+  const names = Array.from({ length: n }, (_, i) => `${id}-${build.commit.slice(0, 7)}-${String.fromCharCode(65 + i)}`)
+  const ports = names.map((_, i) => base + i)
+  const selfPort = base + n
+  for (const p of [...ports, selfPort]) if (!(await portFree(p))) die(`포트 ${p}가 쓰이는 중 — --port로 다른 시작 포트를 준다`)
+  const DEST = join(BLIND, 'sessions')
+  for (const s of names)
+    if (existsSync(join(DEST, s))) {
+      if (!has('--fresh')) die(`세션 ${s}가 이미 있다(같은 빌드로 이어 쓰면 기록이 섞인다) — --fresh로 지우고 새로 시작`)
+      rmSync(join(DEST, s), { recursive: true, force: true })
+    }
+  // 2) 하네스 N개(백그라운드, 이 명령이 끝나도 산다)
+  const gd = GATE_DIR(id)
+  mkdirSync(gd, { recursive: true })
+  rmSync(join(gd, 'score.json'), { force: true })
+  const bin = resolve(flag('--bin') ?? join(tmpdir(), 'sandlab-blind', `${id}-${build.commit.slice(0, 7)}`))
+  mkdirSync(bin, { recursive: true })
+  cpSync(join(ROOT, 'scripts/qa/blind/play.sh'), join(bin, 'play.sh'))
+  const sessions: Manifest['sessions'] = []
+  for (const [i, name] of names.entries()) {
+    const log = join(gd, `harness-${name}.log`)
+    const fd = openSync(log, 'w')
+    const h = spawn('npx', ['tsx', join(ROOT, 'scripts/qa/blind/harness.mts'), name, String(ports[i]), buildDir, DEST], { cwd: ROOT, detached: true, stdio: ['ignore', fd, fd] })
+    h.unref()
+    closeSync(fd)
+    sessions.push({ name, port: ports[i], pid: h.pid ?? -1, log, brief: join(bin, `brief-${name}.md`), record: join(DEST, name, 'record.json') })
+  }
+  for (const s of sessions) console.log(await waitReady(s.log))
+  // 3) 세션 N개가 떠 있는 상태에서 selftest — 병렬 브라우저가 틱·기록을 흔들지 않는지(15/15)
+  if (!has('--no-selftest')) {
+    const st = spawnSync('npx', ['tsx', join(ROOT, 'scripts/qa/blind/selftest.mts'), String(selfPort)], { cwd: ROOT, encoding: 'utf8' })
+    const res = JSON.parse(readFileSync(join(DEST, 'selftest', 'selftest.json'), 'utf8')) as { checks: { pass: boolean }[] }
+    const ok = res.checks.filter((c) => c.pass).length
+    console.log(`selftest(세션 ${n}개 동시) ${ok}/${res.checks.length}`)
+    if (st.status !== 0 || ok !== res.checks.length) {
+      for (const s of sessions) await fetch(`http://127.0.0.1:${s.port}/end`).catch(() => null)
+      die(`selftest 실패 — 세션을 닫았다. 대리를 투입하지 않는다.\n${st.stdout.slice(-3000)}`)
+    }
+  }
+  // 4) brief
+  const tpl = readFileSync(join(ROOT, 'scripts/qa/blind/brief.md'), 'utf8')
+  for (const s of sessions) writeFileSync(s.brief, fillBrief(tpl, { SESS: s.name.slice(-1), PLAY: `sh ${join(bin, 'play.sh')}`, PORT: s.port, BOARDS: boards, TARGET: id }))
+  const man: Manifest = { id, commit: build.commit, build: buildDir, boards, bin, createdAt: new Date().toISOString(), sessions }
+  writeFileSync(join(gd, 'manifest.json'), JSON.stringify(man, null, 2))
+  console.log(['', `## 캡처 대리 준비 — ${id} (빌드 ${build.commit}, 판 ${boards})`, '', '| 대리 | 세션 | 포트 | brief(새 세션에 그대로) |', '|---|---|---|---|', ...sessions.map((s) => `| ${s.name.slice(-1)} | ${s.name} | ${s.port} | ${s.brief} |`), '', `끝나면: pnpm level:gate blind score ${id} --end`].join('\n'))
+}
+
+async function blindScore(id: string) {
+  const gd = GATE_DIR(id)
+  const mf = join(gd, 'manifest.json')
+  if (!existsSync(mf)) die(`${mf} 없음 — 먼저 pnpm level:gate blind prep ${id}`)
+  const man = JSON.parse(readFileSync(mf, 'utf8')) as Manifest
+  if (has('--end')) for (const s of man.sessions) await fetch(`http://127.0.0.1:${s.port}/end`).then((r) => r.text()).catch(() => '')
+  const causesFile = join(gd, 'causes.json')
+  const causes = (existsSync(causesFile) ? JSON.parse(readFileSync(causesFile, 'utf8')) : {}) as Record<string, { code: string | null; screen: string | null; said: string; match: boolean | null }>
+  const sessions: BlindSession[] = []
+  const per: string[] = ['| 세션 | 목표 판 실행 | 첫 시도 | 클리어 시도 | 첫 실패 원인 코드 | 대리가 말한 원인 | 원인 일치 | 무결성 불일치 | report |', '|---|---|---|---|---|---|---|---|---|']
+  for (const s of man.sessions) {
+    if (!existsSync(s.record)) { sessions.push({ name: s.name, rows: [], causeMatch: null }); per.push(`| ${s.name} | 기록 없음 | | | | | | | |`); continue }
+    const rec = JSON.parse(readFileSync(s.record, 'utf8')) as BlindRecord
+    const rows = checkRecord(rec, LEVELS)
+    const dir = dirname(s.record)
+    writeFileSync(join(dir, 'check.json'), JSON.stringify(rows, null, 2))
+    writeFileSync(join(dir, 'report.md'), renderReport(rec, rows))
+    const first = targetRuns(rows, id)[0]
+    const firstKey = first?.level
+    const said = rec.notes.filter((x) => x.level === firstKey && x.kind === 'cause' && x.attempt === first?.n).map((x) => x.text).join(' / ')
+    const sum0 = sessionSummary({ name: s.name, rows, causeMatch: null }, id)
+    if (sum0.inCauseDenominator) causes[s.name] = { code: sum0.firstFailCause, screen: first?.screen?.causeText ?? null, said, match: causes[s.name]?.match ?? null }
+    const b: BlindSession = { name: s.name, rows, causeMatch: causes[s.name]?.match ?? null }
+    sessions.push(b)
+    const sum = sessionSummary(b, id)
+    per.push(`| ${s.name} | ${sum.runs} | ${sum.runs ? (sum.firstClear ? '클리어' : '실패') : '—'} | ${sum.clearAt ?? '✗'} | ${sum.firstFailCause ?? '—'} | ${said.replace(/\|/g, '\\|') || '—'} | ${sum.inCauseDenominator ? (sum.causeMatch === null ? '☐' : sum.causeMatch ? 'Y' : 'N') : '분모 밖'} | ${sum.bad} | ${join(dir, 'report.md')} |`)
+  }
+  writeFileSync(causesFile, JSON.stringify(causes, null, 2) + '\n')
+  const rows = blindRows(sessions, id)
+  const verdict = overall(rows)
+  writeFileSync(join(gd, 'score.json'), JSON.stringify({ at: new Date().toISOString(), commit: man.commit, verdict, rows }, null, 2))
+  const md = [`## 캡처 대리 채점 — ${id} (빌드 ${man.commit}): **${verdict}**`, '', renderRows(rows), '', per.join('\n'), '', `원인 일치는 사람 판정이다: ${causesFile} 의 match(true/false)를 채우고 다시 돌린다.`].join('\n')
+  console.log(md)
+  write(flag('--md'), md + '\n')
+  process.exit(verdict === 'FAIL' ? 1 : verdict === 'PENDING' ? 2 : 0)
+}
+
+const [a0, a1, a2] = pos
+if (!a0) die('usage: pnpm level:gate <id> | causes <id> | m2 <id> --salts 0-63 | blind prep <id> | blind score <id>')
+if (a0 === 'causes') await causesOnly(a1 ?? die('causes <id>'))
+else if (a0 === 'm2') await m2(a1 ?? die('m2 <id>'))
+else if (a0 === 'blind' && a1 === 'prep') await blindPrep(a2 ?? die('blind prep <id>'))
+else if (a0 === 'blind' && a1 === 'score') await blindScore(a2 ?? die('blind score <id>'))
+else await gate(a0)

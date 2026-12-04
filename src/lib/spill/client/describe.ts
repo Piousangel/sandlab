@@ -29,9 +29,9 @@ export function verbText(def: LevelDef): string[] {
   const v = def.verbs ?? {}
   const out: string[] = []
   if (v.dig) out.push(`Dig: drag a straight line through dirt, up to ${v.dig.maxLen} tiles long`)
-  if (v.drop) out.push(`Drop: tap to place ${v.drop.kind} on an empty spot (${v.drop.charges} ${v.drop.charges === 1 ? 'charge' : 'charges'})`)
-  if (v.line) out.push(`Line: drag to lay ${v.line.mat} across empty space, up to ${v.line.maxLen} tiles`)
-  if (v.trigger && v.trigger.length) out.push(`Trigger: tap a gate while the level runs (or is paused) to open it`)
+  if (v.drop) out.push(`${cap(v.drop.kind)}: tap to place ${v.drop.kind} on an empty spot (${v.drop.charges} ${v.drop.charges === 1 ? 'charge' : 'charges'})`)
+  if (v.line) out.push(`${cap(v.line.mat)}: drag to lay ${v.line.mat} across empty space, up to ${v.line.maxLen} tiles`)
+  if (v.trigger && v.trigger.length) out.push(`Gate: tap a gate while the level runs (or is paused) to open it`)
   return out
 }
 
