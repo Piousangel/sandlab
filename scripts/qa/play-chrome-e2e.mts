@@ -134,6 +134,43 @@ async function fixClock(page: any) {
  */
 const FRAME_MS = 16
 const tick = (page: any, ms: number) => page.clock.runFor(Math.ceil(ms / FRAME_MS) * FRAME_MS)
+/**
+ * 픽셀 비교 캡처(#280): CSS 애니메이션·전환은 page.clock 밖(실시간)이라, 찍는 순간 합성기(compositor)에 걸려 있느냐에 따라
+ * 끝 상태가 같아도 래스터가 1~16씩 달랐다(390 클리어 결과 판의 잃은 별 27px — 단독 재현 16장 중 6장, 실패 비네트 전체 화면 ±9).
+ * 찍기 직전에 유한 애니메이션을 끝 상태 인라인 스타일로 굳히고(finish → commitStyles → cancel), 전환은 잠시 끈다(끝값 = 기본 스타일).
+ * 찍은 뒤 인라인 스타일·끈 규칙을 되돌린다 — 다음 단계(측정·입력)는 그대로. 의사 요소 키프레임은 commitStyles가 안 돼 finish만 한다.
+ */
+async function snap(page: any, opt: Record<string, unknown>): Promise<Buffer> {
+  await page.evaluate(() => {
+    const saved: { el: Element; style: string | null }[] = []
+    const st = document.createElement('style')
+    st.setAttribute('data-e2e-still', '')
+    st.textContent = '*,*::before,*::after{transition:none!important}'
+    document.head.appendChild(st)
+    for (const a of document.getAnimations()) {
+      const ef = a.effect as KeyframeEffect | null
+      if (!ef || ef.getTiming().iterations === Infinity || a instanceof CSSTransition) continue
+      a.finish()
+      const t = ef.target
+      if (!t || ef.pseudoElement) continue
+      if (!saved.some((x) => x.el === t)) saved.push({ el: t, style: t.getAttribute('style') })
+      try {
+        a.commitStyles()
+        a.cancel()
+      } catch {}
+    }
+    ;(window as any).__e2eStill = saved
+  })
+  const png: Buffer = await page.screenshot({ animations: 'disabled', caret: 'hide', ...opt })
+  await page.evaluate(() => {
+    for (const { el, style } of ((window as any).__e2eStill ?? []) as { el: Element; style: string | null }[]) {
+      if (style === null) el.removeAttribute('style')
+      else el.setAttribute('style', style)
+    }
+    document.querySelectorAll('style[data-e2e-still]').forEach((e) => e.remove())
+  })
+  return png
+}
 
 const MUT_CSS: Record<string, string> = {
   board: '.sl-spill[data-desk] .sl-sp-line{height:29px!important}',
@@ -648,7 +685,7 @@ async function diff390() {
       await until(page, `${runLabel} === 'Retry'`, 500, 90_000)
       await tick(page, 600)
     }
-    const png: Buffer = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' })
+    const png = await snap(page, { fullPage: true })
     await ctx.close()
     return png
   }
@@ -739,8 +776,8 @@ async function lightStats(page: any): Promise<{ l85: number; spots95: number }> 
 
 async function shot(page: any, name: string) {
   if (!SHOTS) return
-  // 시계는 멈춰 있다(fixClock) — 캔버스 그림은 runFor로만 바뀐다. CSS 애니메이션·전환은 animations:'disabled'가 끝 상태로 찍는다
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true, animations: 'disabled', caret: 'hide' })
+  // 시계는 멈춰 있다(fixClock) — 캔버스 그림은 runFor로만 바뀐다. CSS 애니메이션·전환은 snap()이 끝 상태로 굳혀 찍는다
+  writeFileSync(`${SHOTS}/${name}.png`, await snap(page, { fullPage: true }))
 }
 
 // --det: [16] 결정성만(같은 빌드 n쌍 raw 0) — 기준은 --ref, 없으면 --out 자신
