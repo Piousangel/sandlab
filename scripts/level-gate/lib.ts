@@ -307,3 +307,52 @@ export function fillBrief(tpl: string, v: { SESS: string; PLAY: string; PORT: st
   if (left) throw new Error(`brief 치환 누락: ${left[0]}`)
   return b
 }
+
+// ───────────── 정답 이웃 칸 대각 누수(#281, D-1204-03 O3 ③) — 기록 지표 ─────────────
+/** leak.ts leakSummary 꼴(시뮬 없이 표·JSONL을 만들려고 구조만 받는다) */
+export interface LeakNumbers {
+  n: number
+  fails: number
+  leakFails: number
+  leakFailRate: number
+  leakRuns: number
+  leakCells: number
+  firstLeakTick: number | null
+  devLeakCells: number
+  devFirstLeakTick: number | null
+}
+
+/** 관문이 아니다 — 항상 INFO(판정·exit 불변) */
+export function leakRows(s: LeakNumbers): GateRow[] {
+  return [{
+    layer: '(a) 기록 지표',
+    item: '정답 이웃 칸 대각 누수 실패율',
+    need: '기록만, 관문 아님(D-1204-03 O3 ③) — 놓는 수 1타일 이웃 중 대각 틈 누수가 있었던 실패',
+    got: `${s.leakFails}/${s.n} = ${pct(s.leakFails, s.n)} (이웃 실패 ${s.fails}, 누수 런 ${s.leakRuns}, 누수 셀 ${s.leakCells}, 첫 누수 틱 ${s.firstLeakTick ?? '—'}; 정답 자체 누수 셀 ${s.devLeakCells}${s.devFirstLeakTick === null ? '' : ` 틱 ${s.devFirstLeakTick}`})`,
+    verdict: 'INFO',
+  }]
+}
+
+/** `--out x.jsonl` 값이면 결과 보관 파일, 아니면(기존 꼴) 빌드 폴더 */
+export function splitOut(out: string | undefined): { jsonl?: string; buildDir?: string } {
+  if (out === undefined) return {}
+  return /\.jsonl$/i.test(out) ? { jsonl: out } : { buildDir: out }
+}
+
+export interface JsonlMeta {
+  id: string
+  /** 'gate' | 'causes' */
+  cmd: string
+  commit: string
+  at: string
+}
+
+/**
+ * 결과 보관 JSONL(#281) — 판정 행마다 한 줄(표와 같은 layer·item·need·got·verdict) + 끝에 summary 한 줄(전체 판정·솔버 수치·누수 수치).
+ * 각 줄이 id·commit·at을 들고 있어 여러 번 이어 붙여도(append) 섞이지 않는다.
+ */
+export function toJsonl(meta: JsonlMeta, rows: readonly GateRow[], summary: Record<string, unknown>): string {
+  const lines = rows.map((r, i) => JSON.stringify({ kind: 'row', ...meta, n: i, layer: r.layer, item: r.item, need: r.need, got: r.got, verdict: r.verdict }))
+  lines.push(JSON.stringify({ kind: 'summary', ...meta, rows: rows.length, ...summary }))
+  return lines.join('\n') + '\n'
+}
