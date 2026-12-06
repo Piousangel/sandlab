@@ -5,7 +5,8 @@
  *   pnpm run build:prod && npx tsx scripts/qa/play-chrome-e2e.mts [--out <dir>] [--json r.json] [--shots <dir>] [--mutate board|header|scroll|words|dupbtn] [--quick]
  *
  * 390×844 DPR2(터치) · 1366×768 · 1440×900 × /play/1-1·1-3·2-5 × 준비(첫 화면)·실패(수 없이 Run)·클리어(1-1·1-3 dev 해답).
- * `/api/**`·분석·광고 요청은 route abort(서버도 /api를 404) — 라이브 분석 요청 0. 시계는 `page.clock`으로 고정.
+ * `/api/**`·분석·광고 요청은 route abort(서버도 /api를 404) — 라이브 분석 요청 0. 시계는 `page.clock`으로 고정 — goto 전에 install + pauseAt(fixClock)이라
+ * 페이지 시간(rAF·타이머·Date)은 `runFor`로만 흐른다(#280: install만 하면 가짜 시계가 실시간으로 흘러 보드 그림이 찍을 때마다 달랐다).
  *
  * 단언마다 상태가 있다(아래 ASSERTIONS):
  *  - on    : 지금 켜져 있다. 틀리면 exit 1.
@@ -22,7 +23,9 @@
  *   keys   = window 캡처 단계에서 keydown 전파를 끊는다(노트 아래 배치의 Space·방향키 막기 처리기가 못 돈다) → [17] 키 스크롤
  * --expect side|below|fill: 이 빌드의 데스크톱 노트 배치(#227 PR3b, D-1203-13 — 기본 = NEXT_PUBLIC_PLAY_DESK 또는 deskLayout.ts 기본값).
  *   below·fill이면 [16] SEO·[17] 스크롤 위험을, fill이면 [18] 무대 채움을 켠다. PR3 빌드(6ba9ef2)에 기본값(fill)으로 돌리면 빨강 = 오답 검사.
- * --ref <dir>: 390 스크린숏 diff 0 기준 빌드(PR3 6ba9ef2 out) — [16] '390 diff 0'. 없으면 그 행은 건너뛴다.
+ * --ref <dir>: 390 스크린숏 diff 0 기준 빌드 — [16] '390 diff 0'(PR3b가 390을 바꾸지 않음). 없으면 그 행은 건너뛴다.
+ *   PR3b 단독이면 PR3 6ba9ef2 out, #227 스택이면 PR3b만 뺀 빌드(PR2 326426c ← PR3 6ba9ef2 병합) out — PR2의 390 트레이 변경(Run 폭 104)이 기준에도 있어야 한다(#280).
+ * --det <n>: 결정성 검사만 — [16] 잡기를 같은 빌드(--out)로 n쌍(첫 화면·실패 각각) 찍어 raw 픽셀 차이가 모두 0인지 본다(#280). 다른 단언은 돌지 않는다.
  * --shots <dir>: 전후 캡처 6장면(① 1-3 첫 화면 ② 1-3 수 없이 Run 실패 ③ 2-5 수 없이 Run ④ 1-1 클리어 ⑤ 1-3 클리어 ⑥ 1-3 Dig 선택) × 3폭.
  *   같은 시계·같은 입력이라 빌드 둘을 찍어 픽셀을 비교할 수 있다(0픽셀 PR 증명·PR2·3 전후 캡처).
  */
@@ -105,6 +108,7 @@ const EXPECT: DeskLayout = deskLayout(opt('--expect', process.env.NEXT_PUBLIC_PL
 const BELOW = EXPECT !== 'side'
 const FILL = EXPECT === 'fill'
 const REF = opt('--ref', '')
+const DET = Number(opt('--det', '0'))
 const BLOCK = /\/api\/|cdn-cgi\/(rum|beacon)|googlesyndication|googletagmanager|google-analytics|doubleclick|adtrafficquality/
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 
@@ -118,6 +122,18 @@ const VIEWS: View[] = [
 const IDS = QUICK ? ['1-1'] : ['1-1', '1-3', '2-5']
 const CLEAR_IDS = new Set(['1-1', '1-3'])
 const level = (id: string) => (LEVELS as LevelDef[]).find((l) => l.id === id)!
+/** 시계 고정(#280, D-1204-05 [16]): goto 전에 install + pauseAt — 이 뒤 페이지 시간은 runFor로만 흐른다(실시간 0). 같은 입력이면 같은 그림 */
+const T0 = Date.parse('2026-12-03T00:00:00Z')
+async function fixClock(page: any) {
+  await page.clock.install({ time: T0 })
+  await page.clock.pauseAt(T0 + 1000)
+}
+/**
+ * 시계 진행 = 16ms 프레임 격자의 배수(올림). 가짜 rAF는 performance.now 16ms 격자에서 돌고, 문서마다 performance.now 시작 오프셋이 0~7ms 흔들린다(#280 실측).
+ * 진행 길이가 격자 배수가 아니면 오프셋에 따라 프레임이 하나 더 돌아(보석 후광 맥동 위상이 바뀜) 같은 빌드 두 번이 달랐다(16장 중 2~3장). 배수면 프레임 수가 오프셋과 무관하다.
+ */
+const FRAME_MS = 16
+const tick = (page: any, ms: number) => page.clock.runFor(Math.ceil(ms / FRAME_MS) * FRAME_MS)
 
 const MUT_CSS: Record<string, string> = {
   board: '.sl-spill[data-desk] .sl-sp-line{height:29px!important}',
@@ -210,10 +226,10 @@ async function open(view: View, path: string, cls = false) {
       } catch {}
     })
   const page = await ctx.newPage()
-  await page.clock.install({ time: new Date('2026-12-03T00:00:00Z') })
+  await fixClock(page)
   await page.goto(BASE + path, { waitUntil: 'load' })
   await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
-  await page.clock.runFor(3000)
+  await tick(page, 3000)
   // [4] 오답 검사: 헤더에 'Sound'로 시작하는 보이는 버튼을 하나 더(main은 #250 뒤 이미 중복 0이라 이 변이로 빨간지 본다)
   if (MUTATE === 'dupbtn')
     await page.evaluate(() => {
@@ -228,7 +244,7 @@ async function open(view: View, path: string, cls = false) {
 async function until(page: any, fn: string, step = 500, max = 120_000) {
   for (let t = 0; t < max; t += step) {
     if (await page.evaluate(fn)) return true
-    await page.clock.runFor(step)
+    await tick(page, step)
   }
   return false
 }
@@ -247,7 +263,7 @@ async function playDev(page: any, def: LevelDef) {
     await page.mouse.down()
     for (let i = 1; i <= 8; i++) await page.mouse.move(ax + ((bx - ax) * i) / 8, ay + ((by - ay) * i) / 8)
     await page.mouse.up()
-    await page.clock.runFor(200)
+    await tick(page, 200)
   }
 }
 
@@ -536,7 +552,7 @@ async function scrollRisk(view: View) {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
     for (const k of ['Space', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']) {
       await page.keyboard.press(k)
-      await page.clock.runFor(300)
+      await tick(page, 300)
       await page.waitForTimeout(150)
       const y = await page.evaluate(() => scrollY)
       if (y !== 0) keyOut.push(`${k}→${y}`)
@@ -545,7 +561,7 @@ async function scrollRisk(view: View) {
     // 게임 버튼(Run)에 포커스가 있을 때 방향키도
     await page.locator('[data-spill-run]').focus()
     await page.keyboard.press('ArrowDown')
-    await page.clock.runFor(300)
+    await tick(page, 300)
     await page.waitForTimeout(150)
     const y2 = await page.evaluate(() => scrollY)
     if (y2 !== 0) keyOut.push(`Run 포커스 ArrowDown→${y2}`)
@@ -553,7 +569,7 @@ async function scrollRisk(view: View) {
     // 앵커 → 포커스 노트 안 → Shift+Tab으로 나감 → 뒤로가기 복원
     await page.locator('a[href="#field-notes"]').focus().catch(() => {})
     await page.keyboard.press('Enter')
-    await page.clock.runFor(300)
+    await tick(page, 300)
     await page.waitForTimeout(300)
     const at = await page.evaluate(() => ({ y: scrollY, inAside: !!document.activeElement?.closest('.sl-sp-aside'), id: document.activeElement?.id ?? '', hash: location.hash }))
     await page.keyboard.press('Tab')
@@ -575,7 +591,7 @@ async function scrollRisk(view: View) {
       await Promise.all([page.waitForURL(/\/guide/), link.evaluate((e: HTMLElement) => e.click())])
       await page.goBack()
       await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
-      await page.clock.runFor(1000)
+      await tick(page, 1000)
       await page.waitForTimeout(500)
       const yr = await page.evaluate(() => scrollY)
       check(17, `${v} 1-3 노트(scrollY ${y0}) → 공략 링크 → 뒤로가기 scrollY ${yr} 복원(±4)`, Math.abs(yr - y0) <= 4)
@@ -587,10 +603,10 @@ async function scrollRisk(view: View) {
     const { ctx, page } = await open(view, '/play/1-3')
     await page.locator('[data-spill-run]').click()
     await until(page, `${runLabel} === 'Retry'`, 500, 90_000)
-    await page.clock.runFor(600)
+    await tick(page, 600)
     const y0 = await page.evaluate(() => { scrollTo(0, 300); return scrollY })
     await page.evaluate(() => (document.querySelector('[data-spill-run]') as HTMLElement).click())
-    await page.clock.runFor(300)
+    await tick(page, 300)
     await page.waitForTimeout(200)
     const r = await page.evaluate(() => ({ y: scrollY, label: (document.querySelector('[data-spill-run]') as HTMLElement).innerText.trim() }))
     check(17, `${v} 1-3 실패 → scrollY ${y0} → Retry → '${r.label}' scrollY ${r.y} = 0`, y0 > 0 && r.y === 0 && r.label !== 'Retry')
@@ -602,7 +618,7 @@ async function scrollRisk(view: View) {
     await playDev(page, level('1-1'))
     await page.locator('[data-spill-run]').click()
     await until(page, clearedJs, 500, 90_000)
-    await page.clock.runFor(1500)
+    await tick(page, 1500)
     const y0 = await page.evaluate(() => { scrollTo(0, 300); return scrollY })
     await page.evaluate(() => (document.querySelector('a[data-rs-next]') as HTMLElement | null)?.click())
     await page.waitForURL(/\/play\/1-2/).catch(() => {})
@@ -615,7 +631,7 @@ async function scrollRisk(view: View) {
 
 /** [16] 390 스크린숏 diff 0 — 기준 빌드(--ref)와 같은 시계·입력으로 1-3 첫 화면·실패를 찍어 픽셀 비교 */
 async function diff390() {
-  const ref = await serve(resolve(ROOT, REF), 0, { api: 'none' })
+  const ref = await serve(REF ? resolve(ROOT, REF) : OUT, 0, { api: 'none' })
   const grab = async (base: string, fail: boolean) => {
     const { name: _n, board: _b, ...ctxOpt } = VIEWS[0]
     const ctx = await browser.newContext(ctxOpt)
@@ -623,16 +639,15 @@ async function diff390() {
     await ctx.addInitScript({ content: 'window.__name = (f) => f' })
     await ctx.addInitScript(() => { try { localStorage.setItem('spill.v1.sound', '0') } catch {} })
     const page = await ctx.newPage()
-    await page.clock.install({ time: new Date('2026-12-03T00:00:00Z') })
+    await fixClock(page)
     await page.goto(base + '/play/1-3', { waitUntil: 'load' })
     await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
-    await page.clock.runFor(3000)
+    await tick(page, 3000)
     if (fail) {
       await page.locator('[data-spill-run]').click()
       await until(page, `${runLabel} === 'Retry'`, 500, 90_000)
-      await page.clock.runFor(600)
+      await tick(page, 600)
     }
-    await page.waitForTimeout(900)
     const png: Buffer = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' })
     await ctx.close()
     return png
@@ -661,14 +676,20 @@ async function diff390() {
     await ctx.close()
     return r
   }
+  // 예전 흔들림(같은 빌드 두 번에도 수천 px)은 글자 opacity가 아니라 목표 보석 후광 맥동(render/overlay.ts drawGem pulse(timeMs))이 실시간 가짜 시계로 흐른 것이었다(#280).
+  // 이제 시계가 멈춰 있어(fixClock) 한 쌍 raw 0으로 판정한다 — 최소값 고르기·마스크 없음.
+  if (DET) {
+    for (const fail of [false, true])
+      for (let i = 0; i < DET; i++) {
+        const d = await pdiff(await grab(BASE, fail), await grab(ref.base, fail))
+        check(16, `결정성 ${i + 1}/${DET} 390 1-3 ${fail ? '실패' : '첫 화면'} 같은 빌드 두 번(전체 쪽 ${d.size}) raw ${d.n} = 0`, d.n === 0)
+      }
+    ref.close()
+    return
+  }
   for (const fail of [false, true]) {
-    // 실제 시간으로 도는 글자 나타남(opacity) 때문에 같은 빌드 두 번 찍기도 가끔 다르다 → 양쪽 3장씩, 어느 한 쌍이라도 0이면 같은 그림
-    const as = [await grab(BASE, fail), await grab(BASE, fail), await grab(BASE, fail)]
-    const bs = [await grab(ref.base, fail), await grab(ref.base, fail), await grab(ref.base, fail)]
-    let best = { size: '', n: Infinity as number }
-    for (const a of as) for (const b of bs) { const d = await pdiff(a, b); if (d.n >= 0 && d.n < best.n) best = d; if (d.n < 0) best = best.n === Infinity ? { size: d.size, n: Infinity } : best }
-    const noise = await pdiff(bs[0], bs[1])
-    check(16, `390 1-3 ${fail ? '실패' : '첫 화면'} 스크린숏(전체 쪽 ${best.size}) 기준 빌드와 다른 픽셀 최소 ${best.n} = 0(3×3쌍 · 같은 빌드 두 번 잡음 ${noise.n})`, best.n === 0)
+    const d = await pdiff(await grab(BASE, fail), await grab(ref.base, fail))
+    check(16, `390 1-3 ${fail ? '실패' : '첫 화면'} 스크린숏(전체 쪽 ${d.size}) 기준 빌드와 다른 픽셀 raw ${d.n} = 0(한 쌍)`, d.n === 0)
   }
   ref.close()
 }
@@ -718,8 +739,18 @@ async function lightStats(page: any): Promise<{ l85: number; spots95: number }> 
 
 async function shot(page: any, name: string) {
   if (!SHOTS) return
-  await page.waitForTimeout(450) // 글자 나타남(opacity 160ms)은 실제 시간 — 캡처 전에 끝나게
+  // 시계는 멈춰 있다(fixClock) — 캔버스 그림은 runFor로만 바뀐다. CSS 애니메이션·전환은 animations:'disabled'가 끝 상태로 찍는다
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true, animations: 'disabled', caret: 'hide' })
+}
+
+// --det: [16] 결정성만(같은 빌드 n쌍 raw 0) — 기준은 --ref, 없으면 --out 자신
+if (DET) {
+  await diff390()
+  await browser.close()
+  srv.close()
+  const det = results.filter((r) => r.n === '16' && r.name.startsWith('결정성'))
+  console.log(`\n결정성 ${det.filter((r) => r.ok).length}/${det.length} raw 0`)
+  process.exit(det.every((r) => r.ok) ? 0 : 1)
 }
 
 for (const view of VIEWS) {
@@ -741,7 +772,7 @@ for (const view of VIEWS) {
         const dig = page.locator('button.sl-sp-verb', { hasText: /Dig/ }).first()
         if (await dig.count()) {
           await dig.click()
-          await page.clock.runFor(300)
+          await tick(page, 300)
         }
         await shot(page, `${view.name}-s6-1-3-dig`)
       }
@@ -749,7 +780,7 @@ for (const view of VIEWS) {
       await page.locator('[data-spill-run]').click()
       const failed = await until(page, `${runLabel} === 'Retry'`, 500, 90_000)
       if (!failed) check(0, `${view.name} ${id} 수 없이 Run → 실패 도달`, false)
-      await page.clock.runFor(600)
+      await tick(page, 600)
       judge(view, id, '실패', await measure(page))
       if (id === '1-3') await shot(page, `${view.name}-s2-1-3-fail`)
       if (id === '2-5') await shot(page, `${view.name}-s3-2-5-fail`)
@@ -762,7 +793,7 @@ for (const view of VIEWS) {
       await page.locator('[data-spill-run]').click()
       const cleared = await until(page, clearedJs, 500, 90_000)
       if (!cleared) check(0, `${view.name} ${id} dev 해답 → 클리어 도달`, false)
-      await page.clock.runFor(1500)
+      await tick(page, 1500)
       // 390 결과 시트의 올라옴(CSS 전환)은 실제 시간으로 돈다(page.clock 밖) — 부하가 크면 시트가 아직 화면 아래라 [8]이 흔들렸다(main에서도 재현)
       await page.waitForTimeout(600)
       const m = await measure(page)
@@ -785,13 +816,13 @@ async function clearMoment(view: View, reduced: boolean) {
   await ctx.addInitScript({ content: 'window.__name = (f) => f' })
   await ctx.addInitScript(() => { try { localStorage.setItem('spill.v1.sound', '0') } catch {} })
   const page = await ctx.newPage()
-  await page.clock.install({ time: new Date('2026-12-03T00:00:00Z') })
+  await fixClock(page)
   await page.goto(BASE + '/play/1-1', { waitUntil: 'load' })
   await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
-  await page.clock.runFor(3000)
+  await tick(page, 3000)
   await playDev(page, level('1-1'))
   await page.locator('[data-spill-run]').click()
-  const appeared = await until(page, `!!document.querySelector('.sl-rs')`, 50, 90_000)
+  const appeared = await until(page, `!!document.querySelector('.sl-rs')`, 48, 90_000)
   const snap = () => page.evaluate(() => {
     const plate = document.querySelector('.sl-rs-plate')
     const stage = document.querySelector('.sl-sp-stage') as HTMLElement | null
@@ -847,7 +878,7 @@ for (const id of ['1-5', '2-8']) {
   await page.locator('[data-spill-run]').click()
   const failed = await until(page, `${runLabel} === 'Retry'`, 500, 90_000)
   if (!failed) check('13', `390 ${id} 수 없이 Run → 실패 도달`, false)
-  await page.clock.runFor(600)
+  await tick(page, 600)
   checkInView(`390 ${id} 실패`, await measure(page))
   await ctx.close()
 }
