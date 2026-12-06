@@ -137,19 +137,16 @@ const tick = (page: any, ms: number) => page.clock.runFor(Math.ceil(ms / FRAME_M
 /**
  * 픽셀 비교 캡처(#280): CSS 애니메이션·전환은 page.clock 밖(실시간)이라, 찍는 순간 합성기(compositor)에 걸려 있느냐에 따라
  * 끝 상태가 같아도 래스터가 1~16씩 달랐다(390 클리어 결과 판의 잃은 별 27px — 단독 재현 16장 중 6장, 실패 비네트 전체 화면 ±9).
- * 찍기 직전에 유한 애니메이션을 끝 상태 인라인 스타일로 굳히고(finish → commitStyles → cancel), 전환은 잠시 끈다(끝값 = 기본 스타일).
- * 찍은 뒤 인라인 스타일·끈 규칙을 되돌린다 — 다음 단계(측정·입력)는 그대로. 의사 요소 키프레임은 commitStyles가 안 돼 finish만 한다.
+ * 찍기 직전에 요소의 유한 애니메이션·전환을 끝 상태 인라인 스타일로 굳힌다(finish → commitStyles → cancel). 찍은 뒤 인라인 스타일을 되돌린다 —
+ * 다음 단계(측정·입력)는 그대로. 의사 요소는 commitStyles가 안 돼 finish만 한다.
+ * 전역 `transition:none` 스타일을 끼우는 방법은 쓰지 않는다 — 스타일 전체 재계산이 데스크톱 무대 면 그라데이션을 다시 래스터해 오히려 흔들렸다(1366 10장 중 1장).
  */
 async function snap(page: any, opt: Record<string, unknown>): Promise<Buffer> {
   await page.evaluate(() => {
     const saved: { el: Element; style: string | null }[] = []
-    const st = document.createElement('style')
-    st.setAttribute('data-e2e-still', '')
-    st.textContent = '*,*::before,*::after{transition:none!important}'
-    document.head.appendChild(st)
     for (const a of document.getAnimations()) {
       const ef = a.effect as KeyframeEffect | null
-      if (!ef || ef.getTiming().iterations === Infinity || a instanceof CSSTransition) continue
+      if (!ef || ef.getTiming().iterations === Infinity) continue
       a.finish()
       const t = ef.target
       if (!t || ef.pseudoElement) continue
@@ -167,7 +164,6 @@ async function snap(page: any, opt: Record<string, unknown>): Promise<Buffer> {
       if (style === null) el.removeAttribute('style')
       else el.setAttribute('style', style)
     }
-    document.querySelectorAll('style[data-e2e-still]').forEach((e) => e.remove())
   })
   return png
 }
