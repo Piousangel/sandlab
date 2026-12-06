@@ -224,7 +224,9 @@ if (BELOW)
 
 const srv = await serve(OUT, 0, { api: 'none' })
 const BASE: string = srv.base
-const browser = await launch()
+// 래스터는 CPU로(#280): GPU 래스터는 애니메이션이 하나도 없어도 그림자·테두리 블러가 드물게 ±2 달랐다(390 s1·s6, 판정 회차의 약 10%).
+// WebGPU(보드 캔버스)는 그대로 — 래스터 경로만 바꾼다. 비교하는 두 빌드를 같은 하네스로 찍으니 기준도 같은 경로다.
+const browser = await launch(['--disable-gpu-rasterization'])
 console.log(`base ${BASE} (out ${OUT}) expect ${EXPECT}${MUTATE ? ` [mutate ${MUTATE}]` : ''}`)
 
 async function open(view: View, path: string, cls = false) {
