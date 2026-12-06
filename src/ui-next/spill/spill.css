@@ -1696,6 +1696,13 @@
   .sl-spill[data-notes='below'] > .sl-sp-aside > .sl-sp-notes-h {
     margin: 0 0 8px;
   }
+  /* #280(D-1206-03): data-notes는 서버 그림부터(빌드 상수) — 하이드레이션 전에도 문서가 노트 높이까지 스크롤돼 뒤로가기 복원이 살아남는다.
+     마운트 전에는 'Field notes' 제목(desk 전용)이 없어 그 자리(줄 높이 + 아래 8)를 비워 둔다 — 하이드레이션 앞뒤 높이·aside 위치 차 0 */
+  .sl-spill[data-notes='below']:not([data-desk]) > .sl-sp-aside::before {
+    content: '';
+    display: block;
+    height: calc(var(--sl-play-lh-cap) + 8px);
+  }
   .sl-spill[data-notes='below'] > .sl-sp-notes-a {
     grid-row: 1;
     grid-column: 2;

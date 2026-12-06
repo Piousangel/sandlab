@@ -396,7 +396,7 @@ export function Frame(p: SpillFrameProps) {
       data-ready={ready ? '1' : undefined}
       data-tier={d.tier}
       data-card={card ? '1' : undefined}
-      data-notes={desk ? (below ? 'below' : 'side') : undefined}
+      data-notes={DESK_LAYOUT === 'side' ? 'side' : 'below'}
       data-fill={fill ? '1' : undefined}
       style={card ? ({ '--sl-card-w': `${cardW}px` } as CSSProperties) : undefined}
     >
