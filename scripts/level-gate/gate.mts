@@ -1,16 +1,18 @@
 /**
  * 레벨 관문 한 명령(#257, D-1203-12) — 레벨 id 하나로 '머리 쓰는 판' 3층 판정 중 기계가 할 수 있는 것을 한 번에 돌리고 마크다운 표를 낸다.
  *
- *   pnpm level:gate <id> [--as mid|hard|finale] [--force] [--no-build] [--out out] [--md 파일] [--workers n]
+ *   pnpm level:gate <id> [--as mid|hard|finale] [--force] [--no-build] [--out out | --out 결과.jsonl] [--md 파일] [--workers n]
  *       (a) 솔버: difficulty.json(lh 일치면 그대로, 아니면 새로 측정 — 리포트는 쓰지 않는다)을 mid 이상 기준으로 판정
  *           (= `pnpm spill:difficulty <id> --as mid`), knower 실측(null 금지), 판 묶음 decoy 비율, M2 ≤2%(기록)
  *       함정 원인(#263): 등록 함정 × (탭 없음/탭 0) 런의 원인 코드(cause.ts) ≥2종 — 2-9부터 FAIL, 그 전 판 INFO
  *       첫 프레임 시각(#263): 썸네일 L*<20 ≤55%·빈 흙 덩어리 ≤25% — 경고만(exit 불변)
  *       콘텐츠: LEVEL_NOTES 설계 노트·수치 대조·고유 문장, 빌드 `<main>` ≥320단어·이웃 Jaccard ≤0.35(check:thin 셈), 썸네일 최신
+ *       기록 지표(#281, D-1204-03 O3 ③): 정답 이웃 칸(놓는 수 1타일 이웃) 대각 누수 실패율·누수 셀·첫 누수 틱 — INFO(exit 불변)
+ *       --out *.jsonl(#281): 판정 행마다 한 줄 + summary 한 줄을 파일 끝에 덧붙인다(결과 보관). 확장자가 .jsonl이 아니면 기존대로 빌드 폴더
  *       (b) 대리: `blind score`를 돌렸으면 그 결과, 아니면 PENDING. (c) 오너: 항상 PENDING(사람)
  *       exit: (a)·콘텐츠에 FAIL이 있으면 1
  *
- *   pnpm level:gate causes <id> [--md 파일]   # 함정 원인·시각 경고만(빌드·측정 없이 수 초). exit: 함정 원인 FAIL이면 1
+ *   pnpm level:gate causes <id> [--md 파일] [--out 결과.jsonl]   # 함정 원인·대각 누수·시각 경고만(빌드·측정 없이 수 초). exit: 함정 원인 FAIL이면 1
  *
  *   pnpm level:gate m2 <id> --salts 0-63 [--variants 파일.ts] [--md 파일] [--json 파일] [--workers n]   # 밤사이 일괄 M2 필터
  *       후보 salt(× 지형 변형: default export LevelDef[])마다 dev 클리어 + M2만 재고 ≤5% 통과 표. id의 현재 salt가 목록에 있고
@@ -24,7 +26,7 @@
  *       exit: FAIL 1, PENDING 2, PASS 0
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -44,7 +46,8 @@ import { M } from '../../src/lib/spill/sim/materials'
 import { H, W } from '../../src/lib/spill/sim/grid'
 import { decoyCauseRuns } from './causes'
 import { decodePng, visualRows } from './visual'
-import { causeRows, decoyCauseCell, blindRows, fillBrief, m2Pass, notesRows, numbersTable, overall, pageRows, parseSalts, renderM2, renderRows, sessionSummary, solverRows, targetRuns, gateTier, type BlindSession, type GateRow, type M2Row } from './lib'
+import { causeRows, decoyCauseCell, blindRows, fillBrief, leakRows, m2Pass, notesRows, numbersTable, overall, pageRows, parseSalts, renderM2, renderRows, sessionSummary, solverRows, splitOut, targetRuns, toJsonl, gateTier, type BlindSession, type GateRow, type M2Row } from './lib'
+import { leakSummary, neighborLeakRuns } from './leak'
 import { measureM2 } from './m2'
 import { defaultWorkers, poolRunner } from './pool'
 
@@ -73,6 +76,15 @@ function loadReport(): Report {
   }
 }
 
+/** --out *.jsonl: 결과 보관(덧붙이기) */
+function archive(cmd: string, id: string, rows: readonly GateRow[], summary: Record<string, unknown>) {
+  const file = splitOut(flag('--out')).jsonl
+  if (!file) return
+  mkdirSync(dirname(resolve(file)), { recursive: true })
+  appendFileSync(resolve(file), toJsonl({ id, cmd, commit: git('rev-parse', '--short=12', 'HEAD'), at: new Date().toISOString() }, rows, { args: args.join(' '), ...summary }))
+  console.error(`→ ${resolve(file)} (+${rows.length + 1}줄)`)
+}
+
 function write(file: string | undefined, text: string) {
   if (!file) return
   mkdirSync(dirname(resolve(file)), { recursive: true })
@@ -86,7 +98,8 @@ function causeAndVisual(id: string, def: LevelDef) {
   const png = join(ROOT, 'public/ui-next/levels', `${id}.png`)
   const img = existsSync(png) ? decodePng(readFileSync(png)) : null
   const grid = { mat: parseLevel(def).mat, w: W, h: H, empty: M.empty, dirt: M.dirt }
-  return { runs, cause: causeRows(id, runs), visual: visualRows(img, grid, png.replace(ROOT + '/', '')) }
+  const leak = leakSummary(neighborLeakRuns(def))
+  return { runs, leak, cause: causeRows(id, runs), leakRows: leakRows(leak), visual: visualRows(img, grid, png.replace(ROOT + '/', '')) }
 }
 
 const warnLine = (rows: readonly GateRow[]) => {
@@ -96,11 +109,13 @@ const warnLine = (rows: readonly GateRow[]) => {
 
 async function causesOnly(id: string) {
   const def = defOf(id)
-  const { runs, cause, visual } = causeAndVisual(id, def)
+  const { runs, leak, cause, leakRows: lr, visual } = causeAndVisual(id, def)
   const verdict = overall(cause)
-  const md = [`## 함정 원인·첫 프레임 — ${id} ${def.name}: **${verdict}**`, '', renderRows([...cause, ...visual]), '', `함정별 원인 코드: ${decoyCauseCell(runs).replace(/<br>/g, ' · ')}`, warnLine(visual) ? `\n${warnLine(visual)}` : '', '', `<sub>pnpm level:gate ${args.join(' ')} · 커밋 ${git('rev-parse', '--short=12', 'HEAD')}</sub>`].join('\n')
+  const all = [...cause, ...lr, ...visual]
+  const md = [`## 함정 원인·첫 프레임 — ${id} ${def.name}: **${verdict}**`, '', renderRows(all), '', `함정별 원인 코드: ${decoyCauseCell(runs).replace(/<br>/g, ' · ')}`, warnLine(visual) ? `\n${warnLine(visual)}` : '', '', `<sub>pnpm level:gate ${args.join(' ')} · 커밋 ${git('rev-parse', '--short=12', 'HEAD')}</sub>`].join('\n')
   console.log(md)
   write(flag('--md'), md + '\n')
+  archive('causes', id, all, { verdict, causes: runs, leak })
   process.exit(verdict === 'FAIL' ? 1 : 0)
 }
 
@@ -140,9 +155,10 @@ async function gate(id: string) {
   rows.push(...notesRows(id, LEVEL_NOTES, fresh ? m : null, designRequired))
 
   // 콘텐츠: 빌드 HTML
-  const outDir = resolve(ROOT, flag('--out') ?? 'out')
+  const buildDir = splitOut(flag('--out')).buildDir
+  const outDir = resolve(ROOT, buildDir ?? 'out')
   let buildNote: string
-  if (!has('--no-build') && !flag('--out')) {
+  if (!has('--no-build') && !buildDir) {
     console.error('[gate] pnpm run build:prod (약 30초)')
     const b = spawnSync('pnpm', ['run', 'build:prod'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] })
     if (b.status !== 0) die('build:prod 실패')
@@ -159,7 +175,7 @@ async function gate(id: string) {
   const th = spawnSync('npx', ['tsx', join(ROOT, 'scripts/gen-level-thumbs.mts'), '--check'], { cwd: ROOT, encoding: 'utf8' })
   rows.push({ layer: '콘텐츠 빌드', item: '썸네일', need: 'gen-level-thumbs --check', got: (th.stdout + th.stderr).trim().split('\n').slice(-1)[0] ?? '', verdict: th.status === 0 ? 'PASS' : 'FAIL' })
   const cv = causeAndVisual(id, def)
-  rows.push(...cv.cause, ...cv.visual)
+  rows.push(...cv.cause, ...cv.leakRows, ...cv.visual)
 
   const machine = overall(rows)
   // (b)·(c)
@@ -185,6 +201,7 @@ async function gate(id: string) {
   ].join('\n')
   console.log(md)
   write(flag('--md'), md + '\n')
+  archive('gate', id, [...rows, ...later], { tier, machine, blind: overall(later.filter((r) => r.layer === '(b) 대리')), solver: solverSrc, metrics: m, causes: cv.runs, leak: cv.leak })
   process.exit(machine === 'FAIL' ? 1 : 0)
 }
 
