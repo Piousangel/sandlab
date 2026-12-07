@@ -9,7 +9,7 @@ import { howWaterFlowsInSpill } from '@/content/learn/how-water-flows-in-spill'
 
 import { spillReactionRules } from '@/content/learn/spill-reaction-rules'
 
-// learn-slot-3
+import { howSandPilesInSpill } from '@/content/learn/how-sand-piles-in-spill'
 
 // learn-slot-4
 
@@ -27,7 +27,7 @@ export const ARTICLES: Article[] = [
 
   spillReactionRules,
 
-  // learn-slot-3
+  howSandPilesInSpill,
 
   // learn-slot-4
 
