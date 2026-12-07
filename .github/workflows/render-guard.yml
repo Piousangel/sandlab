@@ -1,0 +1,65 @@
+# 렌더·크롬 동결 가드(#231, D-1203-05·10·11). 판정 로직은 scripts/checks/pr-guard.mjs render(테스트: scripts/checks/checks.test.mjs).
+# pr-guard.yml과 분리한 이유: edited 트리거를 pr-guard에 넣으면 본문 수정 run이 high-risk를 skipped로 덮는다(#259 리뷰 B1).
+# - render(잡 이름 render-guard-runner): PR head 커밋 상태 `pr-guard/render`로 판정을 올린다. 잡이 초록이어도 판정은 그 상태다. 본문 수정(edited)·라벨 변경에도 다시 판정.
+# - render-sync: main의 .github/blind-freeze가 바뀌면(push) 열린 PR 전부의 상태를 다시 쓴다. 수동: Actions > render-guard > Run workflow.
+# 판정 코드는 **main 체크아웃**으로 돈다 — PR이 pr-guard.mjs를 고쳐 자기 판정을 바꿀 수 없다(리뷰 R1). 파일 목록은 API로 받는다.
+# main에 render 명령이 아직 없으면(이 가드를 처음 넣는 PR) 판정 없이 넘어간다.
+name: render-guard
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled, edited]
+  push:
+    branches: [main]
+    paths: ['.github/blind-freeze']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+jobs:
+  render:
+    name: render-guard-runner
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: render-guard-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: render 판정(main 코드)
+        run: |
+          if ! grep -q "cmd === 'render'" scripts/checks/pr-guard.mjs; then
+            echo "::notice::main의 pr-guard.mjs에 render 명령이 아직 없다(가드 도입 전) — 판정 생략"
+            exit 0
+          fi
+          node scripts/checks/pr-guard.mjs render "$PR" "$SHA"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+
+  render-sync:
+    name: render-guard-sync
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: render-guard-sync
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/checks/pr-guard.mjs render-sync
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

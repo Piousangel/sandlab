@@ -1,0 +1,74 @@
+# 라이브 매일 점검(카드 #230, D-1203-06·D-1204-02 조건 4). 'T 다음 날부터 7회 연속 success'의 증거는 `gh run list -w check-live.yml`이다.
+# ① main 빌드: build:prod → verify-ads → check:thin --json(기준일 T 판정 재료, 아티팩트로 남긴다)
+# ② 라이브: pnpm check:live — sitemap 전 URL을 GET으로(동시 ≤4·지연·재시도 1회·일반 봇 UA·/api·/s 0) 점검. 결과는 run 요약 표 + 아티팩트 JSON.
+#    직전에 끝난 run의 JSON과 비교해 `<main>` 텍스트가 바뀐 URL 수·URL 증감을 표에 적는다(T 후보 판정).
+# 어느 단계든 실패하면 run이 실패한다. 시크릿을 쓰지 않는다(GITHUB_TOKEN은 이전 run 아티팩트 읽기만).
+name: check-live
+on:
+  schedule:
+    # GitHub 예약 실행은 몇 시간씩 늦을 수 있다. 하루 1회면 충분하다(늦어도 그날 안에 돈다). 07:23 KST.
+    - cron: '23 22 * * *'
+  workflow_dispatch:
+    inputs:
+      strict:
+        description: '보고 항목(learn ≥10·도식 ≥2·lastmod)도 관문으로'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: check-live
+  cancel-in-progress: false
+jobs:
+  check-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: main 빌드(build:prod)
+        id: build
+        run: pnpm run build:prod
+      - name: verify-ads(main 빌드)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node scripts/verify-ads.mjs
+      - name: check:thin --json(main 빌드)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          mkdir -p check-live-out
+          set -o pipefail
+          pnpm --silent check:thin --json | tee check-live-out/check-thin.json
+      - name: 이전 run 결과 내려받기(T 판정 비교용, 없으면 건너뜀)
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p prev check-live-out
+          id=$(gh run list -R "$GITHUB_REPOSITORY" -w check-live.yml -s completed -L 1 --json databaseId -q '.[0].databaseId' || true)
+          if [ -n "$id" ]; then gh run download "$id" -R "$GITHUB_REPOSITORY" -n check-live -D prev || echo "이전 run $id 아티팩트 없음"; fi
+      - name: check:live(라이브 sandlab.app)
+        if: ${{ !cancelled() }}
+        run: >-
+          pnpm --silent check:live
+          --ads-config src/ui-next/ads/config.ts
+          --compare prev/check-live.json
+          --json check-live-out/check-live.json
+          --summary check-live-out/summary.md
+          ${{ inputs.strict && '--strict' || '' }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-live
+          path: check-live-out/
+          retention-days: 90
+          if-no-files-found: warn

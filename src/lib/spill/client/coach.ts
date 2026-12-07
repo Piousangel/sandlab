@@ -60,7 +60,8 @@ export function coachView(i: CoachInput): CoachView {
   const play = i.mode === 'play'
   const hintText = setup && opened > 0 ? stages[opened - 1] : null
   const next = opened < stages.length && i.fails >= HINT_AT[opened] ? { stage: opened + 1 } : null
-  const hintButton = play && setup ? next : null
+  // #216(D-1203-03): 실패 화면에도 Hint 버튼 — 조건만 setup → setup || failed. 수치(HINT_AT·WATCH_AT·INTRO)·hintText·canWatch는 그대로
+  const hintButton = play && (setup || i.phase === 'failed') ? next : null
   const canWatch = play && setup && hasDev && opened >= stages.length && i.fails >= WATCH_AT
   return { pull: true, hintText, hintButton, canWatch }
 }

@@ -93,6 +93,36 @@
   --sl-lh-body: 1.55;
   --sl-lh-tight: 1.15;
   --sl-ls-label: 0.08em; /* 모노 라벨: uppercase + 이 자간 */
+
+  /*
+   * /play 크롬 글자 4단(카드 #227, D-1203-07) — 게임 화면(HUD·도구바·결과 판·레벨 카드)만. 홈·데일리용 위 --sl-fs-* 는 그대로.
+   * 결정문 이름 --sl-fs-cap/body/lead/title 중 --sl-fs-body가 위 홈·본문 토큰(16/17)과 겹쳐 --sl-play-fs-* 로 둔다(같은 뜻, D-1203-07 반대 의견 절).
+   * 미디어 쿼리 없음 — 390·1366·1440 같은 값. weight는 Bricolage 400·700, JetBrains 500만. mono는 숫자·단위에만.
+   * PR1은 정의만 한다(사용처 0 → 화면 변화 0). 지금 화면 값 → 단 매핑(PR2·3이 옮긴다):
+   *   11·12 → cap 12 · 13·14·15·16 → body 14 · 17 → lead 17 · 19(h1) → title 24
+   */
+  --sl-play-fs-cap: 12px;
+  --sl-play-fs-body: 14px;
+  --sl-play-fs-lead: 17px;
+  --sl-play-fs-title: 24px;
+  --sl-play-lh-cap: 16px;
+  --sl-play-lh-body: 20px;
+  --sl-play-lh-lead: 24px;
+  --sl-play-lh-title: 28px;
+
+  /* 상태 글자·별(카드 #227) — 글자용 ok·warn(result.css --rs-ok·--rs-miss 승격). --sl-warn은 bone-2 위 글자 3.89:1이라 실패 문장은 warn-text만 */
+  --sl-ok-text: #2F6A3A;
+  --sl-warn-text: #8F3A1C;
+  --sl-star: #C98A2A; /* 별 채움 — 반드시 ink 윤곽과 함께(채움만으로 상태 표시 금지) */
+
+  /* 버튼 2종(카드 #227) — 그림자 한 겹. 주 pill = ember 면 + --sl-lift-ember, 보조 원형 = --sl-lift */
+  --sl-lift-ember: 0 2px 0 var(--sl-ember-edge);
+  --sl-btn-primary-h: 52px; /* 모바일. 데스크톱(.sl-spill[data-desk]) 48 — controls.css */
+  --sl-btn-primary-h-desk: 48px;
+  --sl-btn-round: 44px;
+  --sl-btn-round-tray: 48px; /* 390 도구 트레이만 */
+  --sl-stone: #F4E6C6; /* 보조 원형 면 — 사암 돌(spill.css --sp-stone 그라디언트) 가운데 값을 평면으로 */
+  --sl-stone-line: #8C6232; /* 보조 원형 1px 선 — bone·bone-2·stone 위 ≥3:1 */
 }
 
 @media (min-width: 1024px) {
