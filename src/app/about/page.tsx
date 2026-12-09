@@ -1,11 +1,17 @@
 import Link from 'next/link'
 import ContentShell from '@/components/ContentShell'
-import { CONTACT_EMAIL } from '@/lib/site'
+import { CONTACT_EMAIL, shareMeta } from '@/lib/site'
+
+const TITLE = 'About Sandlab'
+const META_DESCRIPTION =
+  'Who makes Sandlab, how the falling-sand simulation works, how the articles are written, and how to get in touch.'
 
 export const metadata = {
-  title: 'About Sandlab',
-  description: 'Who makes Sandlab, how the falling-sand simulation works, how the articles are written, and how to get in touch.',
+  title: TITLE,
+  description: META_DESCRIPTION,
   alternates: { canonical: '/about' },
+  // 공유 미리보기(#293): 자기 og:url·og:title — 없으면 루트 layout의 홈 값을 물려받는다
+  ...shareMeta({ title: TITLE, description: META_DESCRIPTION, path: '/about' }),
 }
 
 const h2 = { fontSize: 20, marginTop: 28 } as const

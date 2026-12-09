@@ -4,7 +4,7 @@ import ContentShell from '@/components/ContentShell'
 import JsonLd, { breadcrumbs } from '@/components/JsonLd'
 import { chanceLabel, materialBySlug, materialStaticParams, reactionsOf, type ReactionLine } from '@/lib/guide/reactions'
 import { COPY } from '@/lib/guide/copy'
-import { SITE } from '@/lib/site'
+import { SITE, shareMeta } from '@/lib/site'
 import { PRESETS } from '@/lib/sand/materials'
 // 리디자인 P10: 새 셸(프리뷰)은 Bone 재료 화면(MaterialPage), classic(prod)은 null → 아래 지금 화면 그대로
 import { MaterialPage } from '@ui-shell'
@@ -26,8 +26,8 @@ export async function generateMetadata({ params }: Props) {
     title,
     description: COPY[slug].summary,
     alternates: { canonical: `/materials/${slug}` },
-    openGraph: { title, description: COPY[slug].summary, url: `/materials/${slug}` },
-    twitter: { card: 'summary_large_image', title, description: COPY[slug].summary },
+    // og:image·siteName까지(#293) — openGraph를 덮으면 루트 값을 잃는다
+    ...shareMeta({ title, description: COPY[slug].summary, path: `/materials/${slug}` }),
   }
 }
 

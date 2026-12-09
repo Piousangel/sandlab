@@ -6,7 +6,7 @@ import { LEVELS } from '@/lib/spill/levels'
 import { levelById, ordered, worldName } from '@/lib/spill/client/catalog'
 import { describeLevel } from '@/lib/spill/client/describe'
 import { GUIDES, guideFor } from '@/lib/spill/guide/guides'
-import { SITE } from '@/lib/site'
+import { SITE, shareMeta } from '@/lib/site'
 // 리디자인 P10: 새 셸(프리뷰)은 Bone 글 화면(GuideArticle), classic(prod)은 null → 아래 지금 화면 그대로
 import { GuideArticle } from '@ui-shell'
 
@@ -27,8 +27,8 @@ export async function generateMetadata({ params }: Props) {
     title: `${g.title} — Sandlab Spill`,
     description: g.description,
     alternates: { canonical: path },
-    openGraph: { title: g.title, description: g.description, type: 'article', url: path, publishedTime: g.published, modifiedTime: g.updated, authors: ['Piousangel'] },
-    twitter: { card: 'summary_large_image', title: g.title, description: g.description },
+    // og:image·siteName까지(#293) — openGraph를 덮으면 루트 값을 잃는다
+    ...shareMeta({ title: g.title, description: g.description, type: 'article', path, publishedTime: g.published, modifiedTime: g.updated, authors: ['Piousangel'] }),
   }
 }
 

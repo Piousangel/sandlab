@@ -8,14 +8,18 @@ import { describeLevel } from '@/lib/spill/client/describe'
 import { guideFor } from '@/lib/spill/guide/guides'
 // 리디자인 P8: 새 셸(프리뷰 빌드)은 전시실(PlayGallery), classic(prod)은 null → 아래 지금 화면 그대로
 import { PlayGallery } from '@ui-shell'
+import { shareMeta } from '@/lib/site'
 
 const DESCRIPTION =
   'Dig a channel, open a gate, and let water and sand do the rest. Short physics puzzles on a falling-sand simulation, scored by moves and time.'
 
+const TITLE = 'Sandlab Spill — falling-sand physics puzzles'
 export const metadata = {
-  title: 'Sandlab Spill — falling-sand physics puzzles',
+  title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: '/play' },
+  // 공유 미리보기(#293): 자기 og:url·og:title — 없으면 루트 layout의 홈 값을 물려받는다
+  ...shareMeta({ title: TITLE, description: DESCRIPTION, path: '/play' }),
 }
 
 // Spill 엔진(CPU) — WebGPU 불필요.
