@@ -253,7 +253,7 @@ function cmdOverlap(n) {
       if (!/HTTP 404|Not Found/.test(`${e.stderr ?? ''}${e.message ?? ''}`)) throw e
     }
   }
-  if (overlaps.length) console.log(`::notice::열린 PR ${overlaps.map((o) => `#${o.number}`).join(' ')}과 같은 파일을 바꾼다(정보, 체크 요약 참고)`)
+  if (overlaps.length) console.log(`::notice title=pr-guard overlap::열린 PR ${overlaps.map((o) => `#${o.number}`).join(' ')}과 같은 파일을 바꾼다(정보, 체크 요약 참고)`)
 }
 
 /** main(또는 기준 브랜치)의 동결 표식. 파일이 없으면(404) '' → 동결 꺼짐. 다른 오류는 그대로 던진다(판정 없이 job 실패). */
