@@ -26,7 +26,9 @@ export function dailyViewLine(devices) {
 
 /** 측정 PR(기기 id) 배포일 = 누적 코호트 시작(D-1209-11). */
 export const COHORT_SINCE = '2026-11-20'
-/** play_first_move(#215)·challenge_fail x(#199) 배포 커밋 날짜(D-1209-03). */
+/** play_first_move(#215, 377b15d) prod 배포 시각(deploy run 12-03 02:42Z). 차집합은 이 뒤 이벤트만 본다 — 배포 전 클리어를 결함으로 세지 않게. */
+export const FIRST_MOVE_DEPLOYED = '2026-12-03T02:43:00Z'
+/** 일별 표 시작일(UTC). */
 export const FIRST_MOVE_SINCE = '2026-12-03'
 const DAY = 86_400_000
 
@@ -92,17 +94,21 @@ export function parseRows(rows) {
 const weight = (rs) => rs.reduce((s, r) => s + r.w, 0)
 const devicesOf = (rs) => new Set(rs.filter((r) => r.d).map((r) => r.d))
 
-/** #296: since(UTC 날짜) 이후 클리어 기기 가운데 play_first_move 기록이 없는 기기. 차집합 ≥1 = 결함, 0 = 표본 부족(8회차 회의). */
+/** #296: since(ISO 시각) 이후 클리어 기기 가운데 play_first_move 기록이 없는 기기. 차집합 ≥1 = 결함, 0 = 표본 부족(8회차 회의). */
 export function diagnoseFirstMove(rows, since) {
-  const rs = rows.filter((r) => r.day >= since)
+  const from = Date.parse(since)
+  const rs = rows.filter((r) => r.t >= from)
   const clears = rs.filter((r) => r.e === 'challenge_clear')
   const C = devicesOf(clears)
   const F = devicesOf(rs.filter((r) => r.e === 'play_first_move'))
-  const gap = [...C].filter((d) => !F.has(d)).length
+  const gapSet = new Set([...C].filter((d) => !F.has(d)))
+  const gap = gapSet.size
+  // 차집합 기기의 클리어 시각·판(기기 id는 적지 않는다) — 데일리·배포 경계 등 오판 여부를 사람이 확인할 수 있게
+  const gapClears = clears.filter((r) => gapSet.has(r.d)).map((r) => `${new Date(r.t).toISOString().slice(5, 16).replace('T', ' ')}Z ${r.ref}${r.daily ? '(데일리)' : ''}`)
   const noDevice = weight(clears.filter((r) => !r.d))
   const verdict =
     C.size === 0 ? '판정 불가(클리어 기기 0)' : gap >= 1 ? `결함 — 클리어 기기 ${C.size} 중 첫 수 기록 없음 ${gap}` : `표본 부족 — 차집합 0(클리어 기기 ${C.size})`
-  return { clearDevices: C.size, firstMoveDevices: F.size, gap, noDevice, verdict }
+  return { clearDevices: C.size, firstMoveDevices: F.size, gap, gapClears, noDevice, verdict }
 }
 
 /** 일별 이벤트 수(가중치) 표. */
@@ -198,10 +204,11 @@ export function failRetryLines(all, now) {
     [`누적 ${COHORT_SINCE.slice(5)}~`, all.filter((r) => r.day >= COHORT_SINCE)],
   ]
   const L = []
-  const diag = diagnoseFirstMove(all, FIRST_MOVE_SINCE)
-  L.push(`### #296 play_first_move 진단 (${FIRST_MOVE_SINCE}~, 기기 = blob5)`)
+  const diag = diagnoseFirstMove(all, FIRST_MOVE_DEPLOYED)
+  L.push(`### #296 play_first_move 진단 (배포 ${FIRST_MOVE_DEPLOYED.replace('T', ' ').slice(0, 16)}Z 뒤, 기기 = blob5)`)
   L.push(`- 판정: ${diag.verdict}`)
   L.push(`- 클리어 기기 ${diag.clearDevices} · 첫 수 기록 기기 ${diag.firstMoveDevices} · 클리어 있는데 첫 수 없음 ${diag.gap} · 기기 id 없는 클리어 ${diag.noDevice}건`)
+  if (diag.gapClears.length) L.push(`- 차집합 기기의 클리어: ${diag.gapClears.join(' · ')}`)
   const EV = ['puzzle_land', 'challenge_start', 'challenge_clear', 'play_first_move', 'challenge_fail']
   L.push('', '| 날짜(UTC) | puzzle_land | challenge_start | challenge_clear | play_first_move | challenge_fail | fail/start |', '|---|---:|---:|---:|---:|---:|---:|')
   for (const c of dailyCounts(all, FIRST_MOVE_SINCE, EV)) {

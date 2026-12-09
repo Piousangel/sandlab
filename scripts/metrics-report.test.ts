@@ -112,6 +112,10 @@ describe('#296 진단 — 클리어는 있는데 첫 수 기록이 없는 기기
     expect(diagnoseFirstMove(ok, '2026-12-03').verdict).toContain('표본 부족')
     expect(diagnoseFirstMove([], '2026-12-03').verdict).toContain('판정 불가')
   })
+  it('배포 시각 전 클리어는 같은 날이어도 차집합에 넣지 않는다', () => {
+    const rs = parseRows([row('challenge_clear', 'a', Date.parse('2026-12-03T01:00:00Z'))])
+    expect(diagnoseFirstMove(rs, '2026-12-03T02:43:00Z').clearDevices).toBe(0)
+  })
   it('기간 전 이벤트와 기기 id 없는 클리어는 차집합에 넣지 않고 따로 센다', () => {
     const rs = parseRows([row('challenge_clear', 'a', Date.parse('2026-12-01T00:00:00Z')), row('challenge_clear', '', T0)])
     const r = diagnoseFirstMove(rs, '2026-12-03')
