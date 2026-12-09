@@ -1,0 +1,117 @@
+{
+  "pixels": {
+    "size": "640x960",
+    "share": {
+      "bg": 0.684,
+      "water": 0.048,
+      "still": 0.032,
+      "falling": 0.016,
+      "stone": 0.199,
+      "dirt": 0.008
+    }
+  },
+  "variants": [
+    {
+      "name": "now",
+      "boardL_lt20": 0.69,
+      "boardC_ge20": 0.067,
+      "bgL_median": 11.3,
+      "bgL_p99": 16.4,
+      "bgC_median": 7.6,
+      "wallL_median": 44.9,
+      "wall_median_vs_bg_p99_wcag": 2.71,
+      "luma_steps": [
+        {
+          "pair": "empty<wall",
+          "ratio": 3.59,
+          "delta": 76.5
+        },
+        {
+          "pair": "wall<water",
+          "ratio": 1.27,
+          "delta": 28.2
+        },
+        {
+          "pair": "water<dirt",
+          "ratio": 1.4,
+          "delta": 53.9
+        }
+      ],
+      "luma_steps_ok": false,
+      "water_still_vs_falling_dE2000_median": 1.68,
+      "waterL_p10_p90": [
+        56.3,
+        67.2
+      ],
+      "water_hi_share": 0.112
+    },
+    {
+      "name": "a_water_grammar",
+      "boardL_lt20": 0.69,
+      "boardC_ge20": 0.068,
+      "bgL_median": 11.3,
+      "bgL_p99": 16.4,
+      "bgC_median": 7.6,
+      "wallL_median": 44.9,
+      "wall_median_vs_bg_p99_wcag": 2.71,
+      "luma_steps": [
+        {
+          "pair": "empty<wall",
+          "ratio": 3.59,
+          "delta": 76.5
+        },
+        {
+          "pair": "wall<water",
+          "ratio": 1.27,
+          "delta": 28.6
+        },
+        {
+          "pair": "water<dirt",
+          "ratio": 1.4,
+          "delta": 53.4
+        }
+      ],
+      "luma_steps_ok": false,
+      "water_still_vs_falling_dE2000_median": 0.66,
+      "waterL_p10_p90": [
+        58.1,
+        61.6
+      ],
+      "water_hi_share": 0.014
+    },
+    {
+      "name": "b_bg_c",
+      "boardL_lt20": 0.017,
+      "boardC_ge20": 0.744,
+      "bgL_median": 21.0,
+      "bgL_p99": 22.0,
+      "bgC_median": 26.1,
+      "wallL_median": 52.9,
+      "wall_median_vs_bg_p99_wcag": 3.05,
+      "luma_steps": [
+        {
+          "pair": "empty<wall",
+          "ratio": 2.74,
+          "delta": 80.1
+        },
+        {
+          "pair": "wall<water",
+          "ratio": 1.29,
+          "delta": 36.0
+        },
+        {
+          "pair": "water<dirt",
+          "ratio": 1.28,
+          "delta": 45.1
+        }
+      ],
+      "luma_steps_ok": true,
+      "water_still_vs_falling_dE2000_median": 1.32,
+      "waterL_p10_p90": [
+        66.2,
+        76.6
+      ],
+      "water_hi_share": 0.103
+    }
+  ]
+}
