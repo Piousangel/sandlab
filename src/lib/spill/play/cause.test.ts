@@ -143,6 +143,41 @@ describe('#216 ③ 2-8(v9 픽스처) 함정마다 다른 원인 코드', () => {
   })
 })
 
+describe('#208 2-9 Low Door 함정 — 산이 구덩이에 고였다(bad-pool)', () => {
+  const def = by('2-9')
+  const tap0: ActionTuple = [0, 'trigger', 0, 0, 0, 0, 'g1']
+  const [tw, td, tc] = def.decoys!
+  const run = (plan: readonly ActionTuple[]) => planRun(def, plan).inEvent!
+  it('탭 0만·TW·TD·TC + 탭 0 → bad-pool(산이 살아서 나왔는데 돌 마개를 한 칸도 못 먹었다)', () => {
+    for (const p of [[tap0], [...tw, tap0], [...td, tap0], [...tc, tap0]]) {
+      const r = run(p)
+      expect(r.cause, JSON.stringify(p)).toBe('bad-pool')
+      expect(r.text).toBe('Acid pooled · skull pot hit')
+      expect(r.watch).toBe('Watch where the acid settles')
+    }
+  })
+  it('탭 없음(아무것도·TW·TD·TC) → bad(산이 게이트 뒤에 그대로, 게이트 옆에 물 없음)', () => {
+    for (const p of [[], tw, td, tc]) expect(run(p).cause, JSON.stringify(p)).toBe('bad')
+  })
+  it('정답 얼음 + 늦은 탭(300): 마개가 닳았으면 고임이 아니다(bad), knower 주안 해골 봉인 + 탭 0 → acid-water', () => {
+    expect(run([[0, 'drop', 21, 32, 21, 32, 'ice'], [300, 'trigger', 0, 0, 0, 0, 'g1']]).cause).toBe('bad')
+    expect(run([[0, 'drop', 16, 31, 16, 31, 'ice'], tap0]).cause).toBe('acid-water')
+  })
+  it('등록 함정 6런의 L1이 탭 유무로 2가지로 갈린다(bad·bad-pool), 모두 other 아님', () => {
+    const runs = [tw, td, tc].flatMap((d) => [d, [...d, tap0]]).map(run)
+    expect(runs.every((r) => r.cause !== 'other')).toBe(true)
+    expect(runs.map((r) => r.cause)).toEqual(['bad', 'bad-pool', 'bad', 'bad-pool', 'bad', 'bad-pool'])
+  })
+  it('회귀: 2-8 실제 판 등록 함정 6런 원인은 bad-pool 도입 전과 같다', () => {
+    const d8 = by('2-8')
+    const t8: ActionTuple = [0, 'trigger', 0, 0, 0, 0, 'g1']
+    const got = d8.decoys!.flatMap((d) => [d, [...d, t8]]).map((p) => planRun(d8, p).inEvent!.cause)
+    expect(got).toEqual(['bad', 'bad', 'bad-gate', 'bad-acid', 'bad-gate', 'bad-acid'])
+    expect(planRun(d8, []).inEvent!.cause).toBe('bad-gate')
+    expect(planRun(d8, [t8]).inEvent!.cause).toBe('bad-acid')
+  })
+})
+
 describe('#216 ② 해골 칩 = 실패 임계 대비(원인 문장과 일치)', () => {
   it('2-8 정답 클리어: 해골에 물이 튀어도(need 32 미만) hit가 아니라 warn', () => {
     const r = planRun(rainCheck, rainCheck.dev!)

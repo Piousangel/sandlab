@@ -8,10 +8,12 @@
  *  - L1(`text`) = 보드에서 눈으로 확인할 수 있는 **사실**. 판의 목표 이름(위치 명사)·재료·퍼센트를 쓸 수 있다.
  *  - L2(`watch`) = 원인별 **고정 관찰 지시**("Watch …"). 판 고유 단어·좌표·방향·숫자 금지(cause.test.ts 금지어 단언).
  *
- * 우선순위(#216): bad(산 소멸 > 닫힌 게이트 > 그 밖) > crate > acid(물/돌) > spark > gates > timeout > dry-split > dry > short > other.
+ * 우선순위(#216·#208): bad(산 소멸 > 닫힌 게이트 > 산 고임 > 그 밖) > crate > acid(물/돌) > spark > gates > timeout > dry-split > dry > short > other.
  *  - D-1203-03 초안은 gates를 dry·short 뒤에 두었지만, 그 이유(2-8 T2가 gates로 잡힘)는 '닫힌 게이트 옆에 목표의 물이 있을 때만'
  *    조건(gateWetOf)으로 이미 풀린다. 게이트 판 미탭 실패(1-5)는 냄비가 마르므로 gates를 dry 뒤에 두면 다시 dry가 된다(#216 코멘트 ①과 충돌).
  *  - timeout(시뮬 HARD_CAP)은 아직 흐르는 중에 끊긴 것이라 '마름·모자람' 스냅숏보다 먼저 본다.
+ *  - 산 고임(bad-pool, #208 2-9): 산이 살아서 시작 칸 밖으로 나왔는데 돌을 한 칸도 못 먹었다 — 막다른 구덩이에 고였다.
+ *    산 소멸(bad-acid)·닫힌 게이트(bad-gate)가 먼저다. 돌이 조금이라도 닳았으면(2-8 T2+탭 0, 2-9 늦은 탭) 그대로 bad.
  * `dry`는 마른 목표의 순서(def.targets 인덱스) — 목표 칩을 강조하는 데 쓴다(보드 위 표시 없음).
  */
 import type { LevelDef, TargetDef } from '../level/define'
@@ -27,12 +29,12 @@ import { goalNames } from './dock'
 /** 'acid'(5)는 #199 계측 코드라 남겨 두지만 #216부터 만들지 않는다(acid-water·acid-stone으로 나뉨). */
 export type FailCause =
   | 'other' | 'bad' | 'crate' | 'gates' | 'timeout' | 'acid' | 'spark' | 'dry' | 'short'
-  | 'acid-water' | 'acid-stone' | 'dry-split' | 'bad-acid' | 'bad-gate'
+  | 'acid-water' | 'acid-stone' | 'dry-split' | 'bad-acid' | 'bad-gate' | 'bad-pool'
 
 /** 계측 코드(challenge_fail의 k). 순서를 바꾸지 않는다 — 새 원인은 끝에 붙인다. */
 export const CAUSE_CODES: Record<FailCause, number> = {
   other: 0, bad: 1, crate: 2, gates: 3, timeout: 4, acid: 5, spark: 6, dry: 7, short: 8,
-  'acid-water': 9, 'acid-stone': 10, 'dry-split': 11, 'bad-acid': 12, 'bad-gate': 13,
+  'acid-water': 9, 'acid-stone': 10, 'dry-split': 11, 'bad-acid': 12, 'bad-gate': 13, 'bad-pool': 14,
 }
 
 /** 지금 만드는 원인(레거시 'acid' 제외) */
@@ -43,6 +45,7 @@ export const WATCH: Record<FailCause, string> = {
   bad: 'Watch which way it spilled',
   'bad-acid': 'Watch what the acid meets',
   'bad-gate': 'Watch the gate as it fills',
+  'bad-pool': 'Watch where the acid settles',
   crate: 'Watch what hit it',
   'acid-water': 'Watch where they meet',
   // 초안 'how much stone is left'는 금지어 left에 걸린다(방향 단어와 같은 철자) — remains로
@@ -85,6 +88,8 @@ export interface FailObs {
   woodIntact: boolean
   /** 닫힌(탭 가능한, 아직 안 연) 게이트의 4이웃에 목표가 기다리는 재료(보통 물)가 있다 — gateWetOf */
   gateWet?: boolean
+  /** 산이 살아서 시작 칸 밖에 있고(지도 산이 나왔거나 떨군 산), 시작 돌이 한 칸도 줄지 않았다 — 고여서 돌에 못 닿았다(#208) */
+  acidPooled?: boolean
 }
 
 /** best가 need의 10% 미만이면 '안 닿았다'로 본다(튄 물방울 몇 셀은 닿은 게 아니다 — 1-3 왼쪽만: 오른쪽 4/300). */
@@ -122,6 +127,7 @@ export function failCause(def: LevelDef, o: FailObs): CauseLine {
     // 해골 냄비 — 무엇이 물을 그리로 보냈나(2-8 함정별로 다른 문장·코드, #216 코멘트 ③)
     if (acidGone) return line('bad-acid', 'Acid gone · skull pot hit')
     if (o.gateWet && o.gatesClosed > 0) return line('bad-gate', `${o.gatesClosed === 1 ? 'Gate' : 'Gates'} shut · skull pot hit`)
+    if (o.acidPooled && o.acidLeft > 0) return line('bad-pool', 'Acid pooled · skull pot hit')
     return line('bad', `${cap(skullMat)} hit the skull pot`)
   }
   if (o.reason === 'crate') return line('crate', 'The crate broke')
@@ -171,6 +177,7 @@ export function causeSamples(def: LevelDef): CauseLine[] {
   const goals = def.targets.map((t, k) => ({ t, k })).filter((g) => g.t.kind !== 'bad' && g.t.kind !== 'protect')
   const out: FailObs[] = [
     ob({ reason: 'bad' }), ob({ reason: 'bad', acidUsed: true }), ob({ reason: 'bad', gatesClosed: 1, gateWet: true }), ob({ reason: 'bad', gatesClosed: 2, gateWet: true }),
+    ob({ reason: 'bad', acidUsed: true, acidLeft: 8, acidPooled: true }),
     ob({ reason: 'crate' }), ob({ acidUsed: true, acidTotal: 16, waterLost: 16 }), ob({ acidUsed: true, acidTotal: 16, waterLost: 0 }),
     ob({ sparks: true }), ob({ gatesClosed: 1, gateWet: true }), ob({ gatesClosed: 2, gateWet: true }),
     ob({ reason: 'timeout', targetsLeft: 1 }), ob({ reason: 'timeout', targetsLeft: 3 }), ob({}),
@@ -196,6 +203,9 @@ interface Start {
   acid: number
   wood: number
   water: number
+  stone: number
+  /** 시작 격자에서 산이 있던 칸 */
+  acidAt: Uint8Array
 }
 
 const startCounts = new WeakMap<LevelDef, Start>()
@@ -207,7 +217,7 @@ function startOf(def: LevelDef): Start {
     const sim = new Sim()
     sim.load(parseLevel(def))
     const g = sim.grid.mat
-    c = { acid: count(g, [M.acid]), wood: count(g, [M.wood, M.plank]), water: count(g, [M.water]) }
+    c = { acid: count(g, [M.acid]), wood: count(g, [M.wood, M.plank]), water: count(g, [M.water]), stone: count(g, [M.stone]), acidAt: Uint8Array.from(g, (m) => (m === M.acid ? 1 : 0)) }
     startCounts.set(def, c)
   }
   return c
@@ -248,6 +258,8 @@ export function observe(ctl: SpillController, def: LevelDef, s: PlayState = ctl.
   })
   const trig = def.verbs?.trigger ?? []
   const closed = trig.filter((name) => !s.triggered.includes(name))
+  let acidOut = 0
+  for (let i = 0; i < g.length; i++) if (g[i] === M.acid && !start.acidAt[i]) acidOut++
   return {
     reason: s.failReason,
     targetsLeft: s.targetsLeft,
@@ -260,6 +272,7 @@ export function observe(ctl: SpillController, def: LevelDef, s: PlayState = ctl.
     sparks: def.verbs?.drop?.kind === 'spark',
     woodIntact: count(g, [M.wood, M.plank]) >= start.wood,
     gateWet: gateWetOf(g, ctl.gates, closed, goalMats(def)),
+    acidPooled: acidOut > 0 && start.stone > 0 && count(g, [M.stone]) >= start.stone,
   }
 }
 

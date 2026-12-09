@@ -33,10 +33,10 @@ const obs = (o: Partial<FailObs>): FailObs => ({
 const one = LEVELS.find((l) => l.id === '2-7')!
 
 describe('원인 코드 표', () => {
-  it('새 코드는 끝에만 붙었다(기존 0..8 불변)', () => {
+  it('새 코드는 끝에만 붙었다(기존 0..13 불변, #208 bad-pool 14)', () => {
     expect(CAUSE_CODES).toEqual({
       other: 0, bad: 1, crate: 2, gates: 3, timeout: 4, acid: 5, spark: 6, dry: 7, short: 8,
-      'acid-water': 9, 'acid-stone': 10, 'dry-split': 11, 'bad-acid': 12, 'bad-gate': 13,
+      'acid-water': 9, 'acid-stone': 10, 'dry-split': 11, 'bad-acid': 12, 'bad-gate': 13, 'bad-pool': 14,
     })
   })
   it('L2는 고정 표(WATCH)의 값이고 원인마다 하나', () => {
@@ -54,7 +54,7 @@ describe('원인 코드 표', () => {
       }
     expect([...seen].sort()).toEqual([...LIVE_CAUSES].sort())
   })
-  it('대표 문장 13종(살아 있는 원인 × 1)의 L1이 모두 다르다', () => {
+  it('대표 문장 14종(살아 있는 원인 × 1)의 L1이 모두 다르다', () => {
     const rep = new Map<FailCause, string>()
     for (const def of ALL) for (const c of causeSamples(def)) if (!rep.has(c.cause)) rep.set(c.cause, c.text)
     expect(rep.size).toBe(LIVE_CAUSES.length)
@@ -101,6 +101,14 @@ describe('우선순위·게이트 탓(D-1203-01·03 단언 13)', () => {
     expect(failCause(one, obs({ reason: 'bad', acidUsed: true, gatesClosed: 1, gateWet: true })).cause).toBe('bad-acid')
     expect(failCause(one, obs({ reason: 'bad', gatesClosed: 1, gateWet: true })).cause).toBe('bad-gate')
     expect(failCause(one, obs({ reason: 'bad', gatesClosed: 1, gateWet: false })).cause).toBe('bad')
+    // #208 산 고임: 산 소멸·닫힌 게이트 다음, 그 밖(bad) 앞. 산이 0이면 고임이 아니다
+    const pool = { reason: 'bad', acidUsed: true, acidLeft: 200, acidPooled: true } as const
+    expect(failCause(one, obs(pool)).cause).toBe('bad-pool')
+    expect(failCause(one, obs(pool)).text).toBe('Acid pooled · skull pot hit')
+    expect(failCause(one, obs({ ...pool, gatesClosed: 1, gateWet: true })).cause).toBe('bad-gate')
+    expect(failCause(one, obs({ ...pool, acidLeft: 0 })).cause).toBe('bad-acid')
+    expect(failCause(one, obs({ ...pool, acidPooled: false })).cause).toBe('bad')
+    expect(failCause(one, obs({ ...pool, reason: 'stalled' })).cause).not.toBe('bad-pool')
     expect(failCause(one, obs({ reason: 'crate', acidUsed: true })).cause).toBe('crate')
     expect(failCause(one, obs({ sparks: true, gatesClosed: 1, gateWet: true })).cause).toBe('spark')
     expect(failCause(one, obs({ reason: 'timeout', gatesClosed: 1, gateWet: true })).cause).toBe('timeout')
