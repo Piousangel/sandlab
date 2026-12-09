@@ -23,6 +23,7 @@
 | 16:07 | | 작업 S1 리뷰·다듬기(가벼움) |
 | 20:07 / 20:37 | 운영(Slack 요약) | 운영(Slack 요약 + 두 사이트 합본 메일) |
 | 리뷰 | 10:07·15:07·21:07 줍기 | 10:37·15:37·21:37 줍기 |
+`ready` = 72시간 안에 선행 PR·결정·오너 입력 없이 집을 카드. PR은 `Closes #N`(전부)/`Refs #N`(일부), [plan](routines/plan.md).
 루틴 모델·effort는 루틴 설정에서만 정한다(문서에 모델명을 쓰지 않는다 — CI 검사, `.claude/agents/`의 `model:` 필드만 예외). 서브에이전트는 `.claude/agents/`(implementer·reviewer·checker), 브리프 ≤2k 토큰·동시 ≤2개. 커밋 공저자 줄은 하네스 attribution 그대로 쓴다.
 
 ## 3. 팀 라벨과 주기
