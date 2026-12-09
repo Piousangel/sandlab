@@ -19,6 +19,14 @@
  *   pnpm level:gate causes <id> [--md 파일] [--out 결과.jsonl] [--fail-visual] [--round 꼬리표]   # 함정 원인·대각 누수·시각 경고만(빌드·측정 없이 수 초).
  *       exit: 함정 원인 FAIL이면 1, --fail-visual이면 빈 흙 덩어리 FAIL도 1
  *
+ *   pnpm level:gate causes <id> --variants <저장소 밖 파일> [--only-variants] [--salts 0-15] [--out 결과.jsonl] [--md 파일] [--round 꼬리표] [--fail-visual]
+ *       (#350, D-1210-06 새 후보 종이 탈락 ①②) --variants나 --salts가 있으면 salt 스윕만 한다(둘 다 없으면 위 기존 명령 그대로).
+ *       ① 변형마다 salt(기본 0-15)를 돌려 '≥2종 PASS n/16 · 함정별 최빈 n/16' — 16/16 그리고 함정마다 최빈 ≥15/16이면 PASS.
+ *       ② 변형 메타 `c1`(등록 함정 번호 0부터, 또는 ActionTuple[] 계획)이 있으면 'C1 실패 n/16 · 원인 상이 Y/N' — 16/16 실패, 16/16 원인 상이면 PASS.
+ *          레벨 정의·lh는 바꾸지 않는다(c1은 변형 파일에만 둔다). 메타가 없으면 ②는 N/A.
+ *       판 이름·변형 name·계획은 출력하지 않는다(변형은 #1·#2…, --variants 경로는 <variants>로 가린다 — #339 위생).
+ *       --out *.jsonl이면 변형마다 후보 한 줄(cause·c1) → tally.mjs '종이(원인) 통과 n · C1 통과 n'. exit: ①·② FAIL(--fail-visual이면 격자 FAIL도)이 있으면 1
+ *
  *   pnpm level:gate m2 <id> --salts 0-63 [--variants 파일.ts] [--md 파일] [--json 파일] [--out 결과.jsonl] [--fail-visual] [--round 꼬리표] [--workers n]   # 밤사이 일괄 M2 필터
  *       --variants의 변형은 새 후보다: 변형마다 빈 흙 덩어리(격자)를 같이 재고, --out *.jsonl이면 변형마다 후보 한 줄을 남긴다(#339).
  *       --fail-visual이면 격자 탈락 변형은 M2를 재지 않고 건너뛰고(후보 줄은 남김, M2 salt 0), 그런 변형이 있으면 exit 1(측정식 불일치 2가 우선).
@@ -52,9 +60,9 @@ import { checkRecord, renderReport, type BlindRecord } from '../qa/blind/record'
 import { parseLevel } from '../../src/lib/spill/level/parse'
 import { M } from '../../src/lib/spill/sim/materials'
 import { H, W } from '../../src/lib/spill/sim/grid'
-import { decoyCauseRuns } from './causes'
+import { decoyCauseRuns, sweepCauseRuns, type C1Meta } from './causes'
 import { decodePng, gridCheck, visualRows } from './visual'
-import { causeRows, decoyCauseCell, blindRows, fillBrief, leakRows, m2Pass, notesRows, numbersTable, overall, pageRows, parseSalts, renderM2, renderRows, sessionSummary, solverRows, splitOut, targetRuns, toJsonl, gateTier, candidateJsonl, candidateKey, isNewCandidateId, m2Candidates, selfCandidates, type BlindSession, type Candidate, type GateRow, type M2Row } from './lib'
+import { causeRows, decoyCauseCell, blindRows, fillBrief, leakRows, m2Pass, notesRows, numbersTable, overall, pageRows, parseSalts, renderM2, renderRows, sessionSummary, solverRows, splitOut, targetRuns, toJsonl, gateTier, candidateJsonl, candidateKey, isNewCandidateId, m2Candidates, selfCandidates, sweepRows, causeSweep, c1Sweep, type BlindSession, type Candidate, type GateRow, type M2Row } from './lib'
 import { leakSummary, neighborLeakRuns } from './leak'
 import { measureM2 } from './m2'
 import { defaultWorkers, poolRunner } from './pool'
@@ -94,7 +102,7 @@ function archive(cmd: string, id: string, rows: readonly GateRow[], summary: Rec
   const file = splitOut(flag('--out')).jsonl
   if (!file) return
   const meta = { id, cmd, commit: git('rev-parse', '--short=12', 'HEAD'), at: new Date().toISOString() }
-  const text = toJsonl(meta, rows, { args: args.join(' '), ...summary }) + candidates.map((c) => candidateJsonl(meta, c, flag('--round'))).join('')
+  const text = toJsonl(meta, rows, { args: cmd === 'causes' ? safeArgs() : args.join(' '), ...summary }) + candidates.map((c) => candidateJsonl(meta, c, flag('--round'))).join('')
   mkdirSync(dirname(resolve(file)), { recursive: true })
   appendFileSync(resolve(file), text)
   console.error(`→ ${resolve(file)} (+${text.split('\n').length - 1}줄)`)
@@ -127,7 +135,54 @@ const warnLine = (rows: readonly GateRow[]) => {
   return w.length ? `**시각 경고 ${w.length}건**(판정 불변): ${w.map((r) => `${r.item} ${r.got.split(' (')[0]}`).join(', ')}` : ''
 }
 
+/** 저장소 밖 변형 파일(default export LevelDef[] | LevelDef, 또는 variants) — m2·causes 스윕이 같이 쓴다 */
+async function loadVariants(vf: string): Promise<(LevelDef & { c1?: C1Meta })[]> {
+  const mod = (await import(resolve(vf))) as { default?: LevelDef[] | LevelDef; variants?: LevelDef[] }
+  const list = mod.variants ?? (Array.isArray(mod.default) ? mod.default : mod.default ? [mod.default] : [])
+  if (!list.length) die(`${vf}: default export(LevelDef 또는 LevelDef[]) 또는 variants가 없다`)
+  return list
+}
+
+/** #350: --variants 경로는 판·원리 이름이 들어갈 수 있어 결과(표·jsonl args)에 남기지 않는다 */
+const safeArgs = () => args.map((a, i) => (i > 0 && args[i - 1] === '--variants' ? '<variants>' : a)).join(' ')
+
+/** #350 종이 ①② salt 스윕 — 변형(새 후보)마다 원인 ≥2종·최빈·C1. 기존 causes 판정은 건드리지 않는다 */
+async function causesSweep(id: string) {
+  const base = defOf(id)
+  const salts = parseSalts(flag('--salts') ?? '0-15')
+  const targets: { label: string; def: LevelDef; c1?: C1Meta; candidate: boolean }[] = [{ label: `${id} (현재 지형)`, def: base, candidate: false }]
+  const vf = flag('--variants')
+  if (vf) {
+    ;(await loadVariants(vf)).forEach(({ c1, ...d }, i) => targets.push({ label: `#${i + 1}`, def: { ...d, id }, c1, candidate: true }))
+    if (has('--only-variants')) targets.shift()
+  }
+  const t0 = performance.now()
+  const rows: GateRow[] = []
+  const cands: Candidate[] = []
+  const nums: Record<string, unknown>[] = []
+  for (const t of targets) {
+    const per = sweepCauseRuns(t.def, salts, t.c1)
+    const grid = gridCheck(gridOf(t.def))
+    rows.push(...sweepRows(t.label, per))
+    if (failVisual() && t.candidate) rows.push({ layer: '첫 프레임 격자', item: t.label, need: '빈 흙 최대 덩어리 ≤ 보드 25% (--fail-visual)', got: `${grid.cells}/${grid.total}`, verdict: grid.pass ? 'PASS' : 'FAIL' })
+    const cause = causeSweep(per)
+    const c1 = c1Sweep(per) ?? undefined
+    nums.push({ label: t.label, cause, ...(c1 ? { c1 } : {}) })
+    if (t.candidate) cands.push({ key: candidateKey(t.def), grid, cause, ...(c1 ? { c1 } : {}) })
+    else cands.push(...selfCandidate(t.def).map((c) => ({ ...c, cause, ...(c1 ? { c1 } : {}) })))
+    console.error(`  ${t.label}: ① ${cause.pass}/${cause.salts}·최빈 ${cause.mode}${c1 ? ` ② 실패 ${c1.fail}·상이 ${c1.distinct}` : ''}`)
+  }
+  const verdict = overall(rows)
+  const secs = (performance.now() - t0) / 1000
+  const md = [`## 종이 ①② 함정 원인 salt 스윕 — ${id} (지형 ${targets.length} × salt ${salts.length}, ${secs.toFixed(0)}s): **${verdict}**`, '', renderRows(rows), '', `<sub>pnpm level:gate ${safeArgs()} · 커밋 ${git('rev-parse', '--short=12', 'HEAD')}</sub>`].join('\n')
+  console.log(md)
+  write(flag('--md'), md + '\n')
+  archive('causes', id, rows, { verdict, salts: salts.length, sweep: nums }, cands)
+  process.exit(verdict === 'FAIL' ? 1 : 0)
+}
+
 async function causesOnly(id: string) {
+  if (flag('--variants') !== undefined || flag('--salts') !== undefined) return causesSweep(id)
   const def = defOf(id)
   const { runs, leak, cause, leakRows: lr, visual } = causeAndVisual(id, def)
   // 플래그가 없으면 시각 행은 WARN·INFO뿐이라 판정은 함정 원인만으로 정해진다(기존 그대로)
@@ -233,9 +288,7 @@ async function m2(id: string) {
   const variants: { label: string; def: LevelDef }[] = [{ label: `${id} (현재 지형)`, def: base }]
   const vf = flag('--variants')
   if (vf) {
-    const mod = (await import(resolve(vf))) as { default?: LevelDef[] | LevelDef; variants?: LevelDef[] }
-    const list = mod.variants ?? (Array.isArray(mod.default) ? mod.default : mod.default ? [mod.default] : [])
-    if (!list.length) die(`${vf}: default export(LevelDef 또는 LevelDef[]) 또는 variants가 없다`)
+    const list = await loadVariants(vf)
     list.forEach((d, i) => variants.push({ label: `${d.name ?? 'variant'} #${i + 1}`, def: { ...d, id } }))
     if (has('--only-variants')) variants.shift()
   }
