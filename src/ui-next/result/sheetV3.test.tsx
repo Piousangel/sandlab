@@ -90,7 +90,9 @@ describe('① 시트 별 = HUD 칩 = 판정', () => {
     expect(renderedStars(html)).toEqual(['clear:got', 'gem:lost', 'par:lost'])
     // HUD: 클리어 뒤 못 먹은 보석은 open(아직 가능)이 아니라 lost — 시트와 같은 모양
     expect(hudAtClear(r, level.par ?? null)).toEqual(['got', 'lost', 'lost'])
-    expect(html).toContain('1 of 3 stars')
+    // 'N of 3 stars' 줄은 지웠다(#227 PR3) — 별 판 접근 이름 + 놓친 별 이유 한 줄
+    expect(html).toContain('aria-label="Stars: Clear earned, Gems missed, Par missed"')
+    expect(html).toContain('class="sl-rs-why"')
   })
 })
 
@@ -119,8 +121,8 @@ describe('③ 기록 칸 par 대비 = 판정 기준', () => {
     const par = { moves: 2, secs: 5.3 }
     const a = statCells({ moves: 2, ticks: parTicks(5.3), par, gems: { got: 1, total: 1 } })
     expect(a.map((c) => [c.key, c.value, c.note, c.ok])).toEqual([
-      ['moves', '2', 'par 2', true],
-      ['time', '5.3s', 'par 5.3s', true],
+      ['moves', '2', 'target 2', true],
+      ['time', '5.3s', 'target 5.3s', true],
       ['gem', '1/1', 'found', true],
     ])
     const b = statCells({ moves: 3, ticks: parTicks(5.3) + 1, par, gems: { got: 0, total: 1 } })
@@ -134,15 +136,19 @@ describe('③ 기록 칸 par 대비 = 판정 기준', () => {
 
 describe('④ 재질·크기 규칙(CSS 정적 — 실측은 PR의 390 e2e)', () => {
   const css = readFileSync('src/ui-next/result/result.css', 'utf8')
-  it('기본 베이지 알약(--sl-lift·bone-2 면) 없음', () => {
-    expect(css).not.toMatch(/var\(--sl-lift\)/)
+  // #227 PR3(D-1203-07 버튼 2종): 보조 = pill 44(--sl-stone 면 + 1px 선 + --sl-lift 한 겹), 주 = ember pill 52. bone-2 면 알약은 여전히 없음
+  it('bone-2 면 알약 없음 · 보조 pill은 돌 면 + 선', () => {
     expect(css).not.toMatch(/background:\s*var\(--sl-bone-2\)/)
+    const m = css.match(/\n\.sl-rs-btn \{([^}]*)\}/)
+    expect(m![1]).toMatch(/background:\s*var\(--sl-stone\)/)
+    expect(m![1]).toMatch(/border:\s*1px solid var\(--sl-stone-line\)/)
   })
-  it('누름 면 min-height ≥44', () => {
-    for (const sel of ['.sl-rs-go', '.sl-rs-btn']) {
-      const m = css.match(new RegExp(`\\n${sel.replace('.', '\\.')} \\{([^}]*)\\}`))
-      expect(m, sel).toBeTruthy()
-      expect(Number(m![1].match(/min-height:\s*(\d+)px/)![1]), sel).toBeGreaterThanOrEqual(44)
-    }
+  it('누름 면 높이 ≥44(주 pill = --sl-btn-primary-h 52, 보조 = --sl-btn-round 44)', () => {
+    const go = css.match(/\n\.sl-rs-go \{([^}]*)\}/)![1]
+    expect(go).toMatch(/min-height:\s*var\(--sl-btn-primary-h\)/)
+    expect(go).toMatch(/border-radius:\s*var\(--sl-r-pill\)/)
+    const btn = css.match(/\n\.sl-rs-btn \{([^}]*)\}/)![1]
+    expect(btn).toMatch(/height:\s*var\(--sl-btn-round\)/)
+    expect(btn).toMatch(/border-radius:\s*var\(--sl-r-pill\)/)
   })
 })

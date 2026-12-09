@@ -737,7 +737,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           goals={dockRows(s, level).map((r, k) => (dryRows.includes(k) ? { ...r, dry: true } : r))}
           gems={{ got: gemGot, total: gemTotal }}
           stars={{ phase: s.phase, gemsGot: gemGot, gemTotal, moves: s.moves, ticks: s.tick, par: s.par ?? null }}
-          progress={showMovesFor(level.id) ? { moves: s.moves, par: s.par, over: parts.movesOver || parts.timeOver } : null}
+          // Par 숫자는 진행 줄 한 곳(#227 PR2 — HUD Par 칩 삭제). 수를 숨기는 판(1-1·1-2)도 Par는 보인다(moves만 null)
+          progress={{ moves: showMovesFor(level.id) ? s.moves : null, par: s.par, over: parts.movesOver || parts.timeOver }}
           message={message ? { text: message, tone: failText && message === failText ? 'fail' : 'info' } : null}
           plate={plate}
           // 헤더 Solution(#187 ①): 문 수치는 그대로(coach.ts) — 토스트가 잠깐 뜰 때 헤더 버튼이 깜박이지 않게 hintText 기준
@@ -790,7 +791,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
               <ul>
                 <li>Clear the level</li>
                 <li>{gemTotal ? `Collect ${gemTotal === 1 ? 'the gem' : `all ${gemTotal} gems`}` : 'Gems (none in this level)'}</li>
-                <li>{desc.par ?? 'No par for this level'}</li>
+                {/* Par 숫자는 진행 줄·레벨 카드 한 곳(#227 PR3, D-1203-07 '사이드바 Stars의 Par 숫자는 지운다') */}
+                <li>{desc.par ? `Beat par on ${level.name} for the third star` : 'No par for this level'}</li>
               </ul>
               {/* 자리 예약(#224 ui-e2e 단언 7): 첫 클리어 때 이 줄이 생기며 아래 노트 전체가 33px 밀렸다(1366·1440 layout-shift 0.003) */}
               <p style={{ margin: '10px 0 0', minHeight: '1.6em' }} aria-hidden={best > 0 ? undefined : true}>

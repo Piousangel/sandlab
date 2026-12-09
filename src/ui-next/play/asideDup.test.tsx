@@ -28,7 +28,7 @@ function headSentences(def: LevelDef): string[] {
   for (const g of d.goals) n.set(g, (n.get(g) ?? 0) + 1)
   const goals = [...n].map(([g, k]) => (k === 1 ? g : g.startsWith('Fill the pot ') ? g.replace('Fill the pot ', `Fill each of the ${k} pots `) : `${g} (${k} times)`))
   const gems = def.gems?.length ?? 0
-  return [...goals, ...d.warnings, 'Clear the level', gems ? `Collect ${gems === 1 ? 'the gem' : `all ${gems} gems`}` : 'Gems (none in this level)', d.par ?? 'No par for this level']
+  return [...goals, ...d.warnings, 'Clear the level', gems ? `Collect ${gems === 1 ? 'the gem' : `all ${gems} gems`}` : 'Gems (none in this level)', d.par ? `Beat par on ${def.name} for the third star` : 'No par for this level']
 }
 
 function asideHtml(def: LevelDef): string {
@@ -82,8 +82,8 @@ describe('aside 문장 중복(#227 단언 6)', () => {
     expect(duplicates(sentencesOf('<li>Fill the pot with water</li><p>Fill both pots with water.</p><a>All levels</a><a>All levels</a>'))).toEqual([])
   })
 
-  // xfail(PR3): 12-03 main — 목표 문장이 How to win과 About 요약에 반복된다
-  it.fails(`전 레벨(${all.length}판) aside 문장 중복 0`, () => {
+  // PR3(#227)에서 켰다: About 요약의 목표·피할 것 문장을 How to win과 다른 문장으로(describe.ts)
+  it(`전 레벨(${all.length}판) aside 문장 중복 0`, () => {
     const bad = dupByLevel()
     expect(bad.map((r) => `${r.id}: ${r.dup.join(' | ')}`)).toEqual([])
   })

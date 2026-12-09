@@ -3,6 +3,7 @@
  * 테스트가 직접 부른다(렌더 없이 상태 전이 확인).
  */
 import { overPar } from '@/lib/spill/play/score'
+import { worldName } from '@/lib/spill/client/catalog'
 import type { Phase } from '@/lib/spill/play/controller'
 
 /** open = 아직 가능(빈 별), got = 얻음(채운 별), lost = 이번 판에서는 못 얻음(금 간 별). 색이 아니라 별 모양이 바뀐다. */
@@ -17,6 +18,8 @@ export interface StarCond {
   state: StarState
   /** 접근 이름(상태 포함). */
   aria: string
+  /** 레벨 카드 줄 글자(#227 PR3) — 'Clear the room' · 'Collect the gem' · 'Par 2 moves in 5.3s'. */
+  text: string
 }
 
 export interface StarInput {
@@ -54,9 +57,9 @@ export function starConds(i: StarInput): StarCond[] {
   const gemWord = i.gemTotal > 1 ? `Collect all ${i.gemTotal} gems` : i.gemTotal === 1 ? 'Collect the gem' : 'No gems here'
   const parWord = i.par ? `Par: ${i.par.moves} ${i.par.moves === 1 ? 'move' : 'moves'} in ${i.par.secs.toFixed(1)}s` : 'No par for this level'
   return [
-    { key: 'clear', label: 'Clear', detail: null, state: clear, aria: `Star: clear the level, ${STATE_WORD[clear]}` },
-    { key: 'gem', label: 'Gem', detail: null, state: gem, aria: `Star: ${gemWord}, ${STATE_WORD[gem]}` },
-    { key: 'par', label: 'Par', detail, state: par, aria: `Star: ${parWord}, ${STATE_WORD[par]}` },
+    { key: 'clear', label: 'Clear', detail: null, state: clear, aria: `Star: clear the level, ${STATE_WORD[clear]}`, text: 'Clear the room' },
+    { key: 'gem', label: 'Gem', detail: null, state: gem, aria: `Star: ${gemWord}, ${STATE_WORD[gem]}`, text: gemWord },
+    { key: 'par', label: 'Par', detail, state: par, aria: `Star: ${parWord}, ${STATE_WORD[par]}`, text: parWord.replace('Par: ', 'Par ') },
   ]
 }
 
@@ -69,11 +72,11 @@ export function hudConds(i: StarInput): StarCond[] {
   return i.gemTotal > 0 ? all : all.filter((c) => c.key !== 'gem')
 }
 
-/** 레벨 배지 '1-3' → 'World 1 · Room 3'. 데일리(No.N) 등 다른 배지는 그대로. */
+/** 레벨 배지 '1-3' → 'World 1 · Flow · Room 3'(세계 이름 — /play 목록과 같은 이름, #227 PR2). 데일리(No.N) 등 다른 배지는 그대로. */
 export function worldRoom(badge: string | null): string | null {
   if (!badge) return null
   const m = /^(\d+)-(\d+)$/.exec(badge)
-  return m ? `World ${m[1]} · Room ${m[2]}` : badge
+  return m ? `World ${m[1]} · ${worldName(Number(m[1]))} · Room ${m[2]}` : badge
 }
 
 /** 항아리 안 재료색(HUD 그림 전용 — 보드 셀 렌더 팔레트와 무관, D-1130-01 불변). */

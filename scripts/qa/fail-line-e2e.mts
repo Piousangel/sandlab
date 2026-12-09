@@ -126,7 +126,7 @@ async function snap(page: any) {
   return page.evaluate(() => {
     const plate = document.querySelector('.sl-sp-plate')
     const l1 = document.querySelector('.sl-sp-plate .sl-sp-l1') as HTMLElement | null
-    const l2 = (document.querySelector('.sl-sp-plate[data-lines="2"] .sl-sp-l2') ?? document.querySelector('.sl-sp-aside .sl-sp-l2')) as HTMLElement | null
+    const l2 = (document.querySelector('.sl-sp-plate[data-lines="2"] .sl-sp-l2, .sl-sp-plate[data-lines="card"] .sl-sp-l2') ?? document.querySelector('.sl-sp-aside .sl-sp-l2')) as HTMLElement | null
     const box = (e: HTMLElement | null) => (e ? { text: e.innerText.trim(), sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight, tone: e.getAttribute('data-tone') } : null)
     const skull = [...document.querySelectorAll('.sl-sp-goals .sl-sp-goal')].find((c) => /^Skull pot/.test(c.getAttribute('aria-label') ?? ''))
     const buttons = [...document.querySelectorAll('button')]
@@ -236,7 +236,7 @@ for (const view of VIEWS) {
   }
 }
 
-// ---------- 12: 가장 좁은 판(375×667)·1440 inline에 모든 판의 원인 문장을 넣어 잘림 0 ----------
+// ---------- 12: 가장 좁은 판(375×667)·1440 레벨 카드 판(#227 PR3, 옛 inline)에 모든 판의 원인 문장을 넣어 잘림 0 ----------
 {
   const lines = new Map<string, { l1: string; last: string; l2: string }>()
   for (const def of LEVELS as LevelDef[]) for (const c of causeSamples(def)) lines.set(c.text, { l1: c.text, last: lastRunText(c.text), l2: c.watch })
@@ -245,7 +245,7 @@ for (const view of VIEWS) {
     const { ctx, page } = await open(view, '/play/1-3')
     const bad = await page.evaluate((all: { l1: string; last: string; l2: string }[]) => {
       const l1 = document.querySelector('.sl-sp-plate .sl-sp-l1') as HTMLElement
-      const l2 = (document.querySelector('.sl-sp-plate[data-lines="2"] .sl-sp-l2') ?? document.querySelector('.sl-sp-aside .sl-sp-l2')) as HTMLElement
+      const l2 = (document.querySelector('.sl-sp-plate[data-lines="2"] .sl-sp-l2, .sl-sp-plate[data-lines="card"] .sl-sp-l2') ?? document.querySelector('.sl-sp-aside .sl-sp-l2')) as HTMLElement
       const icon = '<svg class="sl-sp-msg-i" width="16" height="16" aria-hidden="true"></svg>'
       const over = (e: HTMLElement) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1
       const out: string[] = []

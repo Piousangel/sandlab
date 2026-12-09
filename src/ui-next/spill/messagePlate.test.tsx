@@ -42,7 +42,7 @@ function frame(id: string, v: keyof typeof VIEW, over: Partial<SpillFrameProps> 
 }
 
 describe('메시지 판(#215)', () => {
-  it.each([[390, '2'], [375, '2'], [360, '1'], [1366, '2'], [1440, 'inline']] as const)('%s: data-lines = %s', (v, lines) => {
+  it.each([[390, '2'], [375, '2'], [360, '1'], [1366, 'card'], [1440, 'card']] as const)('%s: data-lines = %s', (v, lines) => {
     expect(frame('1-1', v)).toContain(`data-lines="${lines}"`)
   })
   it('첫 수 전 390: L1 목표·L2 동사가 판 안에, 판은 진행 줄 앞(위)', () => {
@@ -52,12 +52,16 @@ describe('메시지 판(#215)', () => {
     expect(plate).toContain('Spark: tap a spot · Fuse: drag a line')
     expect(h.indexOf('sl-sp-plate')).toBeLessThan(h.indexOf('sl-sp-line'))
   })
-  it('1440 inline: L1은 진행 줄 안, L2는 사이드바 맨 위', () => {
+  // #227 PR3: 1440(띠 4px)은 진행 줄 24px 안에 끼우지 않고 레벨 카드 머리에 L1·L2 두 줄(사이드바 맨 위 L2 상자 없음)
+  it('1440 inline 띠: L1·L2 둘 다 레벨 카드 머리, 진행 줄·사이드바에는 없음', () => {
     const h = frame('1-5', 1440)
+    const card = h.slice(h.indexOf('<section class="sl-sp-card"'), h.indexOf('</section>', h.indexOf('<section class="sl-sp-card"')))
+    expect(card).toContain('data-lines="card"')
+    expect(card).toContain('Fill the pot, not the skull pot')
+    expect(card).toContain('Dig: drag dirt · Gate: tap as it runs')
     const line = h.slice(h.indexOf('class="sl-sp-line"'), h.indexOf('class="sl-sp-tools"'))
-    expect(line).toContain('Fill the pot, not the skull pot')
-    const aside = h.slice(h.indexOf('<aside'))
-    expect(aside.indexOf('Dig: drag dirt · Gate: tap as it runs')).toBeGreaterThan(-1)
+    expect(line).not.toContain('Fill the pot, not the skull pot')
+    expect(h.slice(h.indexOf('<aside'))).not.toContain('sl-sp-l2')
   })
   it('목표 문장은 aria-live 밖 — 알림 영역(role=status)은 하나', () => {
     const h = frame('1-1', 390)
@@ -91,13 +95,14 @@ describe('실패 판(#216, D-1203-03)', () => {
     const live = h.slice(h.indexOf('role="status"'), h.indexOf('</span>', h.indexOf('role="status"')))
     expect(live).not.toContain('Last run')
   })
-  it('실패 화면 Hint: 데스크톱 2줄 판이면 판 오른쪽, 1440(inline)은 사이드바 맨 위, 모바일은 진행 줄', () => {
+  it('실패 화면 Hint: 레벨 카드가 있는 데스크톱(1366·1440)은 카드 판 아래, 모바일은 진행 줄', () => {
     const onHint = { stage: 1, onOpen: () => {} }
-    const plateOf = (h: string) => h.slice(h.indexOf('class="sl-sp-plate"'), h.indexOf('class="sl-sp-line"'))
     const h1366 = frame('1-3', 1366, { plate: failed, onHint })
-    expect(plateOf(h1366)).toMatch(/class="sl-sp-hintbtn sl-sp-stone"[^>]*>Hint</)
+    const card1366 = h1366.slice(h1366.indexOf('<section class="sl-sp-card"'), h1366.indexOf('</section>', h1366.indexOf('<section class="sl-sp-card"')))
+    expect(card1366).toMatch(/data-lines="card"[\s\S]*class="sl-sp-hint-row"><button[^>]*class="sl-sp-hintbtn"[^>]*>Hint</)
     const h1440 = frame('1-3', 1440, { plate: failed, onHint })
-    expect(h1440.slice(h1440.indexOf('<aside'))).toMatch(/sl-sp-hint-row.*>Hint</)
+    const card1440 = h1440.slice(h1440.indexOf('<section class="sl-sp-card"'), h1440.indexOf('</section>', h1440.indexOf('<section class="sl-sp-card"')))
+    expect(card1440).toMatch(/data-lines="card"[\s\S]*class="sl-sp-hint-row"><button[^>]*class="sl-sp-hintbtn"[^>]*>Hint</)
     const h390 = frame('1-3', 390, { plate: failed, onHint })
     const line = h390.slice(h390.indexOf('class="sl-sp-line"'), h390.indexOf('class="sl-sp-tools"'))
     expect(line).toMatch(/>Hint</)
