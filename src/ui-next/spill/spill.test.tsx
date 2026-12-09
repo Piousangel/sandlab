@@ -8,7 +8,7 @@ import { findViolations } from '../../../scripts/lint-ui-rules.mjs'
 import { HUD, LEAN_V2, LEAN_V2_DESK, hudDims, spillChrome } from './chrome'
 import { SpillHud as Kit, runFace } from './SpillHud'
 import { DailyStart as Start } from './DailyStart'
-import { goalLine } from './goalLine'
+import { avoidLine, goalLine } from './goalLine'
 
 // DailyStart의 플레이 화면 미리 받기(P12 LCP)가 테스트가 끝난 뒤 SpillPlayer를 import하지 않게 막는다
 vi.mock('../daily/LazySpillPlayer', () => ({ preloadSpillPlayer: () => {}, default: () => null }))
@@ -161,6 +161,14 @@ describe('데일리 시작 화면(S4·S5)', () => {
     const s = renderToStaticMarkup(<Start dayNumber={42} level={level} solved onStart={() => {}} />)
     expect(s).toContain('Practice')
     expect(s).toContain('Replays are practice')
+  })
+})
+
+describe('avoidLine', () => {
+  it('피해야 할 목표를 한 줄로, 없으면 빈 문자열', () => {
+    expect(avoidLine([])).toBe('')
+    expect(avoidLine(['Keep the torch dry'])).toBe('Avoid: keep the torch dry.')
+    expect(avoidLine(['Keep A', 'Keep A', 'Keep B'])).toBe('Avoid: keep A; keep B.')
   })
 })
 

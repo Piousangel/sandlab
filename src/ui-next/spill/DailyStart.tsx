@@ -17,7 +17,7 @@ import { msUntilUtcMidnight } from '../shell/dailyPill'
 import type { DailyStartProps } from '../shell/spillTypes'
 import { SpillHeader } from './SpillHud'
 import { StrataJar } from '../daily/StrataJar'
-import { goalLine } from './goalLine'
+import { avoidLine, goalLine } from './goalLine'
 import { preloadSpillPlayer } from '../daily/LazySpillPlayer'
 import { afterLoad } from '../afterLoad'
 
@@ -101,6 +101,7 @@ export function DailyStart({ dayNumber, level, solved, onStart, children }: Dail
               <span className="sl-ds-title">{level.name}</span>
             </h1>
             {d.goals.length > 0 && <p className="sl-ds-goal">{goalLine(d.goals)}</p>}
+            {d.warnings.length > 0 && <p className="sl-ds-goal sl-ds-avoid">{avoidLine(d.warnings)}</p>}
           </div>
           <figure className="sl-ds-preview" style={{ margin: 0 }}>
             <div className="sl-ds-glass">
@@ -132,7 +133,7 @@ export function DailyStart({ dayNumber, level, solved, onStart, children }: Dail
           </button>
           <p className="sl-ds-note">{solved ? "Today's official record is saved. Replays are practice." : "Your first clear is today's official record."}</p>
           <div className="sl-ds-foot">
-            <span>{until ? `New puzzle in ${until}` : 'New puzzle at midnight UTC'}</span>
+            <span>{until ? `Next daily in ${until}` : 'Next daily at midnight UTC'}</span>
             <a href="/play">
               All levels
               <Icon name="next" size={16} />
