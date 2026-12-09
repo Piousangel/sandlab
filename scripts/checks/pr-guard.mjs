@@ -4,7 +4,9 @@
 //        `high-risk`인데 `owner-ok`·`team-2review` 라벨도 승인 리뷰 2개도 없으면 exit 1(머지 차단 표시. 필수 체크 지정은 오너 몫)
 //   node scripts/checks/pr-guard.mjs overlap <PR번호>    → 다른 열린 PR과 같은 파일을 바꾸면 체크 요약(job summary)에 적는다(exit 0, 코멘트 없음)
 //   node scripts/checks/pr-guard.mjs render <PR번호> [SHA] → 렌더·크롬 경로 규칙(#231) 판정을 커밋 상태 `pr-guard/render`로 올린다
-//   node scripts/checks/pr-guard.mjs render-sync         → 열린 PR 전부에 같은 판정을 다시 올린다(동결 표식이 main에서 바뀔 때)
+//        같은 실행에서 blind-paths(#321, D-1209-14) 판정도 커밋 상태 `pr-guard/blind-paths`로 올린다
+//   node scripts/checks/pr-guard.mjs render-sync         → 열린 PR 전부에 같은 판정(render·blind-paths)을 다시 올린다(동결 표식이 main에서 바뀔 때)
+//   node scripts/checks/pr-guard.mjs blind-paths <PR번호> → blind-paths 판정만 출력한다(상태를 쓰지 않는 읽기 전용 점검, 실패면 exit 1)
 //   node scripts/checks/pr-guard.mjs preview-lock        → deploy-preview가 잠긴 ref 외로 dispatch되면 exit 1
 //   (render·render-sync는 .github/workflows/render-guard.yml이 main 체크아웃으로 부른다 — PR이 바꾼 판정 코드는 돌지 않는다)
 // 판정 로직은 순수 함수(classifyHighRisk·gateDecision·findOverlaps)로 두고 테스트한다. gh CLI와 GH_TOKEN·GITHUB_REPOSITORY가 필요하다.
@@ -195,6 +197,67 @@ export function previewLockDecision({ lock, ref, sha }) {
   return { ok: false, why: `PREVIEW_LOCK=${l} — 잠긴 ref만 배포할 수 있다(이번 ref ${name || '?'} @ ${String(sha ?? '?').slice(0, 7)})` }
 }
 
+// ---------------------------------------------------------------- blind-paths(#321 1부, D-1209-14·15, D-1208-03)
+// main의 PREVIEW_LOCK이 커밋 SHA이면(블라인드 측정 SHA가 잠겨 있으면) D-1208-03 경로를 바꾼 PR을 `pr-guard/blind-paths` 실패로 올린다.
+// 예외는 출시 PR 하나: `git diff <PREVIEW_LOCK> refs/pull/N/merge -- <경로> --name-only`가 #262 몫 레벨 데이터(화이트리스트) 안이면 통과.
+// src/app·public은 막지 않고 보고만 한다. render 판정·.github/blind-freeze·PREVIEW_LOCK 동작은 그대로다(별도 상태).
+
+export const BLIND_STATUS_CONTEXT = 'pr-guard/blind-paths'
+/** D-1208-03 경로(폴더 경계까지 일치 — src/lib/spillover 같은 이름은 아니다). 테스트 파일도 센다(D-1209-15 `git diff` 0줄 기준과 같다). */
+const BLIND_RE = /^src\/(lib\/spill|ui-next|components)\//
+/** 막지 않고 보고만 하는 경로(플레이 화면을 같이 그리는 앱 경로·정적 자산). */
+const BLIND_REPORT_RE = /^(src\/app|public)\//
+/** 레벨 데이터 = 이 폴더 아래(#262의 비레벨 파일 client/cause.ts·client/cause.test.ts·play/cause.test.ts는 밖이다, D-1209-10). */
+const LEVEL_DATA_RE = /^src\/lib\/spill\/levels\//
+/**
+ * '#262 몫' = PR #262가 바꾼 파일. 고정 SHA 둘의 compare(3점, merge-base 기준 = PR 파일 목록과 같다)로 구해 파일 이름을 코드에 적지 않는다.
+ * base는 #262의 base 브랜치(card/186-level-2-8, #218) head, head는 blind ref에 들어간 #262 head(D-1209-14).
+ */
+export const RELEASE_SHARE = { pr: 262, base: '891b236eb7da5b3df6c6963c5985792fffe760dd', head: 'd79d0bea705b188144ccc8244b770d40faefe44c' }
+
+const isShaLock = (lock) => /^[0-9a-f]{7,40}$/i.test(String(lock ?? '').trim())
+
+/** #262 몫 파일 목록 → 출시 PR 화이트리스트(레벨 데이터 폴더 안만). */
+export function releaseWhitelist(shareFiles) {
+  return [...new Set(shareFiles)].filter((f) => LEVEL_DATA_RE.test(f)).sort()
+}
+
+/**
+ * 두 트리(git trees API recursive 항목 {path, sha, mode, type})의 경로 안 차이 = `git diff A B --name-only -- <경로>`.
+ * blob(파일)·commit(서브모듈)만 비교한다 — tree 항목은 폴더라 내용 차이는 그 아래 파일로 잡힌다.
+ */
+export function treeDiffPaths(a, b, re = BLIND_RE) {
+  const index = (t) => new Map(t.filter((e) => e.type !== 'tree' && re.test(e.path)).map((e) => [e.path, `${e.mode}:${e.sha}`]))
+  const A = index(a)
+  const B = index(b)
+  const out = new Set()
+  for (const [p, v] of A) if (B.get(p) !== v) out.add(p)
+  for (const p of B.keys()) if (!A.has(p)) out.add(p)
+  return [...out].sort()
+}
+
+/**
+ * @param {{files: (string|{filename: string, previous_filename?: string})[], freeze: {previewLock: string},
+ *          lockDiff?: string[], whitelist?: string[]}} pr  lockDiff = LOCK 대비 병합 커밋의 경로 안 diff(못 구했으면 undefined)
+ * @returns {{ok: boolean, why: string, hits: string[], report: string[], outside: string[]}}
+ */
+export function blindPathsDecision({ files, freeze, lockDiff, whitelist = [] }) {
+  const paths = [...new Set(changedPaths(files))].sort()
+  const hits = paths.filter((f) => BLIND_RE.test(f))
+  const report = paths.filter((f) => BLIND_REPORT_RE.test(f))
+  const note = report.length ? ` · 보고(막지 않음): src/app·public ${report.length}개` : ''
+  const lock = String(freeze?.previewLock ?? '').trim()
+  if (!isShaLock(lock)) return { ok: true, why: `PREVIEW_LOCK이 커밋 SHA가 아니다(${lock || '빈 값'}) — blind-paths 꺼짐${note}`, hits, report, outside: [] }
+  const at = lock.slice(0, 7)
+  if (!hits.length) return { ok: true, why: `PREVIEW_LOCK=${at} — D-1208-03 경로 변경 없음${note}`, hits, report, outside: [] }
+  if (!Array.isArray(lockDiff)) return { ok: false, why: `PREVIEW_LOCK=${at} 중 D-1208-03 경로 ${hits.length}개 변경 — LOCK 대비 병합 diff를 구하지 못해 통과시키지 않는다`, hits, report, outside: hits }
+  const allowed = new Set(whitelist)
+  const outside = lockDiff.filter((f) => !allowed.has(f)).sort()
+  if (!outside.length) return { ok: true, why: `PREVIEW_LOCK=${at} — 출시 PR 예외: LOCK 대비 병합 diff ${lockDiff.length}개가 #${RELEASE_SHARE.pr} 몫 레벨 데이터 안${note}`, hits, report, outside }
+  const list = outside.slice(0, 3).join(', ') + (outside.length > 3 ? ` 외 ${outside.length - 3}개` : '')
+  return { ok: false, why: `PREVIEW_LOCK=${at} 측정 중 D-1208-03 경로 변경 — 상태 확정 뒤 머지(LOCK 대비 화이트리스트 밖 ${outside.length}개: ${list})`, hits, report, outside }
+}
+
 // ---------------------------------------------------------------- gh 호출(Actions)
 
 function gh(args, { json = true } = {}) {
@@ -278,11 +341,88 @@ function renderOne(n, freeze, sha) {
   return d
 }
 
+/** git trees API(recursive). 잘렸으면(truncated) 차이를 놓칠 수 있으니 던진다(fail-closed). */
+function treeEntries(sha) {
+  const t = gh(['api', `repos/${repo()}/git/trees/${sha}?recursive=1`])
+  if (t.truncated) throw new Error(`트리 ${String(sha).slice(0, 7)}가 잘렸다(truncated) — blind-paths 판정 불가`)
+  return t.tree
+}
+
+/** blind-paths용 캐시: LOCK 트리·화이트리스트는 실행마다 한 번만 받는다(render-sync가 PR 여러 개를 돈다). */
+function blindContext(freeze) {
+  const lock = String(freeze.previewLock ?? '').trim()
+  let lockTree
+  let whitelist
+  return {
+    freeze,
+    lockTree: () => (lockTree ??= treeEntries(lock)),
+    whitelist: () => (whitelist ??= releaseWhitelist(
+      gh(['api', `repos/${repo()}/compare/${RELEASE_SHARE.base}...${RELEASE_SHARE.head}`, '--jq', '[.files[].filename]']))),
+  }
+}
+
+/**
+ * refs/pull/N/merge 커밋. 최신 head를 병합한 커밋인지(둘째 부모 = head) 확인한다. 푸시 직후엔 GitHub가 병합 커밋을 다시 계산하므로
+ * 몇 번 기다렸다 다시 읽고, 그래도 없거나(충돌) 옛 커밋이면 던진다(fail-closed).
+ */
+function mergeCommit(n, head, { tries = 5, waitMs = 4000 } = {}) {
+  let why = ''
+  for (let i = 0; i < tries; i++) {
+    if (i) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs)
+    const p = gh(['api', `repos/${repo()}/pulls/${n}`])
+    const want = head || p.head.sha
+    if (!p.merge_commit_sha) { why = `#${n} 병합 커밋이 없다(충돌이거나 계산 중)`; continue }
+    const parents = gh(['api', `repos/${repo()}/commits/${p.merge_commit_sha}`, '--jq', '[.parents[].sha]'])
+    if (parents[1] === want) return p.merge_commit_sha
+    why = `#${n} 병합 커밋 ${p.merge_commit_sha.slice(0, 7)}이 head ${String(want).slice(0, 7)} 기준이 아니다`
+  }
+  throw new Error(`${why} — 다시 판정해야 한다`)
+}
+
+/** blind-paths 판정. post=false면 상태를 쓰지 않는다(읽기 전용 점검). 판정 중 오류는 상태 error로 올리고 다시 던진다. */
+function blindOne(n, ctx, sha, { post = true } = {}) {
+  const head = sha || gh(['pr', 'view', String(n), '-R', repo(), '--json', 'headRefOid']).headRefOid
+  const write = (state, why) => {
+    if (!post) return
+    const runUrl = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repo()}/actions/runs/${process.env.GITHUB_RUN_ID}` : ''
+    gh(['api', '-X', 'POST', `repos/${repo()}/statuses/${head}`,
+      '-f', `state=${state}`, '-f', `context=${BLIND_STATUS_CONTEXT}`,
+      '-f', `description=${why.slice(0, 140)}`, ...(runUrl ? ['-f', `target_url=${runUrl}`] : [])], { json: false })
+  }
+  try {
+    const files = prFiles(n)
+    let d = blindPathsDecision({ files, freeze: ctx.freeze })
+    if (!d.ok && d.hits.length && isShaLock(ctx.freeze.previewLock)) {
+      // 경로를 건드린 PR만 LOCK 대비 병합 diff를 구한다(출시 PR 예외 확인)
+      const lockDiff = treeDiffPaths(ctx.lockTree(), treeEntries(mergeCommit(n, head)))
+      d = blindPathsDecision({ files, freeze: ctx.freeze, lockDiff, whitelist: ctx.whitelist() })
+    }
+    const lines = [...d.hits.map((h) => `    경로 ${h}`), ...d.outside.map((h) => `    LOCK 대비 화이트리스트 밖 ${h}`), ...d.report.map((h) => `    보고 ${h}`)]
+    console.log(`#${n} ${head.slice(0, 7)} blind-paths ${d.ok ? '통과' : '실패'} — ${d.why}${lines.length ? `\n${lines.join('\n')}` : ''}`)
+    write(d.ok ? 'success' : 'failure', d.why)
+    return d
+  } catch (e) {
+    const msg = String(e.stderr || e.message).trim().split('\n')[0]
+    try { write('error', `blind-paths 판정 오류 — ${msg}`) } catch { /* 상태도 못 쓰면 원래 오류를 던진다 */ }
+    throw e
+  }
+}
+
 function cmdRender(n, sha) {
   const base = gh(['pr', 'view', String(n), '-R', repo(), '--json', 'baseRefName']).baseRefName
   const freeze = readFreeze(base)
   console.log(`동결 표식(${base}:${FREEZE_FILE}): RENDER_FREEZE=${freeze.renderFreeze ? 1 : 0}`)
   renderOne(n, freeze, sha)
+  // blind-paths는 항상 main의 표식을 읽는다(D-1209-14). render 판정과 상태를 따로 올린다.
+  const main = base === 'main' ? freeze : readFreeze('main')
+  console.log(`blind-paths(main:${FREEZE_FILE}): PREVIEW_LOCK=${main.previewLock || '(없음)'}`)
+  blindOne(n, blindContext(main), sha)
+}
+
+function cmdBlindPaths(n) {
+  const freeze = readFreeze('main')
+  console.log(`blind-paths(main:${FREEZE_FILE}): PREVIEW_LOCK=${freeze.previewLock || '(없음)'} — 읽기 전용(상태를 쓰지 않는다)`)
+  if (!blindOne(n, blindContext(freeze), undefined, { post: false }).ok) process.exit(1)
 }
 
 const SYNC_LIMIT = 300
@@ -294,15 +434,20 @@ function cmdRenderSync() {
   if (open.length >= SYNC_LIMIT) console.log(`::warning::열린 PR이 ${SYNC_LIMIT}개 이상 — 목록 밖 PR은 재판정되지 않았다`)
   const bad = []
   const errors = []
+  const blindBad = []
+  const ctx = blindContext(freeze)
+  console.log(`blind-paths(main:${FREEZE_FILE}): PREVIEW_LOCK=${freeze.previewLock || '(없음)'}`)
   for (const p of open) {
     try {
       if (!renderOne(p.number, freeze).ok) bad.push(p.number)
+      if (!blindOne(p.number, ctx).ok) blindBad.push(p.number)
     } catch (e) {
       errors.push(p.number) // 하나가 실패해도 나머지 PR 상태는 다시 쓴다
       console.log(`::error::#${p.number} 재판정 실패: ${String(e.stderr || e.message).trim().split('\n')[0]}`)
     }
   }
   console.log(`열린 PR ${open.length}개 중 실패 ${bad.length}개${bad.length ? `: ${bad.map((n) => `#${n}`).join(' ')}` : ''}, 오류 ${errors.length}개${errors.length ? `: ${errors.map((n) => `#${n}`).join(' ')}` : ''}`)
+  console.log(`blind-paths 실패 ${blindBad.length}개${blindBad.length ? `: ${blindBad.map((n) => `#${n}`).join(' ')}` : ''}`)
   if (errors.length) process.exit(1) // 옛 상태가 남은 PR이 있다 — 잡을 빨강으로
 }
 
@@ -321,11 +466,12 @@ if (isMain) {
   if (cmd === 'render-sync') cmdRenderSync()
   else if (cmd === 'preview-lock') cmdPreviewLock()
   else if (!Number.isInteger(n) || n <= 0) {
-    console.error('사용법: pr-guard.mjs high-risk|overlap|render <PR번호> | render-sync | preview-lock')
+    console.error('사용법: pr-guard.mjs high-risk|overlap|render|blind-paths <PR번호> | render-sync | preview-lock')
     process.exit(2)
   } else if (cmd === 'high-risk') cmdHighRisk(n)
   else if (cmd === 'render') cmdRender(n, process.argv[4])
   else if (cmd === 'overlap') cmdOverlap(n)
+  else if (cmd === 'blind-paths') cmdBlindPaths(n)
   else {
     console.error(`알 수 없는 명령: ${cmd}`)
     process.exit(2)
