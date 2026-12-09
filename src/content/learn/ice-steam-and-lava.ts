@@ -8,8 +8,8 @@ export const iceSteamAndLava: Article = {
   summary:
     'Follows ice, steam and lava through a simulator that has no temperature: a one-cell stone crust that seals a whole lava pool under water, steam that vanishes on one exact tick, and how little ice a single spark can melt.',
   cover: { src: '/learn/ice-steam-and-lava/lava-crust.svg', alt: 'Three frames of water falling onto an orange lava pool and resting on a thin stone crust', width: 624, height: 210 },
-  published: '2026-12-03',
-  updated: '2026-12-03',
+  published: '2026-12-10',
+  updated: '2026-12-10',
   sections: [
     {
       heading: 'No heat, only contact',
