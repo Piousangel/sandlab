@@ -3,6 +3,7 @@
  * - D-1209-03: `play_first_move`가 결함 조사 중(#296)이라 '첫 Run까지 시간'은 고칠 때까지 '측정 불가'로 적는다.
  * - D-1209-11: `daily_start`는 /daily 마운트 때 나가는 조회 이벤트다(시작 버튼 아님). '데일리 페이지 조회'로 적고
  *   클리어율의 분모로 쓰지 않는다. 고유 기기 수는 '데일리 페이지 조회 기기'로 따로 적는다.
+ * - D-1210-03(#344): 일별 기기 퍼널과 12-07 이후 보드 진입 0의 판정 한 줄, D-1210-04 재론 트리거 한 줄(funnelLines).
  */
 
 /** 이벤트 이름 → 지표 파일 표기. 원래 이름은 괄호로 남겨 AE 쿼리와 맞춰 볼 수 있게 한다. */
@@ -81,6 +82,7 @@ export function parseRows(rows) {
       d: String(r.d ?? ''),
       t,
       day: new Date(t).toISOString().slice(0, 10),
+      v: Number(r.v) || 0, // double2: landing 1=홈·0=그 밖, gpu_unsupported 0=홈 샌드박스·1=퍼즐(#344)
       w: Number(r.w) || 1,
       x: r.e === 'challenge_fail' ? parseFailX([r.x1, r.x2, r.x3]) : null,
       daily: false,
@@ -196,8 +198,9 @@ const dist = (o, name = (k) => k) => Object.entries(o).sort((a, b) => b[1] - a[1
  * 지표 파일에 찍을 #296·#300 덩어리. 창 둘: 7일(now-7d 뒤)과 누적(COHORT_SINCE~).
  * @param {ReturnType<typeof parseRows>} all
  * @param {number} now epoch ms
+ * @param {typeof funnelLines} [funnel] #344 덩어리(테스트에서 실패를 흉내 낼 때만 바꾼다)
  */
-export function failRetryLines(all, now) {
+export function failRetryLines(all, now, funnel = funnelLines) {
   const today = new Date(now).toISOString().slice(0, 10)
   const windows = [
     ['7일', all.filter((r) => r.t > now - 7 * DAY)],
@@ -238,5 +241,253 @@ export function failRetryLines(all, now) {
     L.push(`- 재방문(코호트 ${rv.cohort}기기): D1 ${ratio(rv.d1.n, rv.d1.N)} · D1–7 ${ratio(rv.d17.n, rv.d17.N)} · 2일 이상 ${ratio(rv.twoDays.n, rv.twoDays.N)}`)
     L.push(`- 데일리: 연속(조회 2일 이상) ${ratio(rv.dailyStreak.n, rv.dailyStreak.N)} · 데일리 표시 challenge_* ${weight(dly)}건(clear ${weight(dly.filter((r) => r.e === 'challenge_clear'))})${sampleTag(rv.dailyStreak.N) === '표본 부족' ? ' — 라이브로 판정 불가' : ''}`)
   }
+  // #344: daily-metrics.mjs를 바꾸지 않고(#312와 겹침 0) 같은 원본 행 덩어리 끝에 붙인다. 퍼널이 실패해도 위 #296·#300 줄은 남긴다.
+  try {
+    L.push('', ...funnel(all, now))
+  } catch (e) {
+    L.push('', `### #344 일별 기기 퍼널: 실패 (${String(e?.message ?? e).split('\n')[0]})`)
+  }
+  return L
+}
+
+// ── #344 일별 기기 퍼널(D-1210-03) ─────────────────────────────────────────────
+// 기기 = blob5(기기 id 없는 행은 세지 않는다). 날 = UTC 날짜. 창 합계는 기기-일(같은 기기라도 날이 다르면 따로) 단위다.
+// 퍼널은 같은 UTC 날의 같은 기기로 묶는다: 방문(landing) → 홈 landing → 첫 붓기 · 보드 진입(daily_start∪puzzle_land) → Run → 클리어.
+// 첫 붓기는 홈 안의 곁가지라 보드 진입의 분모는 홈 landing이다(D-1210-03 판정 규칙 ④와 같은 비율).
+
+/** 기준선·비교 창(UTC 날, 양끝 포함). D-1210-03. */
+export const FUNNEL_BASE = ['2026-11-20', '2026-12-06']
+export const FUNNEL_BASE_LATE = ['2026-12-03', '2026-12-06']
+export const FUNNEL_CMP = ['2026-12-07', '2026-12-13']
+/** 상위 3기기 점유율 구간(카드 #344 범위 5). 마지막 구간 끝은 오늘. */
+export const SHARE_SEGMENTS = [['2026-11-20', '2026-12-01'], ['2026-12-02', '2026-12-03'], ['2026-12-04', '2026-12-06'], ['2026-12-07', null]]
+/** 판정 문턱(D-1210-03). 퍼센트 정수로 두고 정수 교차곱으로 비교한다(0.7을 곱하면 70% 경계가 부동소수 오차로 흔들린다). */
+export const SHARE_MIN_PCT = 70
+export const COMPOSITION_MIN_PCT = 70
+export const HOME_N_MIN = 20
+/** 재론 트리거(D-1210-04): 14일 안에 번호 차이 9로 같은 판 재조회 기기 ≥3, 또는 데일리 조회 기기 N≥10. */
+export const RELITIGATE_DAYS = 14
+export const RELITIGATE_REPEAT = 3
+export const RELITIGATE_N = 10
+const CYCLE = 9 // 데일리 풀 9판 — 번호 차이 9 = 같은 판(scripts/checks/daily-map.test.ts가 고정)
+const WINDOW30 = 30 * 60_000
+
+const pct = (x) => `${Math.round(x * 100)}%`
+const addDays = (day, k) => new Date(Date.parse(day) + k * DAY).toISOString().slice(0, 10)
+const dayDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY)
+
+/** 이항 비율 95% 상한. n=0이면 3/N(셋의 규칙), n>0이면 단측 정확(Clopper-Pearson) 상한. 100%에서 자른다. */
+export function upper95(n, N) {
+  if (N <= 0 || n >= N) return 1
+  if (n === 0) return Math.min(1, 3 / N)
+  // P(X ≤ n | N, p) = 0.05인 p — 이분법(CDF는 p에 대해 감소)
+  const cdf = (p) => {
+    let logC = 0
+    let s = 0
+    for (let k = 0; k <= n; k++) {
+      if (k > 0) logC += Math.log(N - k + 1) - Math.log(k)
+      s += Math.exp(logC + k * Math.log(p) + (N - k) * Math.log1p(-p))
+    }
+    return s
+  }
+  let lo = n / N
+  let hi = 1
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2
+    if (cdf(mid) > 0.05) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
+
+/** 퍼널 n/N 표기: D-1209-11 표본 표기(ratio) + n=0이면 95% 상한 3/N. */
+export function funnelRatio(n, N) {
+  return n === 0 && N > 0 ? `${ratio(n, N)} · 상한 ${pct(upper95(0, N))}` : ratio(n, N)
+}
+
+/** 기기-일 묶음: Map<'day|기기', 기록>. from~to(UTC 날, 양끝 포함) 행만. */
+function deviceDays(rows, from, to) {
+  const m = new Map()
+  for (const r of rows) {
+    if (!r.d || r.day < from || r.day > to) continue
+    const k = `${r.day}|${r.d}`
+    let g = m.get(k)
+    if (!g) m.set(k, (g = { day: r.day, homeT: [], boardT: [], landing: false, nonhome: false, fs: false, ds: false, pl: false, cs: false, cc: false, gpu: false }))
+    if (r.e === 'landing') {
+      g.landing = true
+      if (r.v === 1) g.homeT.push(r.t)
+      else g.nonhome = true
+    } else if (r.e === 'first_stroke') g.fs = true
+    else if (r.e === 'daily_start' || r.e === 'puzzle_land') {
+      g[r.e === 'daily_start' ? 'ds' : 'pl'] = true
+      g.boardT.push(r.t)
+    } else if (r.e === 'challenge_start') g.cs = true
+    else if (r.e === 'challenge_clear') g.cc = true
+    else if (r.e === 'gpu_unsupported' && r.v === 0) g.gpu = true
+  }
+  return m
+}
+
+/** 기기-일 기록들 → 퍼널 칸 수. */
+function tally(groups) {
+  const c = { V: 0, H: 0, NH: 0, FS: 0, DS: 0, PL: 0, B: 0, R: 0, C: 0, HFS: 0, HB: 0, HBR: 0, HBRC: 0, H30: 0, instr: 0 }
+  const gpu = { with: { n: 0, N: 0 }, without: { n: 0, N: 0 } }
+  for (const g of groups) {
+    const home = g.homeT.length > 0
+    const board = g.ds || g.pl
+    c.V += g.landing ? 1 : 0
+    c.H += home ? 1 : 0
+    c.NH += g.nonhome ? 1 : 0
+    c.FS += g.fs ? 1 : 0
+    c.DS += g.ds ? 1 : 0
+    c.PL += g.pl ? 1 : 0
+    c.B += board ? 1 : 0
+    c.R += g.cs ? 1 : 0
+    c.C += g.cc ? 1 : 0
+    c.instr += g.cs && !g.pl ? 1 : 0 // 판정 ① 계측: puzzle_land 없이 challenge_start
+    if (!home) continue
+    c.HFS += g.fs ? 1 : 0
+    c.HB += board ? 1 : 0
+    c.HBR += board && g.cs ? 1 : 0
+    c.HBRC += board && g.cs && g.cc ? 1 : 0
+    c.H30 += g.homeT.some((h) => g.boardT.some((b) => b >= h && b - h <= WINDOW30)) ? 1 : 0 // 보조 열
+    const side = g.gpu ? gpu.with : gpu.without // WebGPU 없는 홈은 'Solve today'가 첫 화면 안 — 표시만
+    side.N++
+    if (board) side.n++
+  }
+  return { ...c, gpu }
+}
+
+/** UTC 일별 기기 수 표(from~to 모든 날, 이벤트 없는 날은 0). */
+export function dailyFunnel(rows, from, to) {
+  const byDay = new Map()
+  for (const g of deviceDays(rows, from, to).values()) (byDay.get(g.day) ?? byDay.set(g.day, []).get(g.day)).push(g)
+  const out = []
+  for (let day = from; day <= to; day = addDays(day, 1)) out.push({ day, ...tally(byDay.get(day) ?? []) })
+  return out
+}
+
+/** 창 합계(기기-일). days = 오늘에서 자른 창 일수(부분 창이면 7보다 작다). */
+export function windowFunnel(rows, from, to, today) {
+  const end = to < today ? to : today
+  const days = end < from ? 0 : dayDiff(from, end) + 1
+  return { from, to, days, ...tally(deviceDays(rows, from, end).values()) }
+}
+
+/** from~to(to=null이면 끝 없음) puzzle_land·challenge_start 가중 건수 중 상위 3기기 몫. */
+export function top3Share(rows, from, to) {
+  const by = new Map()
+  for (const r of rows) {
+    if (!r.d || (r.e !== 'puzzle_land' && r.e !== 'challenge_start') || r.day < from || (to && r.day > to)) continue
+    by.set(r.d, (by.get(r.d) ?? 0) + r.w)
+  }
+  const ws = [...by.values()].sort((a, b) => b - a)
+  return { top: ws.slice(0, 3).reduce((s, w) => s + w, 0), total: ws.reduce((s, w) => s + w, 0), devices: ws.length }
+}
+
+/**
+ * D-1210-03 판정(위에서부터 첫 해당). 70% 비교는 정수 교차곱(×100 대 ×70)이라 경계가 부동소수 오차로 흔들리지 않는다.
+ * @param {{ instr: number, baseTop3: {top: number, total: number}, base: {days: number, NH: number, PL: number, H: number, HB: number}, cmp: {days: number, NH: number, PL: number, H: number, HB: number} }} a
+ * @returns {{ branch: string, why: string }}
+ */
+export function funnelVerdict({ instr, baseTop3, base, cmp }) {
+  if (instr >= 1) return { branch: '계측', why: `비교 창에 puzzle_land 없는 challenge_start 기기-일 ${instr}` }
+  if (baseTop3.total > 0 && baseTop3.top * 100 >= baseTop3.total * SHARE_MIN_PCT)
+    return { branch: '기준선 오염', why: `기준선 상위 3기기 점유율 ${pct(baseTop3.top / baseTop3.total)} (${baseTop3.top}/${baseTop3.total}건) ≥ ${SHARE_MIN_PCT}%` }
+  // 하루 평균 감소 X_b/days_b − X_c/days_c를 days_b·days_c로 곱한 정수
+  const drop = (k) => base[k] * cmp.days - cmp[k] * base.days
+  const dPL = drop('PL')
+  const dNH = drop('NH')
+  const perDay = (x) => (base.days && cmp.days ? (x / (base.days * cmp.days)).toFixed(2) : '—')
+  if (cmp.days > 0 && dPL > 0 && dNH * 100 >= dPL * COMPOSITION_MIN_PCT)
+    return { branch: '유입 구성 변화', why: `하루 평균 비홈 landing 기기 감소 ${perDay(dNH)} ≥ puzzle_land 기기 감소 ${perDay(dPL)}의 ${COMPOSITION_MIN_PCT}%` }
+  const baseRate = base.H > 0 ? base.HB / base.H : null
+  const ub = upper95(cmp.HB, cmp.H)
+  if (cmp.H >= HOME_N_MIN && baseRate !== null && ub < baseRate / 2)
+    return { branch: '동선', why: `홈→보드 진입 ${cmp.HB}/${cmp.H}, 95% 상한 ${pct(ub)} < 기준선 ${pct(baseRate)}의 절반` }
+  const parts = [`홈 landing 기기-일 ${cmp.H}${cmp.H < HOME_N_MIN ? ` < ${HOME_N_MIN}` : ''}`, `홈→보드 상한 ${cmp.H ? pct(ub) : '—'}`, `기준선 ${baseRate === null ? '—' : pct(baseRate)}`]
+  if (dPL > 0) parts.push(`비홈 감소 ${perDay(dNH)}/puzzle_land 감소 ${perDay(dPL)}`)
+  else parts.push('puzzle_land 감소 없음')
+  return { branch: '판정 불가', why: parts.join(' · ') }
+}
+
+/** QA 기기(#312): 코호트(COHORT_SINCE~) 안에 tag-qa landing이 한 번이라도 있는 기기. #312 머지 전에는 항상 빈 집합. */
+export function qaDevices(rows) {
+  return new Set(rows.filter((r) => r.d && r.e === 'landing' && r.ref === 'tag-qa' && r.day >= COHORT_SINCE).map((r) => r.d))
+}
+
+/** D-1210-04 재론 트리거: 최근 14일(오늘 포함) 안에서 번호 차이 9로 같은 판(ref)을 다시 조회한 기기, 데일리 조회 기기 N. */
+export function relitigate(rows, now) {
+  const today = new Date(now).toISOString().slice(0, 10)
+  const from = addDays(today, -(RELITIGATE_DAYS - 1))
+  const views = new Map()
+  for (const r of rows) {
+    if (!r.d || r.e !== 'daily_start' || r.day < from || r.day > today) continue
+    ;(views.get(r.d) ?? views.set(r.d, new Set()).get(r.d)).add(`${r.day}|${r.ref}`)
+  }
+  let repeat = 0
+  for (const set of views.values()) if ([...set].some((k) => { const [day, ref] = k.split('|'); return set.has(`${addDays(day, CYCLE)}|${ref}`) })) repeat++
+  const dailyN = views.size
+  return { repeat, dailyN, fired: repeat >= RELITIGATE_REPEAT || dailyN >= RELITIGATE_N }
+}
+
+function verdictFor(rows, today) {
+  const base = windowFunnel(rows, ...FUNNEL_BASE, today)
+  const cmp = windowFunnel(rows, ...FUNNEL_CMP, today)
+  return funnelVerdict({ instr: cmp.instr, baseTop3: top3Share(rows, ...FUNNEL_BASE), base, cmp })
+}
+
+/**
+ * 지표 파일 #344 덩어리: 일별 표(11-20~오늘), 창 요약, 상위 3기기 점유율, 판정 한 줄, 재론 트리거 한 줄. 기기 id·경로는 적지 않는다.
+ * @param {ReturnType<typeof parseRows>} all
+ * @param {number} now epoch ms
+ */
+export function funnelLines(all, now) {
+  const today = new Date(now).toISOString().slice(0, 10)
+  const L = ['### #344 일별 기기 퍼널 (D-1210-03, UTC 날·기기 = blob5, 같은 날 같은 기기로 묶음)']
+  L.push('| 날짜(UTC) | 방문(landing) | 홈 landing | 비홈 landing | 첫 붓기 | daily_start | puzzle_land | 보드 진입(∪) | Run | 클리어 | 홈→보드 | 홈→보드 30분 |')
+  L.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|')
+  for (const c of dailyFunnel(all, COHORT_SINCE, today)) {
+    L.push(`| ${c.day} | ${c.V} | ${c.H} | ${c.NH} | ${c.FS} | ${c.DS} | ${c.PL} | ${c.B} | ${c.R} | ${c.C} | ${funnelRatio(c.HB, c.H)} | ${funnelRatio(c.H30, c.H)} |`)
+  }
+  L.push('- 보드 진입 = 같은 날 daily_start 또는 puzzle_land(/play·데일리 보드). Run = challenge_start, 클리어 = challenge_clear. 홈→보드 30분은 보조 열이다.')
+  L.push('', '**창 요약(기기-일)**')
+  const windows = [['기준선', ...FUNNEL_BASE], ['기준선(병기)', ...FUNNEL_BASE_LATE], ['비교', ...FUNNEL_CMP]]
+  for (const [name, from, to] of windows) {
+    const w = windowFunnel(all, from, to, today)
+    const full = dayDiff(from, to) + 1
+    const span = `${name} ${from.slice(5)}~${to.slice(5)}${w.days < full ? ` (부분 ${w.days}/${full}일)` : ` (${full}일)`}`
+    if (w.days === 0) {
+      L.push(`- ${span}: 아직 시작 전`)
+      continue
+    }
+    L.push(
+      `- ${span}: 방문 ${w.V} → 홈 landing ${funnelRatio(w.H, w.V)} → 첫 붓기 ${funnelRatio(w.HFS, w.H)} · 보드 진입 ${funnelRatio(w.HB, w.H)}` +
+        ` → Run ${funnelRatio(w.HBR, w.HB)} → 클리어 ${funnelRatio(w.HBRC, w.HBR)}`,
+    )
+    L.push(
+      `  - 보조: 30분 창 ${funnelRatio(w.H30, w.H)} · 비홈 landing ${w.NH} · puzzle_land ${w.PL} · 계측(puzzle_land 없는 Run) ${w.instr}` +
+        ` · 시작 화면 누수(보드 뒤 Run 없음) ${w.HB - w.HBR} · WebGPU 없음 홈→보드 ${funnelRatio(w.gpu.with.n, w.gpu.with.N)}, 있음 ${funnelRatio(w.gpu.without.n, w.gpu.without.N)} (판정 미사용)`,
+    )
+  }
+  const segs = SHARE_SEGMENTS.map(([from, to]) => {
+    const s = top3Share(all, from, to)
+    return `${from.slice(5)}~${to ? to.slice(5) : ''} ${s.total ? `${pct(s.top / s.total)} (${s.top}/${s.total}건, 기기 ${s.devices})` : '— (0건)'}`
+  })
+  L.push(`- puzzle_land·challenge_start 상위 3기기 점유율: ${segs.join(' · ')}`)
+  const v = verdictFor(all, today)
+  const cmpDays = windowFunnel(all, ...FUNNEL_CMP, today).days
+  const partial = cmpDays < 7 ? ` — 비교 창 부분 ${cmpDays}/7일, 확정은 12-14 보고` : ''
+  L.push('', `- 판정(D-1210-03): ${v.branch} — ${v.why}${partial}`)
+  const qa = qaDevices(all)
+  if (qa.size === 0) L.push('- QA 제외(#312): 미적용 — tag-qa landing 기기 0(#312 미머지이거나 QA 방문 없음)')
+  else {
+    const after = verdictFor(all.filter((r) => !qa.has(r.d)), today)
+    L.push(`- QA 제외(#312): 기기 ${qa.size} — 제외 전: ${v.branch} · 제외 후: ${after.branch} — ${after.why}`)
+  }
+  const rl = relitigate(all, now)
+  L.push(
+    `- 재론 트리거(D-1210-04, ${RELITIGATE_DAYS}일): 번호 차이 ${CYCLE}로 같은 판 재조회 기기 ${rl.repeat}(≥${RELITIGATE_REPEAT}) · 데일리 조회 기기 N=${rl.dailyN}(≥${RELITIGATE_N}) → ${rl.fired ? '발동 — D2 회의에 새 근거로' : '미발동'}`,
+  )
   return L
 }
