@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { LIMITS, checkBudget, findModelNames, run } from './docs-budget.mjs'
 import { parseOwnerReply, validateOpenDecisions } from './decisions.mjs'
-import { classifyHighRisk, findOverlaps, gateDecision, overlapComment, OVERLAP_MARKER } from './pr-guard.mjs'
+import {
+  classifyHighRisk, findOverlaps, gateDecision, overlapComment, OVERLAP_MARKER,
+  FREEZE_FILE, changedPaths, parseFreeze, previewLockDecision, renderDecision, renderExceptions,
+} from './pr-guard.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -156,6 +159,8 @@ describe('pr-guard: 고위험 분류·관문·겹침', () => {
       'src/lib/spill/levels/w1/index.ts — 레벨 id 목록(기존 id 변경·삭제)',
     ])
     expect(classifyHighRisk([{ filename: 'scripts/checks/pr-guard.mjs' }, { filename: '.github/workflows/pr-guard.yml' }])).toHaveLength(2)
+    expect(classifyHighRisk([{ filename: '.github/workflows/render-guard.yml' }])).toHaveLength(1)
+    expect(classifyHighRisk([{ filename: '.github/blind-freeze' }])[0]).toMatch(/블라인드 동결 표식/)
     expect(classifyHighRisk([{ filename: 'docs/x.md', previous_filename: '.claude/team/charter.md' }])[0]).toMatch(/^\.claude\/team\/charter\.md/)
   })
 
@@ -192,8 +197,105 @@ describe('pr-guard: 고위험 분류·관문·겹침', () => {
   })
 })
 
+describe('pr-guard: 렌더·크롬 동결(#231)', () => {
+  const ON = { renderFreeze: true }
+  const OFF = { renderFreeze: false }
+  const pr = (files, { labels = [], body = '', freeze = OFF } = {}) => renderDecision({ files, labels, body, freeze })
+  // 12-03 기준 열린 PR2(#256)와 로컬 PR3(card/227-pr3-layout)가 바꾸는 파일 일부 — 동결 대상이어야 한다
+  const PR2 = ['src/ui-next/spill/SpillHud.tsx', 'src/ui-next/spill/spill.css', 'src/components/spill/SpillPlayer.tsx', 'src/ui-next/icons/icons.ts', 'src/ui-next/spill/hudV3.test.tsx']
+  const PR3 = ['src/ui-next/result/result.css', 'src/ui-next/play/play.css', 'src/ui-next/spill/controls.css', 'scripts/checks/thin.mjs']
+  // #218(2-8 레벨)은 render·크롬 경로가 아니다 — 동결 중에도 통과
+  const PR218 = ['src/lib/spill/levels/w2/rain-check.ts', 'src/content/level-notes.ts', 'public/ui-next/levels/2-8.png']
+
+  it('동결 꺼짐: render 경로는 render-card 라벨 또는 2-8-readability·bugfix 예외 줄이 있어야 통과', () => {
+    expect(pr(['src/lib/spill/render/board.ts']).ok).toBe(false)
+    expect(pr(['src/lib/spill/render/canvas.ts'], { labels: ['render-card'] }).ok).toBe(true)
+    expect(pr(['src/lib/spill/render/fx.ts'], { body: '요약\nrender-exception: 2-8-readability\n' }).ok).toBe(true)
+    expect(pr(['src/lib/spill/render/fx.ts'], { body: '- render-exception: bugfix' }).ok).toBe(true)
+    // 동결 밖에서 zero-pixel은 render-card를 대신하지 못한다
+    expect(pr(['src/lib/spill/render/fx.ts'], { body: 'render-exception: zero-pixel' }).ok).toBe(false)
+    // 크롬 경로·테스트만·다른 경로는 동결 밖에서 제한 없음(이전 이름도 본다)
+    expect(pr(PR2).ok).toBe(true)
+    expect(pr(['src/lib/spill/render/render.test.ts']).ok).toBe(true)
+    expect(pr(['src/lib/spill/x.ts', 'src/lib/spill/render/old.ts']).ok).toBe(false)
+    // 이름 변경으로 render 밖으로 빼도 이전 이름(previous_filename)으로 잡는다(PR files API 형식)
+    expect(changedPaths([{ filename: 'src/lib/spill/moved.ts', previous_filename: 'src/lib/spill/render/board.ts' }, 'a.ts'])).toEqual(['src/lib/spill/moved.ts', 'src/lib/spill/render/board.ts', 'a.ts'])
+    expect(pr([{ filename: 'src/lib/spill/moved.ts', previous_filename: 'src/lib/spill/render/board.ts' }]).ok).toBe(false)
+    expect(pr([{ filename: 'src/ui-next/home/moved.css', previous_filename: 'src/ui-next/spill/spill.css' }], { freeze: ON }).ok).toBe(false)
+  })
+
+  it('테스트 제외는 확장자에 고정 — 제품 코드가 import할 수 있는 test 데이터·__tests__ 픽스처는 센다', () => {
+    for (const f of ['src/ui-next/spill/a.test.tsx', 'src/ui-next/spill/a.spec.ts', 'src/lib/spill/render/a.test.mjs']) expect(pr([f], { freeze: ON }).ok, f).toBe(true)
+    for (const f of ['src/ui-next/spill/palette.test.data.ts', 'src/lib/spill/render/__tests__/fixture.ts']) expect(pr([f], { freeze: ON }).ok, f).toBe(false)
+  })
+
+  it('동결 켜짐: render·크롬 경로는 라벨·판독/버그 예외로도 실패, zero-pixel 줄만 통과', () => {
+    for (const f of ['src/lib/spill/render/board.ts', 'src/ui-next/spill/spill.css', 'src/ui-next/result/model.ts', 'src/ui-next/play/LevelAside.tsx', 'src/components/spill/Hud.tsx']) {
+      expect(pr([f], { freeze: ON }).ok, f).toBe(false)
+    }
+    const r = pr(['src/lib/spill/render/board.ts'], { freeze: ON, labels: ['render-card'], body: 'render-exception: bugfix' })
+    expect(r.ok).toBe(false)
+    expect(r.why).toMatch(/동결/)
+    // zero-pixel은 본문 줄 + 리뷰어 render-zero-pixel 라벨이 함께 있어야 통과(둘 중 하나만은 실패)
+    const ZP = 'render-exception: zero-pixel'
+    expect(pr(PR2, { freeze: ON, body: ZP, labels: ['render-zero-pixel'] }).ok).toBe(true)
+    expect(pr(PR2, { freeze: ON, body: ZP }).why).toMatch(/render-zero-pixel 라벨이 없다/)
+    expect(pr(PR2, { freeze: ON, body: ZP }).ok).toBe(false)
+    expect(pr(PR2, { freeze: ON, labels: ['render-zero-pixel'] }).ok).toBe(false)
+    // 줄이 따로 있어야 하고, HTML 주석·코드 펜스 안의 줄은 세지 않는다
+    const L = ['render-zero-pixel']
+    expect(pr(PR2, { freeze: ON, labels: L, body: '여기서는 render-exception: zero-pixel 을 쓰지 않는다' }).ok).toBe(false)
+    expect(pr(PR2, { freeze: ON, labels: L, body: `요약\n<!--\n${ZP}\n-->\n끝` }).ok).toBe(false)
+    expect(pr(PR2, { freeze: ON, labels: L, body: `요약\n\`\`\`\n${ZP}\n\`\`\`\n끝` }).ok).toBe(false)
+    expect(pr(PR2, { freeze: ON, labels: L, body: `\`\`\`\nx\n\`\`\`\n${ZP}` }).ok).toBe(true) // 펜스 밖 줄은 센다
+    expect(renderExceptions(`<!-- ${ZP}`)).toEqual(new Set()) // 닫히지 않은 주석도 본문 끝까지 숨김
+  })
+
+  it('동결 켜짐: 열린 PR2·PR3는 잡고 #218·문서·테스트만 바꾼 PR은 통과', () => {
+    const d2 = pr(PR2, { freeze: ON })
+    expect(d2.ok).toBe(false)
+    expect(d2.hits).toEqual(['src/components/spill/SpillPlayer.tsx', 'src/ui-next/icons/icons.ts', 'src/ui-next/spill/SpillHud.tsx', 'src/ui-next/spill/spill.css'])
+    // /play 픽셀을 같이 바꾸는 공용 자산(아이콘·토큰·폰트)도 동결, shell·home은 아니다
+    for (const f of ['public/ui-next/icons.svg', 'src/ui-next/tokens.css', 'src/ui-next/fonts.css', 'src/ui-next/fonts/a.woff2']) expect(pr([f], { freeze: ON }).ok, f).toBe(false)
+    for (const f of ['src/ui-next/shell/ShellHeader.tsx', 'src/ui-next/home/home.css']) expect(pr([f], { freeze: ON }).ok, f).toBe(true)
+    expect(pr(PR3, { freeze: ON }).ok).toBe(false)
+    expect(pr(PR218, { freeze: ON }).ok).toBe(true)
+    expect(pr(['docs/learn/x.md', 'src/content/learn/x.ts', 'src/ui-next/spill/spill.test.tsx'], { freeze: ON }).ok).toBe(true)
+    expect(pr(['src/ui-next/spillover/a.ts', 'src/ui-next/home/a.tsx'], { freeze: ON }).ok).toBe(true)
+  })
+
+  it('표식 파일: 저장소 값은 동결 해제(RENDER_FREEZE=0)·preview 잠금은 형식만 검사, 주석·빈 파일 처리', () => {
+    const repoFile = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../..', FREEZE_FILE), 'utf8')
+    const repo = parseFreeze(repoFile)
+    expect(repo.renderFreeze).toBe(false)
+    // previewLock만 형식 검사(잠금·해제 PR마다 값이 바뀐다): '0' · 7~40자 소문자 hex SHA · 브랜치 이름
+    const lockOk = (v) => v === '0' || /^[0-9a-f]{7,40}$/.test(v) || (/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(v) && !v.includes('..') && !v.endsWith('/') && !v.endsWith('.lock'))
+    expect(lockOk(repo.previewLock), `PREVIEW_LOCK=${repo.previewLock}`).toBe(true)
+    for (const bad of ['', 'abc!', 'a b', '../x', 'x..y', '-x', 'x/', 'x.lock']) expect(lockOk(bad), bad).toBe(false) // 오답 검사
+    for (const good of ['0', 'abcdef1', '891b236eb7da5b3df6c6963c5985792fffe760dd', 'card/186-level-2-8']) expect(lockOk(good), good).toBe(true)
+    expect(parseFreeze('')).toEqual({ renderFreeze: false, previewLock: '' })
+    expect(parseFreeze('# RENDER_FREEZE=1\nRENDER_FREEZE=0\n').renderFreeze).toBe(false)
+    expect(parseFreeze('RENDER_FREEZE = 1 \nPREVIEW_LOCK=card/186-level-2-8').previewLock).toBe('card/186-level-2-8')
+    // 줄 끝 주석 허용 — '1 # on'이 꺼짐으로 읽히면 안 된다
+    expect(parseFreeze('RENDER_FREEZE=1 # 12-04 대리 시작\nPREVIEW_LOCK=abcdef1  # #218')).toEqual({ renderFreeze: true, previewLock: 'abcdef1' })
+    expect(renderExceptions('render-exception: Zero-Pixel\nrender-exception: bugfix')).toEqual(new Set(['zero-pixel', 'bugfix']))
+  })
+
+  it('preview 잠금: 0·빈 값 통과, 1 전부 막음, 잠긴 브랜치·SHA만 통과', () => {
+    const at = (lock, ref = 'refs/heads/main', sha = 'abcdef1234567890') => previewLockDecision({ lock, ref, sha }).ok
+    expect(at('')).toBe(true)
+    expect(at('0')).toBe(true)
+    expect(at('1')).toBe(false)
+    expect(at('card/186-level-2-8', 'refs/heads/card/186-level-2-8')).toBe(true)
+    expect(at('card/186-level-2-8')).toBe(false)
+    expect(at('abcdef1')).toBe(true)
+    expect(at('abcdef2')).toBe(false)
+    expect(at('abc')).toBe(false) // 7자 미만 SHA는 SHA로 보지 않는다
+  })
+})
+
 // ---------- check:thin(D-1202-09 #205): 얇은 페이지 검사가 '실패해야 할 때 실패'하는지 ----------
-import { LIMITS as THIN, analyze, countTag, htmlPathFor, jaccard, mainText, shingles, words } from './thin.mjs'
+import { LIMITS as THIN, W1_FLOOR, analyze, countTag, htmlPathFor, jaccard, mainText, shingles, words } from './thin.mjs'
 
 const lorem = (seed, n) => Array.from({ length: n }, (_, i) => `w${seed}x${i}`).join(' ')
 const page = (body, { main = 1, h1 = 1 } = {}) =>
@@ -230,6 +332,17 @@ describe('check:thin', () => {
     const exempt = [{ path: '/contact', html: page('short') }, { path: '/terms', html: page('short') }]
     expect(analyze(okSite([...thin(THIN.maxThin), ...exempt])).failures).toEqual([])
     expect(analyze(okSite(thin(THIN.maxThin + 1))).failures.join()).toMatch(/300단어 미만 4쪽/)
+  })
+  it(`W1 레벨 화면(/play/1-<n>) <main> ${THIN.w1Min}단어 미만이면 실패, 다른 월드·공략은 대상 아님(#227 단언 7)`, () => {
+    expect(analyze(okSite([{ path: '/play/1-3', html: page(lorem('c', THIN.w1Min)) }])).failures).toEqual([])
+    const r = analyze(okSite([{ path: '/play/1-3', html: page(lorem('c', THIN.w1Min - 1)) }]))
+    expect(r.failures.join()).toMatch(/\/play\/1-3: W1 레벨 <main> 319단어/)
+    const other = analyze(okSite([{ path: '/play/2-3', html: page(lorem('e', 310)) }, { path: '/play/1-3/guide', html: page(lorem('f', 310)) }]))
+    expect(other.failures).toEqual([])
+    // 래칫(12-03 1-6 319·1-10 317)은 #227 PR3에서 320을 채워 지웠다 — 이제 1-6·1-10도 320 미만이면 실패
+    expect(Object.keys(W1_FLOOR)).toEqual([])
+    expect(analyze(okSite([{ path: '/play/1-6', html: page(lorem('g', 319)) }])).failures.join()).toMatch(/1-6: W1 레벨 <main> 319단어 < 320/)
+    expect(analyze(okSite([{ path: '/play/1-10', html: page(lorem('h', 319)) }])).failures.join()).toMatch(/1-10: W1 레벨 <main> 319단어 < 320/)
   })
   it('홈 350단어 미만이면 실패', () => {
     const r = analyze([{ path: '/', html: page(lorem('h', 340)) }])

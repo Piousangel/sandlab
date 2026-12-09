@@ -36,16 +36,19 @@ describe('learn 기사', () => {
       expect(all, a.slug).not.toMatch(/\[maker name\]|\[date\]|TODO|TBD|lorem/i)
     }
   })
-  it('도식: 파일이 있고 alt·캡션이 비지 않으며 크기가 파일과 같다. 12-03 이후 글은 편마다 2개 이상(D-1203-06)', () => {
+  it('도식: 파일이 있고 alt·캡션이 비지 않으며 크기가 파일과 같다. 모든 글이 편마다 2개 이상(D-1203-06, 소급 D-1204-02 #271)', () => {
     for (const a of ARTICLES) {
       const figs = a.sections.flatMap((s) => s.figures ?? [])
-      if (a.published >= '2026-12-03') expect(figs.length, a.slug).toBeGreaterThanOrEqual(2)
+      expect(figs.length, a.slug).toBeGreaterThanOrEqual(2)
       for (const f of figs) {
         expect(f.src, a.slug).toMatch(new RegExp(`^/learn/${a.slug}/[a-z0-9-]+\\.svg$`))
         const file = join(process.cwd(), 'public', f.src)
         expect(existsSync(file), f.src).toBe(true)
         const svg = readFileSync(file, 'utf8')
         expect(svg, f.src).toContain(`width="${f.width}" height="${f.height}"`)
+        // 파일을 따로 열어도 읽히게: role="img" + 비지 않은 <title>(#271)
+        expect(svg, f.src).toMatch(/^<svg[^>]*\srole="img"/)
+        expect(svg, f.src).toMatch(/<title>[^<]{8,}<\/title>/)
         expect(f.alt.trim().split(/\s+/).length, f.src).toBeGreaterThanOrEqual(8)
         expect(f.caption.trim().length, f.src).toBeGreaterThan(0)
       }

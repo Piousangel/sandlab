@@ -9,11 +9,10 @@
  * 세로 예산은 chrome.ts(HUD)와 같다 — 여기 높이를 바꾸면 chrome.ts도 바꾼다.
  */
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { DockRow } from '@/lib/spill/client/dock'
 import type { RunAction, TrayVerb } from '@/lib/spill/client/view'
 import type { Verb } from '@/lib/spill/level/define'
-import { hudLine } from '@/lib/spill/play/score'
 import { Icon, IconSprite } from '../icons/Icon'
 import { GemRuby } from '../icons/GemRuby'
 import type { IconName } from '../icons/icons'
@@ -24,8 +23,18 @@ import { bandOf, bandPx, hudDims, spillChrome, type Band } from './chrome'
 import type { Plate } from '@/lib/spill/client/plate'
 import { JarGauge, StarMark } from './HudArt'
 import { hudConds, jarFill, worldRoom, type StarCond } from './hudModel'
+import { DESK_LAYOUT } from './deskLayout'
 
-/** Retry 길게 누르기 = 전부 지우기(지금 HUD의 FloatButtons와 같은 600ms). */
+/** HUD 아이콘 렌더 크기 하나(D-1203-09 재질 정리) — 도구·헤더·칩·별·메시지 아이콘 모두 20px. */
+export const HUD_ICON = 20
+
+/** 레벨 카드 열 폭(#227 PR3, D-1203-09 명세 정정): 카드 right ≤ 액자 left − 12, 바깥 여백 24. 1366 → 307 · 1440 → 264. 220 미만이면 카드 없음. */
+export const CARD_GAP = 12
+export const CARD_EDGE = 24
+export const CARD_MAX = 320
+export const CARD_MIN = 220
+
+/** Reset(옛 Retry 아이콘) 길게 누르기 = 전부 지우기(지금 HUD의 FloatButtons와 같은 600ms). 실패 화면 주 버튼 'Retry'와 이름이 겹치지 않게 Reset(#216). */
 export const LONG_PRESS_MS = 600
 
 const VERB_ICON: Record<Verb, IconName> = { dig: 'dig', drop: 'pour', line: 'brush-size', trigger: 'lock' }
@@ -59,7 +68,7 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
   const eyebrow = worldRoom(badge)
   return (
     <header className="sl-sp-hdr">
-      <a href={backHref} className="sl-sp-icon sl-sp-stone" aria-label={backLabel}>
+      <a href={backHref} className="sl-sp-icon sl-btn-round" aria-label={backLabel}>
         <Icon name="back" />
       </a>
       <div className="sl-sp-titles">
@@ -70,13 +79,15 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
           </span>
         )}
         <T className="sl-sp-title">
+          {/* 접근 이름 '1-3 Two Pots'(배지 뒤 공백, D-1203-07). 390은 배지가 보이는 눈썹 — h1과 같은 줄(헤더 44, D-1203-09) */}
           {badge && <span className="sl-sp-badge">{badge}</span>}
+          {badge && ' '}
           <span className="sl-sp-name">{name}</span>
         </T>
       </div>
       {children}
       {action}
-      <button type="button" className="sl-sp-icon sl-sp-stone" aria-label="Sound" aria-pressed={sound} onClick={onSound}>
+      <button type="button" className="sl-sp-icon sl-btn-round" aria-label="Sound" aria-pressed={sound} onClick={onSound}>
         <Icon name={sound ? 'sound-on' : 'sound-off'} />
       </button>
       <MenuSheet pathname={pathname} sound={sound} onSound={onSound} />
@@ -87,24 +98,28 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
 /** 목표 하나 = 항아리 게이지(채움 = DockRow.frac, 그림이 차오름) + 숫자 보조. 해골 항아리는 어두운 유약 + X. */
 function GoalJar({ row, named }: { row: DockRow; named: boolean }) {
   const bad = row.kind === 'bad'
-  const hit = bad && row.frac > 0
-  const state = row.done ? 'done' : hit ? 'hit' : row.dry ? 'dry' : undefined
+  // 해골 칩(#216): 실패 임계 대비 — hit(임계 도달 = 실패)와 warn(조금 튐, 실패 아님)을 나눈다. 원인 문장·결과와 같은 기준(dock.skullState)
+  const skull = bad ? (row.skull ?? (row.frac >= 1 ? 'hit' : row.frac > 0 ? 'warn' : 'safe')) : null
+  const state = row.done ? 'done' : skull === 'hit' ? 'hit' : skull === 'warn' ? 'warn' : row.dry ? 'dry' : undefined
   const [nm, mat] = row.label.split(' · ')
   return (
     <li
       className="sl-sp-goal"
       data-state={state}
       data-gauge={row.frac}
+      // 레벨 카드 게이지 막대 채움(#227 PR3) — 헤더 칩에서는 쓰지 않는다
+      style={{ '--f': Math.max(0, Math.min(1, row.frac)) } as CSSProperties}
       aria-label={`${row.label}, ${row.value}${row.done ? ', done' : row.dry ? ', dry' : ''}`}
     >
-      <JarGauge frac={row.frac} fill={jarFill(row.label)} bad={bad} />
+      <JarGauge frac={row.frac} fill={jarFill(row.label)} bad={bad} size={HUD_ICON} />
       {named && (
         <span className="sl-sp-goal-l">
           {nm}
           {mat && <span className="sl-sp-goal-m"> · {mat}</span>}
         </span>
       )}
-      <span className="sl-sp-goal-v">{row.value}</span>
+      {/* 수치만(낱말 'hit' 없음, D-1203-09) — 상태는 링 색·모양이 말한다 */}
+      <span className="sl-sp-goal-v">{row.num ?? row.value}</span>
     </li>
   )
 }
@@ -112,10 +127,12 @@ function GoalJar({ row, named }: { row: DockRow; named: boolean }) {
 /** 보석 칸 — 오목한 소켓, 다 모으면 보석이 소켓 위로 박힌다(형태: 오목 → 볼록). */
 function GemSocket({ got, total }: { got: number; total: number }) {
   return (
-    <li className="sl-sp-gem" data-state={got >= total ? 'done' : undefined} aria-label={`Gems ${got} of ${total}`}>
+    <li className="sl-sp-gem" data-state={got >= total ? 'done' : undefined} aria-label={`Gems ${got} of ${total}`} style={{ '--f': total ? got / total : 0 } as CSSProperties}>
       <span className="sl-sp-gem-s">
+        {/* size 18 글자는 render/board-v2.test가 고정(렌더 동결 — 0줄) — 렌더 크기는 CSS가 HUD_ICON 20으로 맞춘다(.sl-sp-gem-s svg) */}
         <GemRuby size={18} dim={got < total} />
       </span>
+      <span className="sl-sp-gem-l">Gem</span>
       <span className="sl-sp-goal-v">
         {got}/{total}
       </span>
@@ -143,18 +160,32 @@ export function GoalStrip({ goals, gems, named }: { goals: DockRow[]; gems: { go
 }
 
 /**
- * 별 조건 칩(Clear·Gem·Par) — 상시 표시, 달성하면 별 모양이 채워지고 칩이 눌린 판으로(색만 바꾸지 않는다).
- * 기준값(Par 1/4.7s)은 390에서도 보인다(카드 #168): 좁은 칩은 [별 + Par] 한 줄 위, 기준값 한 줄 아래.
+ * 별 묶음 하나(#227 PR2, D-1203-07) — 글자 없이 별 3개(보석 없는 방은 2개), 상태는 별 모양(open 윤곽·got 채움·lost 금)으로.
+ * 조건 이름·Par 기준값은 접근 이름(aria-label)에만 — Par 숫자는 진행 줄 한 곳(단언 5). 그림자 0.
  */
-export function StarConds({ conds, wide }: { conds: StarCond[]; wide: boolean }) {
+export function StarConds({ conds, hidden }: { conds: StarCond[]; hidden?: boolean }) {
   return (
-    <ul className="sl-sp-stars" aria-label="Stars">
+    <ul className="sl-sp-stars" aria-label="Stars" style={hidden ? { visibility: 'hidden' } : undefined}>
       {conds.map((c) => (
-        <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} data-detail={c.detail ? '1' : undefined} aria-label={c.aria}>
-          <StarMark state={c.state} size={wide ? 18 : c.detail ? 15 : 20} />
-          <span className="sl-sp-star-l">
-            {c.label}
-            {c.detail && <span className="sl-sp-star-d"> {c.detail}</span>}
+        <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} aria-label={c.aria}>
+          <StarMark state={c.state} size={HUD_ICON} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * 레벨 카드의 별 조건 3줄(#227 PR3) — 별 모양(open·got·lost) + 조건 글자. Par 숫자는 카드가 있는 폭에서 여기 한 곳(진행 줄은 수만, 단언 5).
+ */
+export function StarRows({ conds }: { conds: StarCond[] }) {
+  return (
+    <ul className="sl-sp-stars sl-sp-starrows" aria-label="Stars">
+      {conds.map((c) => (
+        <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} aria-label={c.aria}>
+          <StarMark state={c.state} size={HUD_ICON} />
+          <span className="sl-sp-star-t">
+            {c.text}
           </span>
         </li>
       ))}
@@ -172,8 +203,9 @@ function RetryButton({ onRetry, onClearAll }: { onRetry(): void; onClearAll(): v
   return (
     <button
       type="button"
-      className="sl-sp-tool"
-      aria-label="Retry (hold to clear all)"
+      className="sl-sp-tool sl-btn-round"
+      data-tray
+      aria-label="Reset (hold to clear all)"
       onPointerDown={() => {
         long.current = false
         cancel()
@@ -211,7 +243,7 @@ export function WatchSolution({ onWatch }: { onWatch(): void }) {
   return (
     <>
       <button ref={btn} type="button" className="sl-sp-solve" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-        <Icon name="record" size={18} />
+        <Icon name="record" size={HUD_ICON} />
         <span>Solution</span>
       </button>
       <BottomSheet open={open} onClose={() => setOpen(false)} labelledBy="sl-sp-solve-h" historyMark="__slSolve" className="sl-sp-solve-sheet" returnFocus={btn}>
@@ -240,27 +272,44 @@ export function WatchSolution({ onWatch }: { onWatch(): void }) {
  * L1(목표·실패)은 15px 굵게, L2(동사·힌트·토스트)는 14px. 글자는 정적 — 화면 읽기 알림은 .sl-sp-msg 한 곳(role=status)이 한다.
  * inline(1440, 띠 < 22)은 L1만 진행 줄 안에 두고 L2는 사이드바 맨 위(SideLine).
  */
-function MessagePlate({ plate, band, width }: { plate: Plate | null | undefined; band: Band; width?: number }) {
+function MessagePlate({ plate, band, width, hint, card }: { plate: Plate | null | undefined; band: Band; width?: number; hint?: ReactNode; card?: boolean }) {
   const l1 = plate?.l1 ?? null
-  const l2 = band.lines === 2 ? (plate?.l2 ?? null) : null
+  // 레벨 카드 안(#227 PR3, 1440 inline 띠): 진행 줄 24px 안에 끼우지 않고 카드 머리에 L1 lead + L2 두 줄 — 크롬 예산 밖(보드 옆 빈칸)
+  const two = band.lines === 2 || !!card
+  const l2 = two ? (plate?.l2 ?? null) : null
   return (
     <div
       className="sl-sp-plate"
-      data-lines={band.lines}
+      data-lines={card ? 'card' : band.lines}
       data-state={plate?.state}
-      data-empty={!l1 && !l2 ? '1' : undefined}
-      style={band.lines === 'inline' ? undefined : { height: band.h, width }}
+      // 실패 원인 코드(#216, D-1203-03) — #222 캡처 대리 하네스가 화면 글자보다 먼저 읽는다. 실패 화면에서만
+      data-cause={plate?.cause ?? undefined}
+      data-empty={!l1 && !l2 && !hint ? '1' : undefined}
+      data-hint={hint ? '1' : undefined}
+      style={band.lines === 'inline' || card ? undefined : { height: band.h, width }}
     >
-      <p className="sl-sp-l1" data-tone={l1?.tone} data-off={l1 ? undefined : '1'}>
-        {l1?.tone === 'fail' && <Icon name="info" size={16} className="sl-sp-msg-i" />}
-        {l1 && <span key={l1.text}>{l1.text}</span>}
-      </p>
-      {band.lines === 2 && (
-        <p className="sl-sp-l2" data-off={l2 ? undefined : '1'}>
-          {l2 && <span key={l2}>{l2}</span>}
+      <div className="sl-sp-plate-t">
+        <p className="sl-sp-l1" data-tone={l1?.tone} data-off={l1 ? undefined : '1'}>
+          {l1?.tone === 'fail' && <Icon name="info" size={HUD_ICON} className="sl-sp-msg-i" />}
+          {l1 && <span key={l1.text}>{l1.text}</span>}
         </p>
-      )}
+        {two && (
+          <p className="sl-sp-l2" data-off={l2 ? undefined : '1'}>
+            {l2 && <span key={l2}>{l2}</span>}
+          </p>
+        )}
+      </div>
+      {hint}
     </div>
+  )
+}
+
+/** 진행 줄·판·사이드바 어디에 두든 같은 Hint 돌 버튼(44×44, #216 데스크톱 26px 폐기) */
+function HintButton({ onHint }: { onHint: { stage: number; onOpen(): void } }) {
+  return (
+    <button type="button" className="sl-sp-hintbtn" aria-label={`Show hint ${onHint.stage} of 2`} onClick={onHint.onOpen}>
+      {onHint.stage === 1 ? 'Hint' : 'Hint 2'}
+    </button>
   )
 }
 
@@ -276,11 +325,33 @@ function VerbButton({ v, selected, compact, onVerb }: { v: TrayVerb; selected: b
       aria-label={`${v.label}${v.left !== null ? `, ${v.left} left` : ''}`}
       onClick={() => onVerb(v.verb)}
     >
-      <Icon name={VERB_ICON[v.verb]} size={compact ? 22 : undefined} />
+      <Icon name={VERB_ICON[v.verb]} size={HUD_ICON} />
       {/* 좁은 화면에서도 라벨은 숨기지 않는다(#215·#192 ③) — compact는 아이콘 아래 12px 굵게, 버튼 52px 안 */}
       <span className="sl-sp-verb-l">{v.label}</span>
       {v.left !== null && <span className="sl-sp-verb-n">{v.left}</span>}
     </button>
+  )
+}
+
+/**
+ * 진행 줄(#227 PR2) — '0 moves · Par 2 moves in 5.3s'. 낱말과 숫자 모두 Bricolage(mono 0 — 장부·디버그처럼 보였다, D-1203-09),
+ * 숫자만 굵게·고정폭 숫자(tabular-nums). Par 숫자는 화면에서 여기 한 곳(단언 5). 수를 숨기는 판(1-1·1-2)은 moves null → Par만.
+ */
+export function ProgressLine({ progress }: { progress: NonNullable<SpillFrameProps['progress']> }) {
+  const { moves, par, over } = progress
+  return (
+    <span className="sl-sp-prog" data-testid="hud-moves" data-over={over ? '1' : undefined}>
+      {moves !== null && (
+        <span className="sl-sp-prog-m">
+          <b>{moves}</b> {moves === 1 ? 'move' : 'moves'}
+        </span>
+      )}
+      {par && (
+        <span className="sl-sp-prog-p">
+          Par <b>{par.moves}</b> {par.moves === 1 ? 'move' : 'moves'} in <b>{`${par.secs.toFixed(1)}s`}</b>
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -298,12 +369,37 @@ export function Frame(p: SpillFrameProps) {
   // 메시지 판 단계(#215): 액자 아래 빈 띠 높이로 2줄·1줄·inline(최대 2줄). 띠 안이라 보드·크롬 예산은 그대로
   const band = bandOf(bandPx(l.trayH, d, l.safeBottom))
   const inline = band.lines === 'inline'
+  // Hint 자리(#216, D-1203-03 '관찰 + 오른쪽 Hint'): 데스크톱 2줄 판은 판 오른쪽, 그 밖의 데스크톱(inline·1줄)은 사이드바 맨 위,
+  // 모바일은 진행 줄(지금 자리 — 판 폭 256에서 버튼이 문장을 자르지 않게). 어디든 44×44(데스크톱 진행 줄 24px 안에는 두지 않는다)
+  const hint = p.onHint ? <HintButton onHint={p.onHint} /> : null
+  // 레벨 카드 열(#227 PR3, D-1203-07·09): 보드 액자 왼쪽 빈칸(바깥 여백 24 + 액자와 12) — 1366 307 · 1440 264. 새 단(tier) 없음, .sl-sp-stage 안 절대 배치.
+  // 들어가지 않는 데스크톱(900~1279 일부)은 PR2처럼 헤더 한 줄 칩.
+  const frameLeft = (l.stageW - frameW) / 2
+  const cardW = desk ? Math.min(CARD_MAX, Math.floor(frameLeft - CARD_GAP - CARD_EDGE)) : 0
+  const card = cardW >= CARD_MIN
+  // 카드가 있는 폭(1366·1440)은 메시지 판·Hint를 레벨 카드 머리로(D-1203-11 수정 1회 — 보드 아래 판·꼬리표가 겹겹이 쌓여 산만했다). 보드 아래 띠는 비워 둔다
+  const hintAt: 'plate' | 'side' | 'line' | 'card' | null = !hint ? null : desk ? (card ? 'card' : band.lines === 2 ? 'plate' : 'side') : 'line'
+  const phase = p.stars.phase
+  const scene = phase === 'cleared' ? 'clear' : phase === 'failed' ? 'fail' : undefined
   // P11 CLS: 서버 그림은 390×844 배치(SpillPlayer SSR_LAYOUT) — 넓은 화면은 측정 뒤 배치가 통째로 바뀌어 이동(1440 CLS 0.134)이 났다.
   // 마운트 표시(data-ready)가 붙기 전에는 900px 이상에서 숨긴다(spill.css) — 나타나는 것은 레이아웃 이동이 아니다. 모바일(390)은 그대로 보인다.
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
+  // #227 PR3b(D-1203-13): 데스크톱 노트 자리 — 'side'(㉮ PR3) · 'below'(㉯ 첫 화면 아래) · 'fill'(㉰ ㉯ + 무대 채움). CSS 배치만, DOM 순서·문장 그대로
+  const below = desk && DESK_LAYOUT !== 'side'
+  const fill = desk && DESK_LAYOUT === 'fill'
+  useBelowFold(below, phase)
   return (
-    <div className="sl-spill" data-desk={desk ? '1' : undefined} data-ready={ready ? '1' : undefined} data-tier={d.tier}>
+    <div
+      className="sl-spill"
+      data-desk={desk ? '1' : undefined}
+      data-ready={ready ? '1' : undefined}
+      data-tier={d.tier}
+      data-card={card ? '1' : undefined}
+      data-notes={DESK_LAYOUT === 'side' ? 'side' : 'below'}
+      data-fill={fill ? '1' : undefined}
+      style={card ? ({ '--sl-card-w': `${cardW}px` } as CSSProperties) : undefined}
+    >
       {/* JS가 없으면 측정도 없다 — 숨김(spill.css data-ready)을 푼다 */}
       <noscript>
         <style>{'.sl-spill{visibility:visible!important}'}</style>
@@ -311,6 +407,8 @@ export function Frame(p: SpillFrameProps) {
       <IconSprite />
       <div className="sl-sp-main" onPointerDownCapture={p.onPointer} onPointerUpCapture={p.onPointer}>
         <span className="sl-sp-dunes" aria-hidden />
+        {/* 데스크톱 무대 면(D-1203-11): 보드 열·카드 열 뒤 따뜻한 중간 명도 면 — 형제 요소(보드 조상 아님), 새 높이 0 */}
+        <span className="sl-sp-stageplane" aria-hidden />
         <SpillHeader
           badge={p.title.badge}
           name={p.title.name}
@@ -321,20 +419,52 @@ export function Frame(p: SpillFrameProps) {
           // 모바일은 헤더, 데스크톱은 옆 패널 맨 위(헤더 줄은 목표·별 칩으로 가득 — 1366에서 겹쳤다, 리뷰)
           action={p.onWatch && !desk ? <WatchSolution onWatch={p.onWatch} /> : null}
         >
-          {desk && (
+          {desk && !card && (
             <div className="sl-sp-strip">
               <GoalStrip goals={p.goals} gems={p.gems} named />
-              <StarConds conds={conds} wide />
+              <StarConds conds={conds} />
             </div>
           )}
         </SpillHeader>
         {!desk && (
           <div className="sl-sp-strip" style={{ height: d.strip }}>
             <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} />
-            <StarConds conds={conds} wide={false} />
+            {/* 결과 판이 뜨면 별 묶음은 자리만 남기고 숨긴다(D-1203-07 — 별은 결과 판이 말한다) */}
+            <StarConds conds={conds} hidden={p.toolsHidden} />
           </div>
         )}
-        <div className="sl-sp-stage" style={{ height: frameH }}>
+        <div className="sl-sp-stage" style={{ height: frameH }} data-scene={scene}>
+          {card && (
+            // 레벨 카드: 지금 일어난 일(메시지 판) → 목표 게이지 → 별 3개 조건(Par 숫자는 여기 한 곳 — 진행 줄은 수만). 결과 판이 뜨면 자리만 남기고 숨긴다
+            <section className="sl-sp-card" aria-label="Level" style={{ width: cardW, top: d.frameV, visibility: p.toolsHidden ? 'hidden' : undefined }}>
+              <MessagePlate plate={p.plate} band={band} card />
+              {/* Hint(44)는 판 밖 바로 아래 — 판 높이 고정(106) 안에 두면 두 줄 원인 문장과 겹친다 */}
+              {hintAt === 'card' && <div className="sl-sp-hint-row">{hint}</div>}
+              <div className="sl-sp-card-sec">
+                <p className="sl-sp-cap">Goal</p>
+                <GoalStrip goals={p.goals} gems={p.gems} named />
+              </div>
+            </section>
+          )}
+          {card && (
+            // 오른쪽 짝 카드(iteration 2 — reviewer 3/3 '오른쪽 절반이 비었다'): 액자 오른쪽 + 12, 왼쪽 카드와 대칭. 별 조건 · 해답 · 노트 안내
+            <section
+              className="sl-sp-card"
+              data-side="r"
+              aria-label="Stars"
+              style={{ width: cardW, top: d.frameV, left: `calc(50% + ${frameW / 2 + CARD_GAP}px)`, visibility: p.toolsHidden ? 'hidden' : undefined }}
+            >
+              <div className="sl-sp-card-sec">
+                <p className="sl-sp-cap">Stars</p>
+                <StarRows conds={conds} />
+              </div>
+              {p.onWatch && (
+                <div className="sl-sp-solve-row">
+                  <WatchSolution onWatch={p.onWatch} />
+                </div>
+              )}
+            </section>
+          )}
           {/* 사암 액자(2단 베벨) — 두께는 chrome.ts 단(A 20·8 / B 12·6 / C 3 / 데스크톱 20). 보드 셀 렌더는 그대로(D-1130-01) */}
           <div className="sl-sp-glass" style={{ width: frameW, height: frameH, padding: `${d.frameV}px ${d.frameH}px` }} data-thick={d.frameV >= 12 ? '1' : undefined}>
             <div className="sl-sp-board" data-spill-board style={{ width: l.cssW, height: l.cssH }}>
@@ -343,31 +473,18 @@ export function Frame(p: SpillFrameProps) {
           </div>
         </div>
         <div className="sl-sp-tray" style={{ height: Math.max(0, l.trayH - d.frameV) + l.safeBottom, paddingBottom: d.padBottom + l.safeBottom }}>
-          {!inline && <MessagePlate plate={p.plate} band={band} width={frameW} />}
+          {!inline && !card && <MessagePlate plate={p.plate} band={band} width={frameW} hint={hintAt === 'plate' ? hint : null} />}
           <div className="sl-sp-line" style={{ height: d.line, width: desk ? frameW : undefined }}>
             <div className="sl-sp-lt">
               {/* 결과가 뜨면(도구 숨김) 진행 줄은 그리지 않는다 — 시트 기록 칸과 같은 정보가 두 번(카드 #173) */}
-              {p.progress && !p.toolsHidden && (
-                <span className="sl-sp-prog" data-testid="hud-moves" data-over={p.progress.over ? '1' : undefined}>
-                  {hudLine(p.progress.moves, p.progress.par)}
-                </span>
-              )}
-              {inline && <MessagePlate plate={p.plate} band={band} />}
+              {p.progress && !p.toolsHidden && <ProgressLine progress={card ? { ...p.progress, par: null } : p.progress} />}
+              {inline && !card && <MessagePlate plate={p.plate} band={band} />}
               {/* 화면 읽기 알림 한 곳(토스트·실패·힌트) — 보이는 글자는 메시지 판. 목표 문장은 정적이라 로드 때 읽어 대지 않는다 */}
               <span className="sl-sp-msg" role="status" aria-live="polite" data-tone={p.message?.tone}>
                 {p.message?.text}
               </span>
             </div>
-            {p.onHint && (
-              <button
-                type="button"
-                className="sl-sp-hintbtn sl-sp-stone"
-                aria-label={`Show hint ${p.onHint.stage} of 2`}
-                onClick={p.onHint.onOpen}
-              >
-                {p.onHint.stage === 1 ? 'Hint' : 'Hint 2'}
-              </button>
-            )}
+            {hintAt === 'line' && hint}
           </div>
           {/* 받침(plinth) 위 도구 트레이 — 1440에서 폭 = 보드 액자 폭 */}
           <div
@@ -380,17 +497,17 @@ export function Frame(p: SpillFrameProps) {
                 <VerbButton key={v.verb} v={v} selected={p.selected === v.verb} compact={compactVerbs} onVerb={p.onVerb} />
               ))}
             </div>
-            <button type="button" className="sl-sp-tool" aria-label="Undo" disabled={!p.canUndo} onClick={p.onUndo}>
+            <button type="button" className="sl-sp-tool sl-btn-round" data-tray aria-label="Undo" disabled={!p.canUndo} onClick={p.onUndo}>
               <Icon name="undo" />
             </button>
             <RetryButton onRetry={p.onRetry} onClearAll={p.onClearAll} />
-            <button type="button" className="sl-sp-tool sl-sp-speed" aria-label={`Speed ${p.speed}x`} disabled={!p.speedOn} onClick={p.onSpeed}>
+            <button type="button" className="sl-sp-tool sl-btn-round sl-sp-speed" data-tray aria-label={`Speed ${p.speed}x`} disabled={!p.speedOn} onClick={p.onSpeed}>
               {p.speed}x
             </button>
             <button
               type="button"
               data-spill-run
-              className="sl-sp-run"
+              className={face.primary ? 'sl-sp-run sl-btn-primary' : 'sl-sp-run'}
               data-primary={face.primary ? '1' : undefined}
               data-glow={p.runHighlight ? '1' : undefined}
               onClick={() => p.onRun(p.run.action)}
@@ -402,23 +519,66 @@ export function Frame(p: SpillFrameProps) {
         </div>
         {p.overlay}
       </div>
+      {/* 노트가 첫 화면 아래일 때 첫 화면의 길잡이 — 토글이 아니라 기존 #field-notes로 가는 앵커(D-1203-13 SEO 조건) */}
+      {below && (
+        <a className="sl-sp-notes-a" href="#field-notes">
+          Field notes <Icon name="next" />
+        </a>
+      )}
       <aside className="sl-sp-aside">
         {/* inline 판(1440)의 L2 — 사이드바 맨 위, 같은 종이 판 */}
-        {inline && (
+        {inline && !card && (
           <p className="sl-sp-l2" data-side="1" data-off={p.plate?.l2 ? undefined : '1'}>
             {p.plate?.l2 && <span key={p.plate.l2}>{p.plate.l2}</span>}
           </p>
         )}
-        {desk && p.onWatch && (
+        {hintAt === 'side' && <div className="sl-sp-hint-row">{hint}</div>}
+        {desk && !card && p.onWatch && (
           <div className="sl-sp-solve-row">
             <WatchSolution onWatch={p.onWatch} />
           </div>
         )}
-        {desk && <p className="sl-sp-notes-h">Field notes</p>}
+        {desk && (
+          <p className="sl-sp-notes-h" id="field-notes" tabIndex={below ? -1 : undefined}>
+            Field notes
+          </p>
+        )}
         {p.aside}
       </aside>
     </div>
   )
+}
+
+/** 페이지 스크롤로 넘기는 키(Space·방향키) — 노트가 첫 화면 아래일 때 게임 화면에서 누르면 페이지가 내려가 보드가 밀린다 */
+const SCROLL_KEYS = new Set([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
+
+/**
+ * 노트가 첫 화면 아래(㉯·㉰)일 때의 스크롤 안전장치(D-1203-13 '스크롤 전환 위험'):
+ *  - 첫 화면(scrollY 0)에서 게임 쪽 Space·방향키는 페이지를 굴리지 않는다(preventDefault). 노트 안·입력칸·대화상자·이미 내려가 읽는 중이면 그대로.
+ *    버튼·링크 위 Space는 누르기라 건드리지 않는다.
+ *  - Retry(실패·클리어 → 준비)로 판이 다시 시작되면 맨 위로 — 보드·도구가 첫 화면에 온전히 보이게. 첫 마운트는 건드리지 않는다(뒤로가기 복원).
+ *  - 뒤로가기 복원은 브라우저 기본에 맡긴다(e2e [17]: 노트 자리 → 공략 링크 → 뒤로가기 scrollY 복원).
+ */
+function useBelowFold(on: boolean, phase: string) {
+  useEffect(() => {
+    if (!on) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !SCROLL_KEYS.has(e.key)) return
+      if (window.scrollY > 0) return
+      const t = e.target instanceof Element ? e.target : null
+      if (t?.closest('.sl-sp-aside, input, textarea, select, [contenteditable], [role=dialog]')) return
+      if (e.key === ' ' && t?.closest('button, a, summary, [role=button]')) return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [on])
+  const prev = useRef(phase)
+  useEffect(() => {
+    const was = prev.current
+    prev.current = phase
+    if (on && phase === 'setup' && was !== 'setup' && window.scrollY > 0) window.scrollTo({ top: 0 })
+  }, [on, phase])
 }
 
 export const SpillHud: SpillHudKit = { chrome: spillChrome, Frame }

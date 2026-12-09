@@ -27,7 +27,7 @@ function frame(id: string, v: keyof typeof VIEW, over: Partial<SpillFrameProps> 
   const def = lv(id)
   const { vw, vh, dpr } = VIEW[v]
   const s = new SpillController(def).getState()
-  const plate = plateView({ phase: 'setup', moves: 0, fails: 0, mode: 'play', goal: goalBrief(def), verbs: verbBrief(def), failText: null, toastText: null, hintText: null })
+  const plate = plateView({ phase: 'setup', moves: 0, fails: 0, mode: 'play', goal: goalBrief(def), verbs: verbBrief(def), fail: null, toastText: null, hintText: null })
   const p = {
     layout: computeLayout({ vw, vh, dpr, chrome: spillChrome(vw, vh, dpr) }),
     title: { badge: id, name: def.name, backHref: '/play', backLabel: 'All levels' },
@@ -42,7 +42,7 @@ function frame(id: string, v: keyof typeof VIEW, over: Partial<SpillFrameProps> 
 }
 
 describe('메시지 판(#215)', () => {
-  it.each([[390, '2'], [375, '2'], [360, '1'], [1366, '2'], [1440, 'inline']] as const)('%s: data-lines = %s', (v, lines) => {
+  it.each([[390, '2'], [375, '2'], [360, '1'], [1366, 'card'], [1440, 'card']] as const)('%s: data-lines = %s', (v, lines) => {
     expect(frame('1-1', v)).toContain(`data-lines="${lines}"`)
   })
   it('첫 수 전 390: L1 목표·L2 동사가 판 안에, 판은 진행 줄 앞(위)', () => {
@@ -52,12 +52,16 @@ describe('메시지 판(#215)', () => {
     expect(plate).toContain('Spark: tap a spot · Fuse: drag a line')
     expect(h.indexOf('sl-sp-plate')).toBeLessThan(h.indexOf('sl-sp-line'))
   })
-  it('1440 inline: L1은 진행 줄 안, L2는 사이드바 맨 위', () => {
+  // #227 PR3: 1440(띠 4px)은 진행 줄 24px 안에 끼우지 않고 레벨 카드 머리에 L1·L2 두 줄(사이드바 맨 위 L2 상자 없음)
+  it('1440 inline 띠: L1·L2 둘 다 레벨 카드 머리, 진행 줄·사이드바에는 없음', () => {
     const h = frame('1-5', 1440)
+    const card = h.slice(h.indexOf('<section class="sl-sp-card"'), h.indexOf('</section>', h.indexOf('<section class="sl-sp-card"')))
+    expect(card).toContain('data-lines="card"')
+    expect(card).toContain('Fill the pot, not the skull pot')
+    expect(card).toContain('Dig: drag dirt · Gate: tap as it runs')
     const line = h.slice(h.indexOf('class="sl-sp-line"'), h.indexOf('class="sl-sp-tools"'))
-    expect(line).toContain('Fill the pot, not the skull pot')
-    const aside = h.slice(h.indexOf('<aside'))
-    expect(aside.indexOf('Dig: drag dirt · Gate: tap as it runs')).toBeGreaterThan(-1)
+    expect(line).not.toContain('Fill the pot, not the skull pot')
+    expect(h.slice(h.indexOf('<aside'))).not.toContain('sl-sp-l2')
   })
   it('목표 문장은 aria-live 밖 — 알림 영역(role=status)은 하나', () => {
     const h = frame('1-1', 390)
@@ -66,9 +70,47 @@ describe('메시지 판(#215)', () => {
     expect(live).not.toContain('Fill the pot')
   })
   it('빈 판(실행 중)도 같은 높이로 자리를 지킨다', () => {
-    const run = plateView({ phase: 'run', moves: 1, fails: 0, mode: 'play', goal: 'g', verbs: 'v', failText: null, toastText: null, hintText: null })
+    const run = plateView({ phase: 'run', moves: 1, fails: 0, mode: 'play', goal: 'g', verbs: 'v', fail: null, toastText: null, hintText: null })
     const h = frame('1-1', 390, { plate: run })
     expect(h).toMatch(/class="sl-sp-plate"[^>]*data-empty="1"[^>]*style="height:48px/)
+  })
+})
+
+describe('실패 판(#216, D-1203-03)', () => {
+  const fail = { cause: 'dry-split' as const, text: 'The left pot took it all', watch: 'Watch where the stream splits' }
+  const failed = plateView({ phase: 'failed', moves: 1, fails: 1, mode: 'play', goal: 'g', verbs: 'v', fail, toastText: null, hintText: null })
+  it('실패: 판에 data-cause·L1 사실·L2 관찰 지시', () => {
+    for (const v of [390, 375, 1366, 1440] as const) {
+      const h = frame('1-3', v, { plate: failed })
+      expect(h).toMatch(/class="sl-sp-plate"[^>]*data-cause="dry-split"/)
+      expect(h).toContain('The left pot took it all')
+      expect(h).toContain('Watch where the stream splits')
+    }
+  })
+  it('Retry 뒤: L1 "Last run:"(흐린 톤), data-cause 없음, 알림 영역 밖', () => {
+    const retry = plateView({ phase: 'setup', moves: 1, fails: 1, mode: 'play', goal: 'g', verbs: 'v', fail, toastText: null, hintText: null })
+    const h = frame('1-3', 390, { plate: retry, message: null })
+    expect(h).toMatch(/data-tone="last"[^>]*>.*Last run: left pot took it all/)
+    expect(h).not.toContain('data-cause')
+    const live = h.slice(h.indexOf('role="status"'), h.indexOf('</span>', h.indexOf('role="status"')))
+    expect(live).not.toContain('Last run')
+  })
+  it('실패 화면 Hint: 레벨 카드가 있는 데스크톱(1366·1440)은 카드 판 아래, 모바일은 진행 줄', () => {
+    const onHint = { stage: 1, onOpen: () => {} }
+    const h1366 = frame('1-3', 1366, { plate: failed, onHint })
+    const card1366 = h1366.slice(h1366.indexOf('<section class="sl-sp-card"'), h1366.indexOf('</section>', h1366.indexOf('<section class="sl-sp-card"')))
+    expect(card1366).toMatch(/data-lines="card"[\s\S]*class="sl-sp-hint-row"><button[^>]*class="sl-sp-hintbtn"[^>]*>Hint</)
+    const h1440 = frame('1-3', 1440, { plate: failed, onHint })
+    const card1440 = h1440.slice(h1440.indexOf('<section class="sl-sp-card"'), h1440.indexOf('</section>', h1440.indexOf('<section class="sl-sp-card"')))
+    expect(card1440).toMatch(/data-lines="card"[\s\S]*class="sl-sp-hint-row"><button[^>]*class="sl-sp-hintbtn"[^>]*>Hint</)
+    const h390 = frame('1-3', 390, { plate: failed, onHint })
+    const line = h390.slice(h390.indexOf('class="sl-sp-line"'), h390.indexOf('class="sl-sp-tools"'))
+    expect(line).toMatch(/>Hint</)
+  })
+  it('도구 줄 아이콘 버튼은 Reset — 실패 화면 주 버튼 Retry와 첫 단어가 겹치지 않는다(main: Retry 2개)', () => {
+    const h = frame('1-3', 390, { plate: failed, run: { action: 'retry', watching: false } })
+    expect(h).toContain('aria-label="Reset (hold to clear all)"')
+    expect(h).not.toContain('Retry (hold')
   })
 })
 

@@ -1,0 +1,83 @@
+/*
+ * /play 버튼 2종(카드 #227, D-1203-07) — PR1은 정의만 한다. 이 클래스를 쓰는 요소는 아직 0개라 화면은 그대로다(픽셀 비교 0).
+ * PR2(HUD·도구바)·PR3(결과 판·레벨 카드)가 기존 .sl-sp-run·.sl-sp-tool·.sl-rs-* 버튼에 붙여 옮긴다.
+ *
+ *  - 주 행동 pill(.sl-btn-primary): radius 999, ember 면, 글자 lead 17 700, 높이 모바일 52 · 데스크톱 48,
+ *    결과 판 Next는 [data-block]으로 52·가로 100%. 화면당 1개(Run/Retry/Next). 그림자 한 겹 --sl-lift-ember.
+ *  - 보조 원형(.sl-btn-round): 44 원형, --sl-stone 면 + 1px --sl-stone-line, 그림자 한 겹 --sl-lift. 390 도구 트레이만 48([data-tray]).
+ *  - 눌림은 translateY + 그림자 없음(둘 다 한 겹 규칙 그대로). 비활성은 형태(점선 테두리)로 — 흐림만으로 표시하지 않는다.
+ *  - 접근 이름(^Run·^Retry·^Undo·^Hint)·data-spill-run 같은 하네스 계약은 클래스와 무관하다 — 클래스만 바꾼다.
+ */
+.sl-btn-primary {
+  height: var(--sl-btn-primary-h);
+  min-width: 92px;
+  padding: 0 var(--sl-s-5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sl-s-2);
+  border: 0;
+  border-radius: var(--sl-r-pill);
+  background: var(--sl-ember);
+  color: var(--sl-on-ember);
+  box-shadow: var(--sl-lift-ember);
+  font-family: var(--sl-font-display);
+  font-size: var(--sl-play-fs-lead);
+  line-height: var(--sl-play-lh-lead);
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  flex-shrink: 0;
+}
+.sl-spill[data-desk] .sl-btn-primary {
+  height: var(--sl-btn-primary-h-desk);
+}
+.sl-btn-primary[data-block],
+.sl-spill[data-desk] .sl-btn-primary[data-block] {
+  height: var(--sl-btn-primary-h);
+  width: 100%;
+}
+
+.sl-btn-round {
+  width: var(--sl-btn-round);
+  height: var(--sl-btn-round);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--sl-stone-line);
+  border-radius: 50%;
+  background: var(--sl-stone);
+  color: var(--sl-ink);
+  box-shadow: var(--sl-lift);
+  cursor: pointer;
+  touch-action: manipulation;
+  flex-shrink: 0;
+}
+.sl-spill:not([data-desk]) .sl-btn-round[data-tray] {
+  width: var(--sl-btn-round-tray);
+  height: var(--sl-btn-round-tray);
+}
+
+.sl-btn-primary:active,
+.sl-btn-round:not(:disabled):active {
+  transform: translateY(var(--sl-press-y));
+  box-shadow: none;
+}
+/* 비활성(#227 PR3): 점선 테가 '미완성 자리표시'로 읽혔다(reviewer 2/3) → 솟은 돌이 아니라 오목한 소켓 — 실선 1px + 면 없음 + 안쪽 그늘 한 겹 + ink-2 글리프.
+   흐림(opacity)만으로 표시하지 않는다(형태로) */
+.sl-btn-primary:disabled,
+.sl-btn-round:disabled {
+  cursor: default;
+  /* D-1203-11 ⑥: 실선 1px ink-2 40% */
+  border: 1px solid rgba(94, 80, 64, 0.4);
+  box-shadow: none;
+}
+.sl-btn-round:disabled {
+  background: var(--sl-bone-2);
+  color: var(--sl-ink-2);
+}
+.sl-btn-primary:disabled {
+  background: var(--sl-stone);
+  color: var(--sl-ink-2);
+}

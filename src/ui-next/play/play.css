@@ -1263,7 +1263,7 @@
 }
 .sl-la-board figcaption {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: var(--sl-play-fs-cap);
   color: var(--sl-ink-2);
 }
 .sl-la-hint summary {
