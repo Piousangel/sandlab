@@ -264,10 +264,10 @@ describe('pr-guard: 렌더·크롬 동결(#231)', () => {
     expect(pr(['src/ui-next/spillover/a.ts', 'src/ui-next/home/a.tsx'], { freeze: ON }).ok).toBe(true)
   })
 
-  it('표식 파일: 저장소의 기본값은 동결 켜짐·preview 잠금 없음, 주석·빈 파일 처리', () => {
+  it('표식 파일: 저장소 값은 동결 해제(RENDER_FREEZE=0)·preview 잠금은 형식만 검사, 주석·빈 파일 처리', () => {
     const repoFile = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../..', FREEZE_FILE), 'utf8')
     const repo = parseFreeze(repoFile)
-    expect(repo.renderFreeze).toBe(true)
+    expect(repo.renderFreeze).toBe(false)
     // previewLock만 형식 검사(잠금·해제 PR마다 값이 바뀐다): '0' · 7~40자 소문자 hex SHA · 브랜치 이름
     const lockOk = (v) => v === '0' || /^[0-9a-f]{7,40}$/.test(v) || (/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(v) && !v.includes('..') && !v.endsWith('/') && !v.endsWith('.lock'))
     expect(lockOk(repo.previewLock), `PREVIEW_LOCK=${repo.previewLock}`).toBe(true)
