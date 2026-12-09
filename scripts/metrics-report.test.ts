@@ -10,6 +10,7 @@ import {
   parseRows,
   proxyFirstRun,
   ratio,
+  rawEventsSql,
   revisit,
   sampleTag,
 } from './metrics-report.mjs'
@@ -71,6 +72,12 @@ describe('표본 임계값(D-1209-11: N<10 표본 부족, 10≤N<30 방향만)',
 })
 
 describe('쿼리 결과 파싱', () => {
+  it('레벨 ref는 blob4(/api/track ref)에서 읽는다 — blob2는 referrer 호스트', () => {
+    const sql = rawEventsSql(21)
+    expect(sql).toContain('blob4 AS ref')
+    expect(sql).not.toContain('blob2 AS ref')
+    expect(sql).toContain("INTERVAL '21' DAY")
+  })
   it('빈 결과는 빈 배열', () => {
     expect(parseRows([])).toEqual([])
     expect(parseRows(null)).toEqual([])

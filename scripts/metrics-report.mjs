@@ -45,9 +45,12 @@ export function ratio(n, N) {
   return tag ? `${pct} (${tag})` : pct
 }
 
-/** 원본 행 쿼리. days = 오늘까지 넉넉한 일수(누적 창은 JS에서 COHORT_SINCE로 자른다). */
+/**
+ * 원본 행 쿼리. days = 오늘까지 넉넉한 일수(누적 창은 JS에서 COHORT_SINCE로 자른다).
+ * 열(worker/index.ts track): blob1 이벤트, blob2 referrer 호스트, blob4 = /api/track ref(레벨 id), blob5 기기 id.
+ */
 export function rawEventsSql(days) {
-  return `SELECT blob1 AS e, blob2 AS ref, blob5 AS d, timestamp AS t, double2 AS v,
+  return `SELECT blob1 AS e, blob4 AS ref, blob5 AS d, timestamp AS t, double2 AS v,
        double3 AS x1, double4 AS x2, double5 AS x3, _sample_interval AS w
      FROM sandlab_events WHERE timestamp > NOW() - INTERVAL '${days}' DAY LIMIT 100000`
 }
