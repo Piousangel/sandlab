@@ -4,7 +4,9 @@
  * - D-1209-11: `daily_start`는 /daily 마운트 때 나가는 조회 이벤트다(시작 버튼 아님). '데일리 페이지 조회'로 적고
  *   클리어율의 분모로 쓰지 않는다. 고유 기기 수는 '데일리 페이지 조회 기기'로 따로 적는다.
  * - D-1210-03(#344): 일별 기기 퍼널과 12-07 이후 보드 진입 0의 판정 한 줄, D-1210-04 재론 트리거 한 줄(funnelLines).
+ * - D-1209-11(#312): QA 태그 landing 기기를 코호트 전체(11-20~)에서 골라 재방문·데일리 연속·#344 퍼널에서 기기째 뺀다(qaDevices).
  */
+import { dropQa } from './north-star.mjs'
 
 /** 이벤트 이름 → 지표 파일 표기. 원래 이름은 괄호로 남겨 AE 쿼리와 맞춰 볼 수 있게 한다. */
 const EVENT_LABEL = { daily_start: '데일리 페이지 조회(daily_start)' }
@@ -16,9 +18,13 @@ export function eventsLine(rows) {
   return `AE 이벤트 (7일): ${rows.map((r) => `${EVENT_LABEL[r.event] ?? r.event}=${r.n}`).join(' · ') || '없음'}`
 }
 
-/** @param {unknown[]} devices devicesSql(['daily_start']) 결과(기기당 1행) */
-export function dailyViewLine(devices) {
-  return `데일리 페이지 조회 기기(7일, 고유 기기, daily_start): ${devices.length} — 조회 이벤트라 클리어율 분모 아님(D-1209-11)`
+/**
+ * @param {unknown[]} devices devicesSql(['daily_start']) 결과(기기당 1행)
+ * @param {Set<string> | null} [qa] #312 QA 기기 집합(north-star.mjs dropQa와 같은 뜻)
+ */
+export function dailyViewLine(devices, qa) {
+  const { kept, note } = dropQa(devices, qa)
+  return `데일리 페이지 조회 기기(7일, 고유 기기, daily_start): ${kept.length}${note} — 조회 이벤트라 클리어율 분모 아님(D-1209-11)`
 }
 
 // ── #296 진단·#300 실패·재시도 보고 ─────────────────────────────────────────────
@@ -202,6 +208,7 @@ const dist = (o, name = (k) => k) => Object.entries(o).sort((a, b) => b[1] - a[1
  */
 export function failRetryLines(all, now, funnel = funnelLines) {
   const today = new Date(now).toISOString().slice(0, 10)
+  const qa = qaDevices(all) // 코호트 전체에서 고른다 — 7일 창에서도 이 집합으로 뺀다(8회차: 7일 넘게 지나 다시 온 QA 기기)
   const windows = [
     ['7일', all.filter((r) => r.t > now - 7 * DAY)],
     [`누적 ${COHORT_SINCE.slice(5)}~`, all.filter((r) => r.day >= COHORT_SINCE)],
@@ -222,14 +229,16 @@ export function failRetryLines(all, now, funnel = funnelLines) {
   L.push(`- 샘플링: _sample_interval>1 행 ${sampled}개${sampled ? ' — 가중치로 셈' : ' — 표본 추출 없음'}`)
 
   L.push('', '### #300 실패·재시도 (레벨 플레이 기준, 데일리 표시 행은 따로)')
+  L.push(qaLine(all, qa))
   for (const [name, rs] of windows) {
+    const clean = withoutDevices(rs, qa) // 재방문·데일리 줄만 QA 제외(#312). 실패·재시도·대리값은 그대로
     const lv = rs.filter((r) => !r.daily)
     const f = failReport(lv)
     const fr = proxyFirstRun(lv)
     const runs = weight(lv.filter((r) => r.e === 'challenge_start'))
     const starters = devicesOf(lv.filter((r) => r.e === 'challenge_start')).size
-    const rv = revisit(rs, today)
-    const dly = rs.filter((r) => r.daily)
+    const rv = revisit(clean, today)
+    const dly = clean.filter((r) => r.daily)
     L.push(`**${name}**`)
     L.push(`- challenge_fail ${f.total}건(x 없음 ${f.noX}) · 원인: ${dist(f.byCause, (k) => CAUSE_NAMES[k] ?? k)} · 시도 번호(5=5+): ${dist(f.byAttempt)}`)
     const lvl = Object.entries(retryByLevel(lv)).map(([ref, v]) => `${ref} 재시도 ${ratio(v.retry, v.N)}, 클리어 ${ratio(v.clear, v.N)}`)
@@ -411,9 +420,44 @@ export function funnelVerdict({ instr, baseTop3, base, cmp }) {
   return { branch: '판정 불가', why: parts.join(' · ') }
 }
 
-/** QA 기기(#312): 코호트(COHORT_SINCE~) 안에 tag-qa landing이 한 번이라도 있는 기기. #312 머지 전에는 항상 빈 집합. */
+// ── #312 QA 기기 제외(D-1209-11, 8·11회차) ─────────────────────────────────────
+/**
+ * QA 태그 landing ref. `tag-qa` = src/lib/sand/landing.ts LANDING_TAGS에 qa가 들어간 뒤(12-13 뒤, 동결 해제 후) 값.
+ * `tag-other` = 그 전까지 `?ref=qa`가 기록되는 값(모르는 ?ref= 태그는 모두 tag-other). 마케팅 링크는 알려진 태그만 쓰고,
+ * 12-01~10 지표 10개에서 tag-other는 0이었다(과거 오염 0, 8회차 실측). src 변경이 머지되면 tag-other를 뺄지 다시 본다.
+ */
+export const QA_LANDING_REFS = ['tag-qa', 'tag-other']
+const QA_REFS = new Set(QA_LANDING_REFS)
+
+/**
+ * QA 기기: 코호트(COHORT_SINCE~) 전체에서 QA 태그 landing이 한 번이라도 있는 기기(blob5). 7일 창이 아니다(8회차 PX).
+ * 한계: 태그 없이 들어온 팀 기기는 못 잡는다(#344 '기준선 상위 3기기 점유율' 가지가 따로 잡는다).
+ */
 export function qaDevices(rows) {
-  return new Set(rows.filter((r) => r.d && r.e === 'landing' && r.ref === 'tag-qa' && r.day >= COHORT_SINCE).map((r) => r.d))
+  return new Set(rows.filter((r) => r.d && r.e === 'landing' && QA_REFS.has(r.ref) && r.day >= COHORT_SINCE).map((r) => r.d))
+}
+
+/**
+ * 기기째 뺀다 — landing 행만이 아니라 그 기기의 모든 행(daily_start·challenge_* 등). 기기 id 없는 행은 남긴다.
+ * @template {{ d: string }} T
+ * @param {T[]} rows
+ * @param {Set<string>} set
+ * @returns {T[]}
+ */
+export function withoutDevices(rows, set) {
+  return set.size ? rows.filter((r) => !set.has(r.d)) : rows
+}
+
+/** 지표 파일 한 줄: 'QA 제외 기기 n'(카드 #312 수락 기준), 태그별 기기 수, 적용 범위, 한계. 기기 id는 적지 않는다. */
+export function qaLine(rows, qa) {
+  const by = QA_LANDING_REFS.map((ref) => {
+    const n = new Set(rows.filter((r) => r.d && qa.has(r.d) && r.e === 'landing' && r.ref === ref && r.day >= COHORT_SINCE).map((r) => r.d)).size
+    return `${ref} ${n}`
+  })
+  return (
+    `- QA 제외 기기 ${qa.size} (#312, 코호트 ${COHORT_SINCE.slice(5)}~ 전체에서 landing ${by.join(' · ')}기기, 겹치면 하나로) — ` +
+    '재방문·데일리·북극성 기기 수·#344 퍼널에서 기기째 뺌(#296 진단·실패·재시도·대리값은 그대로) · 태그 없이 들어온 팀 기기는 못 잡음(#344 상위 3기기 가지)'
+  )
 }
 
 /** D-1210-04 재론 트리거: 최근 14일(오늘 포함) 안에서 번호 차이 9로 같은 판(ref)을 다시 조회한 기기, 데일리 조회 기기 N. */
@@ -442,9 +486,11 @@ function verdictFor(rows, today) {
  * @param {ReturnType<typeof parseRows>} all
  * @param {number} now epoch ms
  */
-export function funnelLines(all, now) {
+export function funnelLines(all0, now) {
   const today = new Date(now).toISOString().slice(0, 10)
-  const L = ['### #344 일별 기기 퍼널 (D-1210-03, UTC 날·기기 = blob5, 같은 날 같은 기기로 묶음)']
+  const qa = qaDevices(all0)
+  const all = withoutDevices(all0, qa) // #312: 표·창 요약·점유율·재론 트리거는 QA 제외 뒤. 판정만 제외 전·후 둘 다
+  const L = [`### #344 일별 기기 퍼널 (D-1210-03, UTC 날·기기 = blob5, 같은 날 같은 기기로 묶음, QA 제외 후 — 기기 ${qa.size}, #312)`]
   L.push('| 날짜(UTC) | 방문(landing) | 홈 landing | 비홈 landing | 첫 붓기 | daily_start | puzzle_land | 보드 진입(∪) | Run | 클리어 | 홈→보드 | 홈→보드 30분 |')
   L.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|')
   for (const c of dailyFunnel(all, COHORT_SINCE, today)) {
@@ -475,16 +521,13 @@ export function funnelLines(all, now) {
     return `${from.slice(5)}~${to ? to.slice(5) : ''} ${s.total ? `${pct(s.top / s.total)} (${s.top}/${s.total}건, 기기 ${s.devices})` : '— (0건)'}`
   })
   L.push(`- puzzle_land·challenge_start 상위 3기기 점유율: ${segs.join(' · ')}`)
-  const v = verdictFor(all, today)
+  const before = verdictFor(all0, today)
+  const after = verdictFor(all, today)
   const cmpDays = windowFunnel(all, ...FUNNEL_CMP, today).days
   const partial = cmpDays < 7 ? ` — 비교 창 부분 ${cmpDays}/7일, 확정은 12-14 보고` : ''
-  L.push('', `- 판정(D-1210-03): ${v.branch} — ${v.why}${partial}`)
-  const qa = qaDevices(all)
-  if (qa.size === 0) L.push('- QA 제외(#312): 미적용 — tag-qa landing 기기 0(#312 미머지이거나 QA 방문 없음)')
-  else {
-    const after = verdictFor(all.filter((r) => !qa.has(r.d)), today)
-    L.push(`- QA 제외(#312): 기기 ${qa.size} — 제외 전: ${v.branch} · 제외 후: ${after.branch} — ${after.why}`)
-  }
+  const same = before.branch === after.branch ? '같음' : '다름'
+  L.push('', `- 판정(D-1210-03, QA 제외 전): ${before.branch} — ${before.why}${partial}`)
+  L.push(`- 판정(D-1210-03, QA 제외 후 · 기기 ${qa.size}): ${after.branch} — ${after.why} (제외 전과 ${same})`)
   const rl = relitigate(all, now)
   L.push(
     `- 재론 트리거(D-1210-04, ${RELITIGATE_DAYS}일): 번호 차이 ${CYCLE}로 같은 판 재조회 기기 ${rl.repeat}(≥${RELITIGATE_REPEAT}) · 데일리 조회 기기 N=${rl.dailyN}(≥${RELITIGATE_N}) → ${rl.fired ? '발동 — D2 회의에 새 근거로' : '미발동'}`,
