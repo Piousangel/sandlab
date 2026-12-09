@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import ContentShell from '@/components/ContentShell'
 import JsonLd, { AUTHOR, breadcrumbs } from '@/components/JsonLd'
 import { ARTICLES, articleBySlug } from '@/lib/learn/articles'
-import { SITE } from '@/lib/site'
+import { SITE, shareMeta } from '@/lib/site'
 // 리디자인 P10: 새 셸(프리뷰)은 Bone 글 화면(LearnArticle), classic(prod)은 null → 아래 지금 화면 그대로
 import { LearnArticle } from '@ui-shell'
 
@@ -23,8 +23,8 @@ export async function generateMetadata({ params }: Props) {
     title: `${a.title} — Sandlab`,
     description: a.description,
     alternates: { canonical: `/learn/${a.slug}` },
-    openGraph: { title: a.title, description: a.description, type: 'article', url: `/learn/${a.slug}`, publishedTime: a.published, modifiedTime: a.updated, authors: ['Piousangel'] },
-    twitter: { card: 'summary_large_image', title: a.title, description: a.description },
+    // og:image·siteName까지(#293) — openGraph를 덮으면 루트 값을 잃는다
+    ...shareMeta({ title: a.title, description: a.description, type: 'article', path: `/learn/${a.slug}`, publishedTime: a.published, modifiedTime: a.updated, authors: ['Piousangel'] }),
   }
 }
 

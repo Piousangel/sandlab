@@ -5,14 +5,18 @@ import { LEVELS } from '@/lib/spill/levels'
 import { levelById } from '@/lib/spill/client/catalog'
 import { describeLevel } from '@/lib/spill/client/describe'
 import { ShellFooter } from '@/ui-next/shell/ShellFooter'
+import { shareMeta } from '@/lib/site'
 
 const DESCRIPTION =
   'A new physics puzzle every day, the same for everyone. Solve it in as few moves as you can and share your result. Works on phones.'
 
+const TITLE = 'Sandlab Daily — one falling-sand puzzle a day'
 export const metadata = {
-  title: 'Sandlab Daily — one falling-sand puzzle a day',
+  title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: '/daily' },
+  // 공유 미리보기(#293): 자기 og:url·og:title — 없으면 루트 layout의 홈 값을 물려받는다
+  ...shareMeta({ title: TITLE, description: DESCRIPTION, path: '/daily' }),
 }
 
 // Spill 엔진(CPU) — WebGPU 불필요. 구조화 데이터도 그렇게 말한다.

@@ -5,13 +5,20 @@ import { COPY } from '@/lib/guide/copy'
 import { PRESETS } from '@/lib/sand/materials'
 // 리디자인 P10: 새 셸(프리뷰)은 Bone 재료 목록(MaterialsIndex, 시험관 아이콘), classic(prod)은 null → 아래 지금 화면 그대로
 import { MaterialsIndex } from '@ui-shell'
+import { shareMeta } from '@/lib/site'
 
 const COUNT = guideMaterials().length
 
+const TITLE = 'Sandlab materials guide — every element and how it reacts'
+const META_DESCRIPTION =
+  `All ${COUNT} Sandlab materials explained: how sand, water, lava, acid, fire and the rest move, and exactly what happens when two of them touch.`
+
 export const metadata = {
-  title: 'Sandlab materials guide — every element and how it reacts',
-  description: `All ${COUNT} Sandlab materials explained: how sand, water, lava, acid, fire and the rest move, and exactly what happens when two of them touch.`,
+  title: TITLE,
+  description: META_DESCRIPTION,
   alternates: { canonical: '/materials' },
+  // 공유 미리보기(#293): 자기 og:url·og:title — 없으면 루트 layout의 홈 값을 물려받는다
+  ...shareMeta({ title: TITLE, description: META_DESCRIPTION, path: '/materials' }),
 }
 
 const GROUPS: { label: string; movement: string }[] = [
