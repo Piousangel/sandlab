@@ -10,9 +10,8 @@ export function goalLine(goals: string[]): string {
     .join('. ') + '.'
 }
 
-/** 피해야 할 목표 한 줄 — describeLevel이 goals에서 빼 둔 warnings를 시작 화면에도 보여 준다(#311). 없으면 빈 문자열. */
+/** 피해야 할 목표 한 줄 — describeLevel이 goals에서 빼 둔 warnings(이미 "Keep X out of the skull pot" 문장)를 플레이 화면과 같은 문장으로 보여 준다(#311). 'Avoid:' 접두는 'Keep'과 겹쳐 뜻이 뒤집혀 읽히므로 쓰지 않는다. 없으면 빈 문자열. */
 export function avoidLine(warnings: string[]): string {
   if (!warnings.length) return ''
-  const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
-  return `Avoid: ${[...new Set(warnings)].map(lower).join('; ')}.`
+  return [...new Set(warnings)].join('. ') + '.'
 }

@@ -15,7 +15,7 @@ import { readStrata, type Stratum } from '@/lib/strata'
 import { VISITORS_RESET_NOTE, useTodayVisitors } from '@/lib/useTodayVisitors'
 import { visitorsLine } from '@/lib/visitors'
 import { Icon } from '../icons/Icon'
-import { goalLine } from '../spill/goalLine'
+import { avoidLine, goalLine } from '../spill/goalLine'
 import { afterLoad } from '../afterLoad'
 import { daysLabel, strataBand } from './model'
 
@@ -59,7 +59,9 @@ export function TodayCard() {
       cancel()
     }
   }, [today])
-  const goal = today ? describeLevel(today.level).goals : []
+  const desc = today ? describeLevel(today.level) : null
+  const goal = desc?.goals ?? []
+  const avoid = desc ? avoidLine(desc.warnings) : ''
   const visitors = visitorsLine(useTodayVisitors())
   return (
     <section className="sl-home-sec" aria-labelledby="sl-today-h">
@@ -73,7 +75,7 @@ export function TodayCard() {
         <div className="sl-today-txt">
           <p className="sl-today-kicker">{today ? `Daily No.${today.n}` : 'Daily puzzle'}</p>
           <p className="sl-today-title">{today ? today.level.name : 'Today’s puzzle'}</p>
-          <p className="sl-today-goal">{goal.length ? goalLine(goal) : 'A new puzzle every day.'}</p>
+          <p className="sl-today-goal">{goal.length ? [goalLine(goal), avoid].filter(Boolean).join(' ') : 'A daily puzzle.'}</p>
         </div>
       </div>
       <a href="/daily" className="sl-cta">

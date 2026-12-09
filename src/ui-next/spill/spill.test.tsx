@@ -165,10 +165,15 @@ describe('데일리 시작 화면(S4·S5)', () => {
 })
 
 describe('avoidLine', () => {
-  it('피해야 할 목표를 한 줄로, 없으면 빈 문자열', () => {
+  it('피해야 할 목표를 플레이 화면과 같은 문장으로, 없으면 빈 문자열', () => {
     expect(avoidLine([])).toBe('')
-    expect(avoidLine(['Keep the torch dry'])).toBe('Avoid: keep the torch dry.')
-    expect(avoidLine(['Keep A', 'Keep A', 'Keep B'])).toBe('Avoid: keep A; keep B.')
+    expect(avoidLine(['Keep water out of the skull pot'])).toBe('Keep water out of the skull pot.')
+    expect(avoidLine(['Keep sand out of the skull pot', 'Keep sand out of the skull pot', 'Keep water out of the skull pot'])).toBe(
+      'Keep sand out of the skull pot. Keep water out of the skull pot.',
+    )
+  })
+  it('이중 부정 문구(Avoid + keep)가 나오지 않는다', () => {
+    expect(avoidLine(['Keep water out of the skull pot'])).not.toMatch(/avoid/i)
   })
 })
 
