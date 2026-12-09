@@ -5,8 +5,10 @@
  *   npx tsx scripts/qa/play-bench.mjs --a <URL|빌드 폴더> [--b <URL|빌드 폴더>] [--path /play/1-3] [--scenes ready,run,clear]
  *     [--ms 3000] [--runs 3] [--cpu 4] [--query-a ?x] [--query-b ?y] [--sha-a <sha>] [--sha-b <sha>]
  *     [--style-a v2] [--style-b v2] [--burn-b <ms>] [--real-date] [--json <파일>]
- *   - 시계 고정(#341 board-read 관례): 페이지의 Date를 board-read와 같은 고정 시각(2026-12-10T00:00:00Z)에서 시작시킨다(play-bench/clock.mjs).
- *     rAF·performance.now·타이머는 진짜 그대로라 프레임 간격을 그대로 잰다(page.clock은 rAF까지 가짜로 바꿔 bench에 못 쓴다). `--real-date`면 끈다.
+ *   - 시계 고정(#341 `scripts/qa/board-read.mts` 관례): 페이지의 Date를 board-read와 같은 고정 시각(2026-12-10T00:00:00Z)에서 시작시키고
+ *     시간대를 Asia/Seoul로 고정한다(play-bench/clock.mjs). rAF·performance.now·타이머는 진짜 그대로라 프레임 간격을 그대로 잰다
+ *     (page.clock은 rAF까지 가짜로 바꿔 bench에 못 쓴다 — 회차마다 가짜 시계가 아닌지 확인하고, 가짜면 멈춘다). `--real-date`면 날짜 고정을 끈다.
+ *   - 판정 장면(run·clear)을 하나도 재지 않으면 '참고만'이고 exit 3, JSON pass = null.
  *   - `--burn-b 6`: B에 프레임마다 6ms 바쁜 루프를 넣는 양성 대조 — 도구가 무거운 쪽을 FAIL로 잡는지 확인할 때만 쓴다.
  *   - A = 기준(끈 빌드·main), B = 후보(켠 빌드·브랜치). `--b`를 빼면 A를 두 번 잰다(자기 비교 — 반드시 PASS여야 도구를 믿는다).
  *   - 같은 SHA에서 플래그만 켜고 끄려면 `--a out --b out --query-b '?board=…'`처럼 쿼리만 다르게 준다.
@@ -32,8 +34,8 @@ import { join, resolve } from 'node:path'
 import { ROOT, launch } from './lib/deps.mjs'
 import { serve } from './lib/server.mjs'
 import { LEVELS } from '../../src/lib/spill/levels'
-import { JUDGED, LIMITS, SATURATED_OCC, frameStats, judge, r1 } from './play-bench/judge.mjs'
-import { CLOCK_T0, fixDate } from './play-bench/clock.mjs'
+import { JUDGED, LIMITS, SATURATED_OCC, benchOutcome, frameStats, judge, r1 } from './play-bench/judge.mjs'
+import { CLOCK_T0, TIMEZONE, fixDate } from './play-bench/clock.mjs'
 
 const argv = process.argv.slice(2)
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d)
@@ -108,10 +110,10 @@ async function main() {
   for (const s of Object.values(sides)) console.log(`  ${s.key.toUpperCase()} ${s.url}  sha ${s.sha}${s.burn ? `  burn ${s.burn}ms/프레임(양성 대조)` : ''}`)
 
   async function once(s) {
-    const ctx = await browser.newContext({ ...VIEW, reducedMotion: 'no-preference' })
+    const ctx = await browser.newContext({ ...VIEW, reducedMotion: 'no-preference', timezoneId: TIMEZONE })
     await ctx.route(BLOCK, (r) => r.abort())
     // 시계 고정 — 앱 스크립트보다 먼저(첫 init script). Date만 옮긴다
-    await ctx.addInitScript({ content: 'window.__name = (f) => f' }) // tsx keepNames(board-read와 같다)
+    await ctx.addInitScript({ content: 'window.__name = (f) => f' }) // tsx keepNames(board-read.mts와 같다)
     if (CLOCK !== null) await ctx.addInitScript(fixDate, CLOCK)
     await ctx.addInitScript(() => {
       try {
@@ -166,8 +168,15 @@ async function main() {
       const st = frameStats(times)
       return { ...st, occ: r1(((m1.task - m0.task) / (m1.ts - m0.ts)) * 100), ms: Math.round((m1.ts - m0.ts) * 1000) }
     }
-    // 시계 고정 확인용: 페이지가 보는 날짜(고정이면 CLOCK_T0의 날짜)
-    const out = { style, pageDate: await page.evaluate(() => new Date().toISOString().slice(0, 10)) }
+    // 시계 확인: 페이지가 보는 현지 날짜(고정이면 CLOCK_T0의 서울 날짜) + rAF·performance.now가 진짜인지(가짜면 프레임 간격이 16ms 흉내라 잴 수 없다)
+    const probe = await page.evaluate(() => {
+      const d = new Date()
+      const p = (n) => String(n).padStart(2, '0')
+      const native = (f) => typeof f === 'function' && /\[native code\]/.test(Function.prototype.toString.call(f))
+      return { pageDate: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, realTimers: native(requestAnimationFrame) && native(performance.now) && !Date.isFake }
+    })
+    if (!probe.realTimers) throw new Error(`${s.key}: 페이지의 rAF·performance.now가 가짜다(page.clock 등) — 프레임 간격을 잴 수 없다`)
+    const out = { style, pageDate: probe.pageDate }
     const cleared = `!!document.querySelector('.sl-rs') || !!document.querySelector('.sl-spill [data-state="clear"]')`
     if (SCENES.includes('ready')) out.ready = await measure(null)
     if (SCENES.includes('run') || SCENES.includes('clear')) {
@@ -227,8 +236,9 @@ async function main() {
   const styles = (k) => [...new Set(raw[k].map((r) => r.style))].join(',')
   if (saturated) console.log(`\n측정 무효 — 기준(A) 점유율 ≥${SATURATED_OCC}%: 기계가 포화돼 차이를 잴 수 없다. --cpu를 낮추거나 GPU가 있는 기계에서 다시 잰다(exit 2)`)
   const judgedScenes = SCENES.filter((s) => JUDGED.has(s))
-  if (!judgedScenes.length) console.log(`\n참고만 — 판정 장면(run·clear)을 재지 않았다`)
-  else console.log(`\n${saturated ? '무효' : pass ? 'PASS' : 'FAIL'} — 판정 장면 ${SCENES.filter((s) => JUDGED.has(s)).join('·')} · A ${sides.a.sha} (${styles('a')}) vs B ${sides.b.sha} (${styles('b')})`)
+  const outcome = benchOutcome({ judged: judgedScenes.length, saturated, pass })
+  if (outcome.label === '참고만') console.log(`\n참고만 — 판정 장면(run·clear)을 재지 않았다(exit 3)`)
+  else console.log(`\n${outcome.label} — 판정 장면 ${judgedScenes.join('·')} · A ${sides.a.sha} (${styles('a')}) vs B ${sides.b.sha} (${styles('b')})`)
   if (JSON_OUT) {
     const report = {
       card: '#338',
@@ -242,18 +252,18 @@ async function main() {
       view: VIEW,
       browser: browserVersion,
       gpuArgs: process.env.QA_GPU_ARGS ?? null,
-      clock: CLOCK === null ? 'real' : { t0: new Date(CLOCK).toISOString(), scope: 'Date만(rAF·performance.now·타이머는 진짜)' },
+      clock: CLOCK === null ? { t0: 'real', timezone: TIMEZONE } : { t0: new Date(CLOCK).toISOString(), timezone: TIMEZONE, scope: 'Date만(rAF·performance.now·타이머는 진짜)' },
       at: new Date().toISOString(),
       a: { src: sides.a.src, url: sides.a.url, sha: sides.a.sha, burn: sides.a.burn, boardStyle: styles('a'), runs: raw.a },
       b: { src: sides.b.src, url: sides.b.url, sha: sides.b.sha, burn: sides.b.burn, boardStyle: styles('b'), runs: raw.b },
       verdict,
       saturated,
-      pass: saturated ? null : pass,
+      pass: outcome.pass,
     }
     writeFileSync(resolve(ROOT, JSON_OUT), JSON.stringify(report, null, 2))
     console.log(`→ ${JSON_OUT}`)
   }
-  process.exit(saturated ? 2 : pass ? 0 : 1)
+  process.exit(outcome.exit)
 }
 
 await main()

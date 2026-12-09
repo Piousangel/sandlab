@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LIMITS, frameStats, judge } from './judge.mjs'
+import { LIMITS, benchOutcome, frameStats, judge } from './judge.mjs'
 
 // 오답 검사(#338): '그럴듯하지만 틀린 판정'을 떨어뜨린다 — 넷 중 하나만 어겨도 FAIL, 회차 중앙값·전 회차 합으로 본다.
 const run = (p95: number, occ: number, long = 0) => ({ p95, occ, long })
@@ -79,5 +79,16 @@ describe('frameStats', () => {
     expect(s.p95).toBe(16.7)
     expect(s.long).toBe(1)
     expect(s.fps).toBeGreaterThan(55)
+  })
+})
+
+describe('benchOutcome', () => {
+  it('판정 장면 0개면 참고만 — PASS로 새지 않는다(pass null, exit 3)', () => {
+    expect(benchOutcome({ judged: 0, saturated: false, pass: true })).toEqual({ label: '참고만', pass: null, exit: 3 })
+  })
+  it('포화면 무효(exit 2), 아니면 PASS 0 / FAIL 1', () => {
+    expect(benchOutcome({ judged: 2, saturated: true, pass: true })).toEqual({ label: '무효', pass: null, exit: 2 })
+    expect(benchOutcome({ judged: 2, saturated: false, pass: true })).toEqual({ label: 'PASS', pass: true, exit: 0 })
+    expect(benchOutcome({ judged: 1, saturated: false, pass: false })).toEqual({ label: 'FAIL', pass: false, exit: 1 })
   })
 })

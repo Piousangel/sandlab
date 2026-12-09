@@ -44,3 +44,14 @@ export function judge(a, b, limits = LIMITS) {
     pass: checks.every((c) => c.ok),
   }
 }
+
+/**
+ * 전체 결과 → 라벨·JSON pass·exit. 판정 장면을 하나도 안 쟀으면 '참고만'(pass null, exit 3) — PASS로 새지 않는다.
+ * 포화면 '무효'(pass null, exit 2), 아니면 PASS 0 / FAIL 1.
+ * @param {{ judged: number, saturated: boolean, pass: boolean }} r
+ */
+export function benchOutcome({ judged, saturated, pass }) {
+  if (!judged) return { label: '참고만', pass: null, exit: 3 }
+  if (saturated) return { label: '무효', pass: null, exit: 2 }
+  return pass ? { label: 'PASS', pass: true, exit: 0 } : { label: 'FAIL', pass: false, exit: 1 }
+}

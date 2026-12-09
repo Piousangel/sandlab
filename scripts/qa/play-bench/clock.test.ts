@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { CLOCK_T0, fixDate } from './clock.mjs'
+import { CLOCK_T0, TIMEZONE, fixDate } from './clock.mjs'
 
-// 시계 고정(#341 board-read 관례 재사용): 날짜는 고정 시각에서 시작하고, rAF·performance.now·타이머는 진짜 그대로 둔다.
+// 시계 고정(#341 scripts/qa/board-read.mts 관례 재사용): 날짜는 고정 시각에서 시작하고, rAF·performance.now·타이머는 진짜 그대로 둔다.
 const NativeDate = Date
-const nativePerfNow = performance.now
 afterEach(() => {
   globalThis.Date = NativeDate
 })
@@ -35,13 +34,23 @@ describe('fixDate', () => {
     expect(new NativeDate() instanceof Date).toBe(true)
     expect(typeof Date()).toBe('string')
   })
-  it('performance.now·setTimeout·requestAnimationFrame은 건드리지 않는다(프레임 간격은 진짜 값)', () => {
-    const raf = (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame
-    const st = globalThis.setTimeout
+  it('하위 클래스·name·length도 원래 Date와 같다(Proxy)', () => {
     fixDate(CLOCK_T0)
-    expect(performance.now).toBe(nativePerfNow)
-    expect(globalThis.setTimeout).toBe(st)
-    expect((globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame).toBe(raf)
+    class Stamp extends Date {
+      tag() {
+        return 'ok'
+      }
+    }
+    const s = new Stamp()
+    expect(s instanceof Stamp).toBe(true)
+    expect(s.tag()).toBe('ok')
+    expect(s.getTime() - CLOCK_T0).toBeLessThan(1000)
+    expect(new Stamp(5).getTime()).toBe(5)
+    expect([Date.name, Date.length]).toEqual([NativeDate.name, NativeDate.length])
+  })
+  it('시간대는 Asia/Seoul — 고정 시각의 서울 날짜는 12-10', () => {
+    expect(TIMEZONE).toBe('Asia/Seoul')
+    expect(new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE }).format(CLOCK_T0)).toBe('2026-12-10')
   })
   it('두 번 불러도 한 번만 옮긴다', () => {
     fixDate(CLOCK_T0)
