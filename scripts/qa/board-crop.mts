@@ -77,7 +77,7 @@ for (const vp of VIEWPORTS) {
   await ctx.route(/\/api\//, (r) => (blocked.api++, r.abort()))
   await ctx.route(/cdn-cgi\/(rum|beacon)|googlesyndication|googletagmanager|google-analytics|doubleclick|adtrafficquality/, (r) => (blocked.other++, r.abort()))
   const page = await ctx.newPage()
-  // 시계를 고정 시각에 멈춘 채로 연다(install만 하면 실제 시간만큼 흐른다 → 과녁 점선 맥동 위상이 매번 달라진다).
+  // 시계를 고정 시각에 멈춘 채로 연다(install만 하면 실제 시간만큼 흐른다 → 보드 오버레이 맥동 위상이 매번 달라진다).
   // 준비 판정은 실시간 폴링으로 하고, 그 뒤 가짜 시계를 SETTLE_MS만큼만 흘린다 → rAF 시각이 매 실행 같다.
   const t0 = new Date(CLOCK_AT).getTime()
   await page.clock.install({ time: t0 })
