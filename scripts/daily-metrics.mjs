@@ -13,6 +13,7 @@
  */
 
 import { devicesSql, firstPourSql, northStarLines, TOUCH_EVENTS } from './north-star.mjs'
+import { dailyViewLine, eventsLine, FIRST_RUN_LINE } from './metrics-report.mjs'
 
 /** 측정 PR(익명 기기 id·first_stroke) prod 배포일(UTC). 이 날 전 이벤트엔 기기 id가 없다. */
 const MEASURE_SINCE = '2026-11-20'
@@ -116,7 +117,8 @@ try {
   if (!events) {
     console.log('\nAE: CF_ACCOUNT_ID·CF_API_TOKEN 없음 — 건너뜀')
   } else {
-    console.log(`\nAE 이벤트 (7일): ${events.map((r) => `${r.event}=${r.n}`).join(' · ') || '없음'}`)
+    console.log(`\n${eventsLine(events)}`)
+    console.log(FIRST_RUN_LINE) // 북극성 쿼리가 실패해도 남게 이벤트 줄 바로 뒤
     const refs = await ae(
       `SELECT blob2 AS ref, SUM(_sample_interval) AS n FROM sandlab_events
        WHERE timestamp > NOW() - INTERVAL '7' DAY AND blob2 != '' GROUP BY ref ORDER BY n DESC LIMIT 5`,
@@ -130,13 +132,15 @@ try {
     console.log(`유입 태그(?ref=)·referrer 분류 (7일, landing): ${landings.map((r) => `${r.src}=${r.n}`).join(' · ') || '없음(계측 배포 전이거나 방문 없음)'}`)
     // 북극성(NORTH-STAR 2장): 기기 id(blob5)는 측정 PR 배포(MEASURE_SINCE) 뒤 이벤트에만 있다.
     try {
-      const [touched, dailyClear, pour] = await Promise.all([
+      const [touched, dailyClear, pour, dailyView] = await Promise.all([
         ae(devicesSql(TOUCH_EVENTS)),
         ae(devicesSql(['daily_clear'])),
         ae(firstPourSql()),
+        ae(devicesSql(['daily_start'])),
       ])
       console.log('')
       for (const line of northStarLines({ touched, dailyClear, pour, since: MEASURE_SINCE, today: new Date(now).toISOString().slice(0, 10) })) console.log(line)
+      console.log(dailyViewLine(dailyView))
     } catch (e) {
       console.log(`\n북극성: 실패 (${String(e.message).split('\n')[0]})`) // 위 이벤트 표는 이미 찍혔다
     }
