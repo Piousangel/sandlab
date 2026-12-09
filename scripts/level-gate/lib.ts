@@ -4,7 +4,9 @@
  * 콘텐츠 = scripts/checks/thin.mjs(LIMITS·단어·shingle·Jaccard 그대로), 대리 = D-1203-12 (b)·D-1203-10 분모.
  */
 import { judgeLevel, judgeShares, type LevelMetrics } from '../../src/lib/spill/difficulty/judge'
-import { TIERS, type Tier } from '../../src/lib/spill/difficulty/rules'
+import { LEGACY_INTRO, TIERS, type Tier } from '../../src/lib/spill/difficulty/rules'
+import type { LevelDef } from '../../src/lib/spill/level/define'
+import { fnv1a32, normalizeJson } from '../../src/lib/spill/level/hash'
 import type { LevelNote } from '../../src/content/level-notes'
 import type { CheckRow } from '../qa/blind/record'
 import { LIMITS, isLevelPage, jaccard, mainText, shingles, words } from '../checks/thin.mjs'
@@ -355,4 +357,56 @@ export function toJsonl(meta: JsonlMeta, rows: readonly GateRow[], summary: Reco
   const lines = rows.map((r, i) => JSON.stringify({ kind: 'row', ...meta, n: i, layer: r.layer, item: r.item, need: r.need, got: r.got, verdict: r.verdict }))
   lines.push(JSON.stringify({ kind: 'summary', ...meta, rows: rows.length, ...summary }))
   return lines.join('\n') + '\n'
+}
+
+// ───────── 새 후보 기록(#339, D-1210-02 · #208 숫자 줄) — tally.mjs가 kind=candidate 줄만 센다 ─────────
+
+/**
+ * 후보 지형 key — 판 구성 필드(legend·map·spouts·targets·gems·verbs·gateWindows·legalTiles)만의 FNV-1a32.
+ * salt·id·이름·힌트·dev 해답·par·tier·v·world는 뺀다: 같은 지형을 salt만 바꿔 재거나, 등록하며 tier·par·dev를 적어도 같은 후보다.
+ */
+export function candidateKey(def: LevelDef): string {
+  const { legend, map, spouts, targets, gems, verbs, gateWindows, legalTiles } = def
+  return fnv1a32(normalizeJson({ legend, map: map.trim(), spouts, targets, gems, verbs, gateWindows, legalTiles }))
+}
+
+/** 라이브 17판(LEGACY_INTRO)은 새 후보가 아니다 — --fail-visual로 돌려도 후보 줄을 남기지 않는다(숫자 줄 오염 방지) */
+export const isNewCandidateId = (id: string) => !(LEGACY_INTRO as readonly string[]).includes(id)
+
+export interface CandidateGrid {
+  cells: number
+  total: number
+  /** visual.ts gridCheck — 빈 칸 덩어리 ≤25%(경계 통과) */
+  pass: boolean
+}
+export interface Candidate {
+  key: string
+  grid: CandidateGrid
+  /** m2 명령에서만: 잰 salt 수와 통과 salt 수(dev 클리어 그리고 ≤5%) */
+  m2?: { salts: number; pass: number }
+}
+
+/** 후보 한 줄(JSONL). round는 `--round` 꼬리표가 있을 때만 싣는다. */
+export function candidateJsonl(meta: JsonlMeta, c: Candidate, round?: string): string {
+  return JSON.stringify({ kind: 'candidate', ...meta, key: c.key, grid: c.grid, ...(c.m2 ? { m2: c.m2 } : {}), ...(round ? { round } : {}) }) + '\n'
+}
+
+/**
+ * m2 일괄 결과 → 변형마다 후보 하나(info 순서 그대로). info에 없는 label(현재 지형)은 후보가 아니다.
+ * M2를 재지 않은 변형(--fail-visual로 격자 탈락해 건너뜀)도 후보로 남긴다(m2 salts 0).
+ */
+export function m2Candidates(rows: readonly M2Row[], info: Record<string, { key: string; grid: CandidateGrid }>): Candidate[] {
+  return Object.entries(info).map(([label, i]) => {
+    const mine = rows.filter((r) => r.variant === label)
+    return { key: i.key, grid: i.grid, m2: { salts: mine.length, pass: mine.filter(m2Pass).length } }
+  })
+}
+
+/** 정식 관문(gate)이 잰 현재 salt 하나의 M2 → 후보 m2(등록 판은 dev 클리어가 spill:verify로 이미 보장된다) */
+export const gateM2 = (random: { n: number; clears: number }) => ({ salts: 1, pass: random.n > 0 && random.clears / random.n <= M2_MAX + 1e-12 ? 1 : 0 })
+
+/** gate·causes 한 판 → 후보 줄 목록. --fail-visual(새 후보 모드)이고 라이브 17판이 아닐 때만 하나, 아니면 0 */
+export function selfCandidates(def: LevelDef, failVisual: boolean, grid: CandidateGrid, random?: { n: number; clears: number }): Candidate[] {
+  if (!failVisual || !isNewCandidateId(def.id)) return []
+  return [{ key: candidateKey(def), grid, ...(random ? { m2: gateM2(random) } : {}) }]
 }
