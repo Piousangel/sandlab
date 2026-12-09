@@ -200,6 +200,8 @@ export function previewLockDecision({ lock, ref, sha }) {
 // ---------------------------------------------------------------- blind-paths(#321 1부, D-1209-14·15, D-1208-03)
 // main의 PREVIEW_LOCK이 커밋 SHA이면(블라인드 측정 SHA가 잠겨 있으면) D-1208-03 경로를 바꾼 PR을 `pr-guard/blind-paths` 실패로 올린다.
 // 예외는 출시 PR 하나: `git diff <PREVIEW_LOCK> refs/pull/N/merge -- <경로> --name-only`가 #262 몫 레벨 데이터(화이트리스트) 안이면 통과.
+// 좁은 추가 예외(D-1209-16, #333): 화이트리스트 밖 파일이 ① #262 몫 ② `*.test.*` ③ 병합 트리 blob = RELEASE_SHARE.base판 blob이면 뺀다
+// (#262의 테스트 변경을 base판으로 되돌린 것만 받는다). 병합 커밋은 parents[0] = 현재 base head, parents[1] = PR head일 때만 쓴다.
 // src/app·public은 막지 않고 보고만 한다. render 판정·.github/blind-freeze·PREVIEW_LOCK 동작은 그대로다(별도 상태).
 
 export const BLIND_STATUS_CONTEXT = 'pr-guard/blind-paths'
@@ -211,15 +213,36 @@ const BLIND_REPORT_RE = /^(src\/app|public)\//
 const LEVEL_DATA_RE = /^src\/lib\/spill\/levels\//
 /**
  * '#262 몫' = PR #262가 바꾼 파일. 고정 SHA 둘의 compare(3점, merge-base 기준 = PR 파일 목록과 같다)로 구해 파일 이름을 코드에 적지 않는다.
- * base는 #262의 base 브랜치(card/186-level-2-8, #218) head, head는 blind ref에 들어간 #262 head(D-1209-14).
+ * 두 SHA는 PR #262 파일 목록과 일치하는 고정 쌍이다(12-09 대조): base = #218 head(891b236, 출시 묶음의 #218), head = blind ref에 들어간
+ * #262 head(D-1209-14). base는 테스트 되돌림 예외(D-1209-16)의 기준 blob이기도 하다.
  */
 export const RELEASE_SHARE = { pr: 262, base: '891b236eb7da5b3df6c6963c5985792fffe760dd', head: 'd79d0bea705b188144ccc8244b770d40faefe44c' }
 
 const isShaLock = (lock) => /^[0-9a-f]{7,40}$/i.test(String(lock ?? '').trim())
+/** 테스트 되돌림 예외의 '테스트 파일' — `*.test.<js|ts 계열>`만(제품 코드가 import할 수 있는 `x.test.data.ts`·spec·fixture는 아니다). */
+const RELEASE_TEST_RE = /\.test\.[cm]?[jt]sx?$/
 
 /** #262 몫 파일 목록 → 출시 PR 화이트리스트(레벨 데이터 폴더 안만). */
 export function releaseWhitelist(shareFiles) {
   return [...new Set(shareFiles)].filter((f) => LEVEL_DATA_RE.test(f)).sort()
+}
+
+/**
+ * 테스트 되돌림 좁은 예외(D-1209-16): LOCK 대비 diff 중 세 조건을 모두 만족하는 파일만 돌려준다.
+ *   ① share(#262 몫 = PR #262가 바꾼 파일)에 있다 ② `*.test.*` 파일이다 ③ 병합 트리의 mode·blob이 baseTree(RELEASE_SHARE.base)판과 같다.
+ * 어느 트리에든 그 파일이 없으면 같다고 보지 않는다(삭제·추가는 예외가 아니다).
+ * @param {string[]} lockDiff
+ * @param {{share: string[], mergeTree: {path: string, sha: string, mode: string, type: string}[], baseTree: {path: string, sha: string, mode: string, type: string}[]}} t
+ * @returns {string[]}
+ */
+export function releaseTestExempt(lockDiff, { share, mergeTree, baseTree }) {
+  const shared = new Set(share)
+  const blob = (tree) => new Map(tree.filter((e) => e.type === 'blob').map((e) => [e.path, `${e.mode}:${e.sha}`]))
+  const M = blob(mergeTree)
+  const B = blob(baseTree)
+  return [...new Set(lockDiff)]
+    .filter((f) => shared.has(f) && RELEASE_TEST_RE.test(f) && M.has(f) && B.has(f) && M.get(f) === B.get(f))
+    .sort()
 }
 
 /**
@@ -236,12 +259,20 @@ export function treeDiffPaths(a, b, re = BLIND_RE) {
   return [...out].sort()
 }
 
+/** 상태 설명용 개수 표기 — 파일 이름은 적지 않는다(레벨 데이터는 폴더 안 개수로 묶는다, #331 리뷰). */
+function countNote(paths) {
+  const level = paths.filter((f) => LEVEL_DATA_RE.test(f)).length
+  const other = paths.length - level
+  return [level ? `레벨 데이터 ${level}개` : '', other ? `그 밖 ${other}개` : ''].filter(Boolean).join('·')
+}
+
 /**
  * @param {{files: (string|{filename: string, previous_filename?: string})[], freeze: {previewLock: string},
- *          lockDiff?: string[], whitelist?: string[]}} pr  lockDiff = LOCK 대비 병합 커밋의 경로 안 diff(못 구했으면 undefined)
- * @returns {{ok: boolean, why: string, hits: string[], report: string[], outside: string[]}}
+ *          lockDiff?: string[], whitelist?: string[], testExempt?: string[]}} pr  lockDiff = LOCK 대비 병합 커밋의 경로 안 diff(못 구했으면 undefined),
+ *          testExempt = releaseTestExempt 결과(테스트 되돌림 좁은 예외, D-1209-16)
+ * @returns {{ok: boolean, why: string, hits: string[], report: string[], outside: string[]}}  why(상태 설명)에는 파일 이름 없이 개수만 적는다
  */
-export function blindPathsDecision({ files, freeze, lockDiff, whitelist = [] }) {
+export function blindPathsDecision({ files, freeze, lockDiff, whitelist = [], testExempt = [] }) {
   const paths = [...new Set(changedPaths(files))].sort()
   const hits = paths.filter((f) => BLIND_RE.test(f))
   const report = paths.filter((f) => BLIND_REPORT_RE.test(f))
@@ -252,10 +283,15 @@ export function blindPathsDecision({ files, freeze, lockDiff, whitelist = [] }) 
   if (!hits.length) return { ok: true, why: `PREVIEW_LOCK=${at} — D-1208-03 경로 변경 없음${note}`, hits, report, outside: [] }
   if (!Array.isArray(lockDiff)) return { ok: false, why: `PREVIEW_LOCK=${at} 중 D-1208-03 경로 ${hits.length}개 변경 — LOCK 대비 병합 diff를 구하지 못해 통과시키지 않는다`, hits, report, outside: hits }
   const allowed = new Set(whitelist)
-  const outside = lockDiff.filter((f) => !allowed.has(f)).sort()
-  if (!outside.length) return { ok: true, why: `PREVIEW_LOCK=${at} — 출시 PR 예외: LOCK 대비 병합 diff ${lockDiff.length}개가 #${RELEASE_SHARE.pr} 몫 레벨 데이터 안${note}`, hits, report, outside }
-  const list = outside.slice(0, 3).join(', ') + (outside.length > 3 ? ` 외 ${outside.length - 3}개` : '')
-  return { ok: false, why: `PREVIEW_LOCK=${at} 측정 중 D-1208-03 경로 변경 — 상태 확정 뒤 머지(LOCK 대비 화이트리스트 밖 ${outside.length}개: ${list})`, hits, report, outside }
+  const exempt = new Set(testExempt)
+  const inWl = lockDiff.filter((f) => allowed.has(f))
+  const reverted = lockDiff.filter((f) => !allowed.has(f) && exempt.has(f))
+  const outside = lockDiff.filter((f) => !allowed.has(f) && !exempt.has(f)).sort()
+  if (!outside.length) {
+    const rv = reverted.length ? ` + #${RELEASE_SHARE.pr} 몫 ${RELEASE_SHARE.base.slice(0, 7)}판 테스트 ${reverted.length}개` : ''
+    return { ok: true, why: `PREVIEW_LOCK=${at} — 출시 PR 예외: LOCK 대비 병합 diff ${lockDiff.length}개 = #${RELEASE_SHARE.pr} 몫 레벨 데이터 ${inWl.length}개${rv}${note}`, hits, report, outside }
+  }
+  return { ok: false, why: `PREVIEW_LOCK=${at} 측정 중 D-1208-03 경로 변경 — 상태 확정 뒤 머지(LOCK 대비 화이트리스트 밖 ${outside.length}개(${countNote(outside)}))`, hits, report, outside }
 }
 
 // ---------------------------------------------------------------- gh 호출(Actions)
@@ -348,33 +384,49 @@ function treeEntries(sha) {
   return t.tree
 }
 
-/** blind-paths용 캐시: LOCK 트리·화이트리스트는 실행마다 한 번만 받는다(render-sync가 PR 여러 개를 돈다). */
+/** blind-paths용 캐시: LOCK 트리·#262 몫·기준 트리는 실행마다 한 번만 받는다(render-sync가 PR 여러 개를 돈다). */
 function blindContext(freeze) {
   const lock = String(freeze.previewLock ?? '').trim()
   let lockTree
-  let whitelist
+  let share
+  let baseTree
+  const shareFiles = () => (share ??= gh(['api', `repos/${repo()}/compare/${RELEASE_SHARE.base}...${RELEASE_SHARE.head}`, '--jq', '[.files[].filename]']))
   return {
     freeze,
     lockTree: () => (lockTree ??= treeEntries(lock)),
-    whitelist: () => (whitelist ??= releaseWhitelist(
-      gh(['api', `repos/${repo()}/compare/${RELEASE_SHARE.base}...${RELEASE_SHARE.head}`, '--jq', '[.files[].filename]']))),
+    share: shareFiles,
+    whitelist: () => releaseWhitelist(shareFiles()),
+    baseTree: () => (baseTree ??= treeEntries(RELEASE_SHARE.base)),
   }
 }
 
+/** 저장소 기준 REST 읽기(`repos/<repo>/<p>`). mergeCommit 테스트는 이것을 가짜로 바꿔 넣는다. */
+const repoApi = (p) => gh(['api', `repos/${repo()}/${p}`])
+const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+
 /**
- * refs/pull/N/merge 커밋. 최신 head를 병합한 커밋인지(둘째 부모 = head) 확인한다. 푸시 직후엔 GitHub가 병합 커밋을 다시 계산하므로
- * 몇 번 기다렸다 다시 읽고, 그래도 없거나(충돌) 옛 커밋이면 던진다(fail-closed).
+ * refs/pull/N/merge 커밋. 최신 head를 최신 base에 병합한 커밋인지 확인한다 — parents[1] = PR head, parents[0] = 지금 base 브랜치 head
+ * (출시 PR은 base = main, D-1209-16). base·head가 움직이면 GitHub가 병합 커밋을 다시 계산하므로 몇 번 기다렸다 다시 읽고,
+ * 그래도 없거나(충돌·계산 중) 옛 커밋이면 던진다(fail-closed — 판정하지 않고 상태 error).
+ * @param {number} n
+ * @param {string|undefined} head  판정할 head SHA(없으면 PR의 현재 head)
+ * @param {{api?: (p: string) => any, sleep?: (ms: number) => void, tries?: number, waitMs?: number}} [o]
+ * @returns {string} 병합 커밋 SHA
  */
-function mergeCommit(n, head, { tries = 5, waitMs = 4000 } = {}) {
+export function mergeCommit(n, head, { api = repoApi, sleep = sleepMs, tries = 5, waitMs = 4000 } = {}) {
   let why = ''
   for (let i = 0; i < tries; i++) {
-    if (i) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs)
-    const p = gh(['api', `repos/${repo()}/pulls/${n}`])
+    if (i) sleep(waitMs)
+    const p = api(`pulls/${n}`)
     const want = head || p.head.sha
+    if (p.mergeable === false) { why = `#${n}이 base ${p.base.ref}와 충돌한다(mergeable=false)`; continue }
     if (!p.merge_commit_sha) { why = `#${n} 병합 커밋이 없다(충돌이거나 계산 중)`; continue }
-    const parents = gh(['api', `repos/${repo()}/commits/${p.merge_commit_sha}`, '--jq', '[.parents[].sha]'])
-    if (parents[1] === want) return p.merge_commit_sha
-    why = `#${n} 병합 커밋 ${p.merge_commit_sha.slice(0, 7)}이 head ${String(want).slice(0, 7)} 기준이 아니다`
+    const parents = api(`git/commits/${p.merge_commit_sha}`).parents.map((c) => c.sha)
+    const base = api(`git/ref/heads/${p.base.ref}`).object.sha
+    const at = p.merge_commit_sha.slice(0, 7)
+    if (parents[1] !== want) { why = `#${n} 병합 커밋 ${at}이 head ${String(want).slice(0, 7)} 기준이 아니다`; continue }
+    if (parents[0] !== base) { why = `#${n} 병합 커밋 ${at}의 첫 부모 ${String(parents[0]).slice(0, 7)}이 지금 base ${p.base.ref} head ${String(base).slice(0, 7)}가 아니다(낡은 병합 커밋)`; continue }
+    return p.merge_commit_sha
   }
   throw new Error(`${why} — 다시 판정해야 한다`)
 }
@@ -394,10 +446,18 @@ function blindOne(n, ctx, sha, { post = true } = {}) {
     let d = blindPathsDecision({ files, freeze: ctx.freeze })
     if (!d.ok && d.hits.length && isShaLock(ctx.freeze.previewLock)) {
       // 경로를 건드린 PR만 LOCK 대비 병합 diff를 구한다(출시 PR 예외 확인)
-      const lockDiff = treeDiffPaths(ctx.lockTree(), treeEntries(mergeCommit(n, head)))
-      d = blindPathsDecision({ files, freeze: ctx.freeze, lockDiff, whitelist: ctx.whitelist() })
+      const mergeTree = treeEntries(mergeCommit(n, head))
+      const lockDiff = treeDiffPaths(ctx.lockTree(), mergeTree)
+      const whitelist = ctx.whitelist()
+      // 테스트 되돌림 예외(D-1209-16): 화이트리스트 밖 파일이 있을 때만 #262 몫·기준 트리를 받아 확인한다
+      const rest = lockDiff.filter((f) => !whitelist.includes(f))
+      const testExempt = rest.length ? releaseTestExempt(rest, { share: ctx.share(), mergeTree, baseTree: ctx.baseTree() }) : []
+      d = blindPathsDecision({ files, freeze: ctx.freeze, lockDiff, whitelist, testExempt })
     }
-    const lines = [...d.hits.map((h) => `    경로 ${h}`), ...d.outside.map((h) => `    LOCK 대비 화이트리스트 밖 ${h}`), ...d.report.map((h) => `    보고 ${h}`)]
+    // 로그에도 레벨 폴더 파일 이름은 적지 않는다(개수만, #331 리뷰) — 그 밖 경로는 이름을 적는다
+    const named = (label, list) => [...list.filter((h) => !LEVEL_DATA_RE.test(h)).map((h) => `    ${label} ${h}`),
+      ...(list.some((h) => LEVEL_DATA_RE.test(h)) ? [`    ${label} 레벨 데이터 ${list.filter((h) => LEVEL_DATA_RE.test(h)).length}개`] : [])]
+    const lines = [...named('경로', d.hits), ...named('LOCK 대비 화이트리스트 밖', d.outside), ...d.report.map((h) => `    보고 ${h}`)]
     console.log(`#${n} ${head.slice(0, 7)} blind-paths ${d.ok ? '통과' : '실패'} — ${d.why}${lines.length ? `\n${lines.join('\n')}` : ''}`)
     write(d.ok ? 'success' : 'failure', d.why)
     return d
