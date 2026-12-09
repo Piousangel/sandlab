@@ -11,6 +11,9 @@ import {
   funnelRatio,
   funnelVerdict,
   qaDevices,
+  qaLine,
+  QA_LANDING_REFS,
+  withoutDevices,
   relitigate,
   top3Share,
   upper95,
@@ -319,14 +322,6 @@ describe('#344 퍼널 — 상위 3기기 점유율·재론 트리거·QA', () =>
     expect(relitigate(rep(3), Date.parse('2026-12-11T12:00:00Z'))).toMatchObject({ repeat: 3, fired: true })
     expect(relitigate(rep(2), Date.parse('2026-12-11T12:00:00Z'))).toMatchObject({ repeat: 2, fired: false })
   })
-  it('QA 기기 = 코호트(11-20~) 안에 tag-qa landing이 있는 기기(#312 태그)', () => {
-    const rs = parseRows([
-      ev('landing', 'q', '2026-11-25T01:00:00Z', { ref: 'tag-qa', v: 1 }),
-      ev('landing', 'p', '2026-11-25T01:00:00Z', { ref: 'tag-other', v: 1 }),
-      ev('landing', 'o', '2026-11-19T01:00:00Z', { ref: 'tag-qa', v: 1 }), // 코호트 전
-    ])
-    expect([...qaDevices(rs)]).toEqual(['q'])
-  })
 })
 
 /** 판정 입력 — 기준선 17일·비교 7일 기본값. 각 테스트가 필요한 칸만 바꾼다. */
@@ -379,17 +374,17 @@ describe('#344 보고 덩어리', () => {
     expect(L).toContain('| 2026-12-04 | 12 | 12 | 0 | 12 |')
     expect(L).toContain('기준선 11-20~12-06')
     expect(L).toContain('비교 12-07~12-13 (부분 3/7일)')
-    expect(L).toContain('판정(D-1210-03): 동선')
+    expect(L).toContain('판정(D-1210-03, QA 제외 전): 동선')
+    expect(L).toContain('판정(D-1210-03, QA 제외 후 · 기기 0): 동선')
     expect(L).toContain('재론 트리거')
-    expect(L).toContain('QA 제외(#312): 미적용')
+    expect(L).not.toContain('미적용')
     expect(L).not.toMatch(/\b[bc]\d+\b/)
   })
   it('tag-qa landing 기기가 있으면 QA 제외 전·후 두 판정을 적는다', () => {
     const qa = [ev('landing', 'c0', '2026-11-25T01:00:00Z', { ref: 'tag-qa', v: 1 })]
     const L = funnelLines(parseRows([...base, ...cmp, ...qa]), NOW).join('\n')
-    expect(L).toContain('QA 제외(#312): 기기 1')
-    expect(L).toContain('제외 전: 동선')
-    expect(L).toContain('제외 후: 동선')
+    expect(L).toContain('판정(D-1210-03, QA 제외 전): 동선')
+    expect(L).toContain('판정(D-1210-03, QA 제외 후 · 기기 1): 동선')
   })
   it('지표 파일 덩어리(failRetryLines) 끝에 붙는다 — daily-metrics.mjs는 바꾸지 않는다', () => {
     expect(failRetryLines([], NOW).join('\n')).toContain('### #344 일별 기기 퍼널')
@@ -400,5 +395,141 @@ describe('#344 보고 덩어리', () => {
     }).join('\n')
     expect(L).toContain('### #296 play_first_move 진단')
     expect(L).toContain('### #344 일별 기기 퍼널: 실패 (boom)')
+  })
+})
+
+// ── #312 QA 기기 제외(D-1209-11, 8·11회차) ───────────────────────────────────
+// 제외 단위 = 기기(blob5). 제외 창 = 코호트 전체(11-20~), 7일 아님. QA 태그 = landing tag-qa·tag-other(src 변경 전 `?ref=qa` 값).
+describe('#312 QA 기기 — 제외 집합', () => {
+  it('QA 태그 = tag-qa(src 변경 뒤)와 tag-other(그 전까지 ?ref=qa가 기록되는 값)', () => {
+    expect([...QA_LANDING_REFS].sort()).toEqual(['tag-other', 'tag-qa'])
+  })
+  it('코호트 안에 QA 태그 landing이 한 번이라도 있는 기기. 다른 유입·기기 id 없는 행·landing 밖 이벤트는 아니다', () => {
+    const rs = parseRows([
+      ev('landing', 'q', '2026-11-25T01:00:00Z', { ref: 'tag-qa', v: 1 }),
+      ev('landing', 'p', '2026-12-08T01:00:00Z', { ref: 'tag-other', v: 0 }),
+      ev('landing', 'p', '2026-12-09T01:00:00Z', { ref: 'direct', v: 1 }), // 같은 기기의 태그 없는 방문도 기기째 QA
+      ev('landing', 'b', '2026-12-08T01:00:00Z', { ref: 'tag-bluesky', v: 1 }),
+      ev('landing', 'r', '2026-12-08T01:00:00Z', { ref: 'ref-google', v: 0 }),
+      ev('landing', 'n', '2026-12-08T01:00:00Z', { ref: 'direct', v: 1 }),
+      ev('landing', '', '2026-12-08T01:00:00Z', { ref: 'tag-qa', v: 1 }), // 기기 id 없음 → 집합에 '' 없음
+      ev('daily_start', 'x', '2026-12-08T01:00:00Z', { ref: 'tag-qa' }), // landing이 아니면 태그가 아니다
+    ])
+    expect([...qaDevices(rs)].sort()).toEqual(['p', 'q'])
+  })
+  it('코호트 시작 경계: 11-19 23:59:59Z는 밖, 11-20 00:00:00Z는 안', () => {
+    const rs = parseRows([
+      ev('landing', 'before', '2026-11-19T23:59:59Z', { ref: 'tag-qa', v: 1 }),
+      ev('landing', 'edge', '2026-11-20T00:00:00Z', { ref: 'tag-other', v: 1 }),
+    ])
+    expect([...qaDevices(rs)]).toEqual(['edge'])
+  })
+  it('기기째 뺀다 — landing 행만이 아니라 그 기기의 daily_start·challenge_* 행도. 기기 id 없는 행은 남긴다', () => {
+    const rs = parseRows([
+      ev('landing', 'q', '2026-12-05T01:00:00Z', { ref: 'tag-qa', v: 1 }),
+      ev('daily_start', 'q', '2026-12-05T01:01:00Z', { ref: '1-9' }),
+      ev('challenge_start', 'q', '2026-12-05T01:02:00Z', { ref: '1-9' }),
+      ev('landing', 'a', '2026-12-05T01:00:00Z', { ref: 'direct', v: 1 }),
+      ev('puzzle_land', '', '2026-12-05T01:00:00Z', { ref: 'other' }),
+    ])
+    const kept = withoutDevices(rs, qaDevices(rs))
+    expect(kept.map((r) => `${r.e}:${r.d}`)).toEqual(['landing:a', 'puzzle_land:'])
+    expect(withoutDevices(rs, new Set())).toBe(rs)
+  })
+  it("지표 파일 한 줄: 'QA 제외 기기 n'과 태그별 기기 수·적용 범위·한계", () => {
+    const rs = parseRows([
+      ev('landing', 'q', '2026-11-25T01:00:00Z', { ref: 'tag-qa', v: 1 }),
+      ev('landing', 'p', '2026-12-08T01:00:00Z', { ref: 'tag-other', v: 0 }),
+      ev('landing', 'p', '2026-12-09T01:00:00Z', { ref: 'tag-other', v: 1 }),
+    ])
+    const line = qaLine(rs, qaDevices(rs))
+    expect(line).toMatch(/^- QA 제외 기기 2 /)
+    expect(line).toContain('코호트 11-20~ 전체')
+    expect(line).toContain('tag-qa 1 · tag-other 1')
+    expect(line).toContain('태그 없이 들어온 팀 기기는 못 잡음')
+    expect(qaLine([], new Set())).toMatch(/^- QA 제외 기기 0 /)
+  })
+})
+
+describe('#312 QA 기기 — 재방문·데일리 연속(failRetryLines)', () => {
+  const NOW = Date.parse('2026-12-09T12:00:00Z')
+  // q: 11-21에 ?ref=qa로 한 번(7일 창 밖), 12-05·06에 태그 없이 다시 옴 + 데일리 조회 2일 → 7일 창에서도 빠져야 한다(코호트 전체 창)
+  const rows = parseRows([
+    ev('landing', 'q', '2026-11-21T01:00:00Z', { ref: 'tag-other', v: 1 }),
+    ev('landing', 'q', '2026-12-05T01:00:00Z', { ref: 'direct', v: 1 }),
+    ev('daily_start', 'q', '2026-12-05T01:01:00Z', { ref: '1-9' }),
+    ev('landing', 'q', '2026-12-06T01:00:00Z', { ref: 'direct', v: 1 }),
+    ev('daily_start', 'q', '2026-12-06T01:01:00Z', { ref: '1-2' }),
+    ev('landing', 'a', '2026-12-05T02:00:00Z', { ref: 'direct', v: 1 }),
+    ev('daily_start', 'a', '2026-12-05T02:01:00Z', { ref: '1-9' }),
+  ])
+  const L = failRetryLines(rows, NOW)
+  const block = (name: string) => L.slice(L.indexOf(`**${name}**`) + 1, L.indexOf(`**${name}**`) + 7).join('\n')
+  it("'QA 제외 기기 n' 한 줄이 #300 덩어리에 나온다", () => {
+    expect(L.filter((l) => l.startsWith('- QA 제외 기기 '))).toHaveLength(1)
+    expect(L.join('\n')).toContain('- QA 제외 기기 1 ')
+  })
+  it('7일 창: 7일 전에 태그가 찍힌 QA 기기도 빠진다 — 재방문·데일리 연속', () => {
+    const b = block('7일')
+    expect(b).toContain('재방문(코호트 1기기): D1 0/1 (표본 부족)')
+    expect(b).toContain('2일 이상 0/1 (표본 부족)')
+    expect(b).toContain('연속(조회 2일 이상) 0/1 (표본 부족)')
+  })
+  it('누적 창도 같은 집합으로 뺀다', () => {
+    const b = block('누적 11-20~')
+    expect(b).toContain('재방문(코호트 1기기)')
+    expect(b).toContain('연속(조회 2일 이상) 0/1 (표본 부족)')
+  })
+  it('QA 기기만 있는 데이터: 코호트 0, 비율을 지어내지 않는다(NaN·Infinity 0)', () => {
+    const only = parseRows([
+      ev('landing', 'q', '2026-12-08T01:00:00Z', { ref: 'tag-qa', v: 1 }),
+      ev('daily_start', 'q', '2026-12-08T01:01:00Z', { ref: '1-9' }),
+      ev('daily_start', 'q', '2026-12-09T01:01:00Z', { ref: '1-2' }),
+    ])
+    const s = failRetryLines(only, NOW).join('\n')
+    expect(s).toContain('재방문(코호트 0기기): D1 0/0 (표본 부족)')
+    expect(s).toContain('연속(조회 2일 이상) 0/0 (표본 부족)')
+    expect(s).not.toMatch(/NaN|Infinity/)
+  })
+})
+
+describe('#312 QA 기기 — #344 퍼널 제외 전·후 두 판정', () => {
+  const NOW = Date.parse('2026-12-09T12:00:00Z')
+  // 기준선: 홈→보드 12/12. 비교: 홈 landing 19기기(보드 0) + QA 1기기 → 제외 전 N=20 '동선', 제외 후 N=19 '판정 불가'
+  const base = Array.from({ length: 12 }, (_, i) => flow(`b${i}`, '2026-12-04', ['home', 'fs', 'pl', 'cs'])).flat()
+  const cmp = Array.from({ length: 19 }, (_, i) => flow(`c${i}`, '2026-12-08', ['home', 'fs'])).flat()
+  const qa = [ev('landing', 'q0', '2026-11-22T01:00:00Z', { ref: 'tag-other', v: 1 }), ...flow('q0', '2026-12-08', ['home', 'fs'])]
+  it('QA 기기가 판정을 바꾸면 두 판정이 다르게 나온다', () => {
+    const L = funnelLines(parseRows([...base, ...cmp, ...qa]), NOW).join('\n')
+    expect(L).toContain('판정(D-1210-03, QA 제외 전): 동선')
+    expect(L).toContain('판정(D-1210-03, QA 제외 후 · 기기 1): 판정 불가 — 홈 landing 기기-일 19 < 20')
+    expect(L).toContain('제외 전과 다름')
+  })
+  it('퍼널 표·창 요약은 QA 제외 뒤 값이다', () => {
+    const L = funnelLines(parseRows([...base, ...cmp, ...qa]), NOW).join('\n')
+    expect(L).toContain('QA 제외 후')
+    expect(L).toContain('| 2026-12-08 | 19 | 19 | 0 | 19 |')
+    expect(L).toContain('| 2026-11-22 | 0 | 0 | 0 | 0 |') // QA 기기만 있던 날
+  })
+  it('QA 기기 0이면 두 판정이 같고 미적용이라 적지 않는다', () => {
+    const L = funnelLines(parseRows([...base, ...cmp, ...flow('c19', '2026-12-08', ['home', 'fs'])]), NOW).join('\n')
+    expect(L).toContain('판정(D-1210-03, QA 제외 전): 동선')
+    expect(L).toContain('판정(D-1210-03, QA 제외 후 · 기기 0): 동선')
+    expect(L).toContain('제외 전과 같음')
+    expect(L).not.toContain('미적용')
+  })
+  it('QA 기기만 있는 날: 그 날 줄은 0이고 판정 두 줄은 그대로 나온다', () => {
+    // puzzle_land 없는 Run → 제외 전 '계측', 제외 후에는 그 날이 비어 '판정 불가'
+    const L = funnelLines(parseRows([ev('landing', 'q', '2026-12-08T01:00:00Z', { ref: 'tag-qa', v: 1 }), ...flow('q', '2026-12-08', ['home', 'cs'])]), NOW).join('\n')
+    expect(L).toContain('| 2026-12-08 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0/0 (표본 부족) | 0/0 (표본 부족) |')
+    expect(L).toContain('판정(D-1210-03, QA 제외 전): 계측')
+    expect(L).toContain('판정(D-1210-03, QA 제외 후 · 기기 1): 판정 불가')
+    expect(L).not.toMatch(/NaN|Infinity/)
+  })
+  it('재론 트리거도 QA 기기를 뺀 데일리 조회로 센다', () => {
+    const many = Array.from({ length: 10 }, (_, i) => ev('daily_start', `k${i}`, '2026-12-08T01:00:00Z', { ref: '1-9' }))
+    const tagged = [ev('landing', 'k0', '2026-11-30T01:00:00Z', { ref: 'tag-qa', v: 1 })]
+    expect(funnelLines(parseRows(many), NOW).join('\n')).toContain('데일리 조회 기기 N=10(≥10) → 발동')
+    expect(funnelLines(parseRows([...many, ...tagged]), NOW).join('\n')).toContain('데일리 조회 기기 N=9(≥10) → 미발동')
   })
 })
