@@ -394,4 +394,11 @@ describe('#344 보고 덩어리', () => {
   it('지표 파일 덩어리(failRetryLines) 끝에 붙는다 — daily-metrics.mjs는 바꾸지 않는다', () => {
     expect(failRetryLines([], NOW).join('\n')).toContain('### #344 일별 기기 퍼널')
   })
+  it('퍼널이 실패해도 #296·#300 줄은 남고 실패 한 줄만 붙는다', () => {
+    const L = failRetryLines([], NOW, () => {
+      throw new Error('boom')
+    }).join('\n')
+    expect(L).toContain('### #296 play_first_move 진단')
+    expect(L).toContain('### #344 일별 기기 퍼널: 실패 (boom)')
+  })
 })

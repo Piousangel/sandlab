@@ -198,8 +198,9 @@ const dist = (o, name = (k) => k) => Object.entries(o).sort((a, b) => b[1] - a[1
  * 지표 파일에 찍을 #296·#300 덩어리. 창 둘: 7일(now-7d 뒤)과 누적(COHORT_SINCE~).
  * @param {ReturnType<typeof parseRows>} all
  * @param {number} now epoch ms
+ * @param {typeof funnelLines} [funnel] #344 덩어리(테스트에서 실패를 흉내 낼 때만 바꾼다)
  */
-export function failRetryLines(all, now) {
+export function failRetryLines(all, now, funnel = funnelLines) {
   const today = new Date(now).toISOString().slice(0, 10)
   const windows = [
     ['7일', all.filter((r) => r.t > now - 7 * DAY)],
@@ -240,8 +241,12 @@ export function failRetryLines(all, now) {
     L.push(`- 재방문(코호트 ${rv.cohort}기기): D1 ${ratio(rv.d1.n, rv.d1.N)} · D1–7 ${ratio(rv.d17.n, rv.d17.N)} · 2일 이상 ${ratio(rv.twoDays.n, rv.twoDays.N)}`)
     L.push(`- 데일리: 연속(조회 2일 이상) ${ratio(rv.dailyStreak.n, rv.dailyStreak.N)} · 데일리 표시 challenge_* ${weight(dly)}건(clear ${weight(dly.filter((r) => r.e === 'challenge_clear'))})${sampleTag(rv.dailyStreak.N) === '표본 부족' ? ' — 라이브로 판정 불가' : ''}`)
   }
-  // #344: daily-metrics.mjs를 바꾸지 않고(#312와 겹침 0) 같은 원본 행 덩어리 끝에 붙인다.
-  L.push('', ...funnelLines(all, now))
+  // #344: daily-metrics.mjs를 바꾸지 않고(#312와 겹침 0) 같은 원본 행 덩어리 끝에 붙인다. 퍼널이 실패해도 위 #296·#300 줄은 남긴다.
+  try {
+    L.push('', ...funnel(all, now))
+  } catch (e) {
+    L.push('', `### #344 일별 기기 퍼널: 실패 (${String(e?.message ?? e).split('\n')[0]})`)
+  }
   return L
 }
 
