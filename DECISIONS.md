@@ -2549,3 +2549,9 @@
 - 맥락: 데일리 D2 관문 1 r1·r2 미달(r2 B2 7.4·B3 6.2, #141·PR #144). 마감 12-02 13:30까지 스레드(ts 1796157579.192569)에 형식 맞는 답(`D-1202-01: <번호>`)이 없었다. 되돌릴 수 있고 high-risk가 아니라 SHIFT 8장대로 기본안을 진행한다.
 - 선택: 1 — B2 미니 병 방향으로 slice, '오늘 층 ≥ 지난 층 2배 두께'를 수치 수락 기준으로 고정. **실행은 /play 1-1~1-3 오너 10분 승인 뒤**(확산 금지 규칙) — 그 전에는 카드를 만들지 않는다.
 - 버린 안: 2 층 순서만(오늘 층 강조 없음 — 관문 미달 원인 그대로), 3 현 화면 + '왜 별' 한 줄(가장 작지만 D2 목표 미충족). 오너가 나중에 2·3으로 답하면 slice 카드 착수 전이라 비용 없이 바꾼다.
+
+## 2026-12-09 PR 가드 체크 정리: 취소됨·건너뜀·⚠️ 댓글 0 (오너 지시 "PR 경고 제거", 판정 그대로)
+- 맥락: `gh pr create --label review`가 opened+labeled를 동시에 보내 job 단위 `cancel-in-progress: true`가 앞 high-risk를 취소했고, overlap은 라벨 이벤트에서 `if:`로 건너뛰어 회색 체크가 남았다. overlap 겹침은 ⚠️ 코멘트였다. 리뷰 루틴 머지 조건 "겹침 없음"은 이제 `pr-guard.mjs overlap <p>` 출력(=체크 요약)으로 확인한다(review.md 6번).
+- 선택: pr-guard는 workflow 단위 concurrency·`cancel-in-progress: false`(차례로 돌고 마지막 실행이 최신 판정). overlap은 `pr-guard-overlap.yml`로 분리(파일이 바뀌는 이벤트만 트리거), 겹침은 체크 요약에 정보로 적고 예전 봇 경고 코멘트는 지운다. 가드 워크플로 경로 규칙을 `pr-guard*`·`render-guard*`로 넓혀 새 파일도 high-risk. 샌드랩은 render-guard도 같은 방식(render-guard-sync.yml 분리, 판정 로직·blind-freeze·PREVIEW_LOCK 그대로). 체크 이름은 그대로.
+- 버린 안: job `if:`로 라벨 거르기(건너뜀이 남는다), 무관 이벤트를 성공으로 끝내기(최신 판정이 아닌 초록이 남을 수 있다), concurrency 제거(늦게 끝난 옛 판정이 최신을 덮을 수 있다).
+- 운영: 동결 표식 재판정 수동 실행은 머지 뒤 `Actions > render-guard-sync > Run workflow`(`gh workflow run render-guard-sync.yml`). `.github/blind-freeze` 주석의 옛 위치("render-guard.yml render-sync")는 동결 파일이라 2-8 측정 창이 끝난 뒤 고친다.

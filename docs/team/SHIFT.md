@@ -47,13 +47,13 @@
 | 문서 | 가벼운 리뷰 1회 | CI 초록 |
 | 제품 | 독립 리뷰 1회(작성자≠검토자, 증거 먼저, 놓침·부족·과함) | CI 초록 + 지적 반영 |
 | `high-risk` | 독립 리뷰 2회 + 재현 | CI 초록 + `team-2review` 라벨(오너가 직접 붙이는 `owner-ok`도 유효). 오너 대신 **팀 내부 2중 리뷰**(D-1124-02): ① 리뷰 루틴 본인 ② 리뷰 루틴이 띄운, 작성 세션과 다른 `reviewer` 서브에이전트(관점을 다르게 — 예: 데이터·되돌리기 / 화면·성능). 둘을 각각 `gh pr comment`로 남긴 뒤 **리뷰 루틴이** `team-2review`를 붙이고 squash 머지한다. 작업 루틴은 `team-2review`·`owner-ok`를 붙이지 않고, 리뷰 뒤 새 커밋이 오면 라벨을 떼고 재리뷰한다. 배포 설정·D1 경로(`deploy*.yml`·`wrangler.jsonc`·`db/`·`migrations/`·`schema.sql`)도 팀이 머지한다(D-1125-01). 머지가 곧 운영 반영이므로 추가 조건: 두 리뷰 중 하나는 '운영 데이터·되돌리기' 관점, 마이그레이션은 추가 전용·멱등, PR 본문에 되돌리는 SQL·명령, 머지 직후 라이브·Actions 로그 확인. 같은 계정이라 '승인 리뷰 2개'는 쓰지 못한다 |
-기록 PR(open.json·log·회고만)은 CI 초록이면 작성 루틴이 머지해도 된다(문서 등급 예외). `high-risk` 경로(`pr-guard` Action이 라벨을 붙인다): PR 가드 자체(`scripts/checks/pr-guard.mjs`·`pr-guard.yml`)·저장 형식(localStorage 키)·D1 schema/migrations·`wrangler.jsonc`·slug/레벨 id 목록·`.claude/`(인계 폴더 제외)·`scripts/hooks/`·`deploy.yml`. 그 밖에 공유 URL·광고 위치·점수 체계도 고위험이다. 애매하면 결정 요청.
+기록 PR(open.json·log·회고만)은 CI 초록이면 작성 루틴이 머지해도 된다(문서 등급 예외). `high-risk` 경로(`pr-guard` Action이 라벨을 붙인다): PR 가드 자체(`scripts/checks/pr-guard.mjs`·`pr-guard*.yml`)·저장 형식(localStorage 키)·D1 schema/migrations·`wrangler.jsonc`·slug/레벨 id 목록·`.claude/`(인계 폴더 제외)·`scripts/hooks/`·`deploy.yml`. 그 밖에 공유 URL·광고 위치·점수 체계도 고위험이다. 애매하면 결정 요청.
 - PR 첫 줄 = '그럴듯하지만 틀린 결과'를 떨어뜨리는 통과/실패 검사. 리뷰가 보고한 버그는 재현된 것만 고친다. 교정은 문장보다 검사로(린트·테스트·CI) — 같은 지적 두 번째면 검사로 올린다.
 
 ## 5. 검증·로그
 - 머지 전 `pnpm verify` 하나(CLAUDE.md). PR CI 초록이 머지 조건. 직접 배포 금지(hook이 막는다).
 - 긴 출력은 잘라 읽는다: `pnpm verify 2>&1 | tail -n 80`, `gh run view <id> --log-failed | tail -n 80`.
-- 열린 PR 간 같은 **코드** 파일을 바꾸면 CI(`pr-guard`)가 경고 코멘트를 단다 — 이어받거나 다른 카드를 고른다. 기록 파일(인계·DECISIONS·log 등 문서)은 겹침으로 치지 않는다(충돌은 merge 커밋으로 양쪽 보존).
+- 열린 PR 간 같은 **코드** 파일을 바꾸면 `overlap` 체크 요약에 적힌다 — 이어받거나 다른 카드를 고른다. 기록 파일(인계·DECISIONS·log 등 문서)은 겹침으로 치지 않는다(충돌은 merge 커밋으로 양쪽 보존).
 
 ## 6. 기록은 3곳만
 1. **인계**(현재분 덮어쓰기, ≤10KB): 지금 상태·열린 PR·다음 할 일·현재 유효한 함정. 끝난 일은 지운다(이력은 git·`docs/archive/`).
