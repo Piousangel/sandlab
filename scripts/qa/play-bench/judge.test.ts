@@ -29,6 +29,17 @@ describe('play-bench judge (D-1210-01)', () => {
     expect(judge([run(16.7, 25)], [run(16.7, 28.2)]).pass).toBe(false)
     expect(judge([run(16.7, 25)], [run(16.7, 28)]).pass).toBe(true)
   })
+  it('경계값: p95 차 정확히 +1.0ms·p95 정확히 17.5ms·점유율 차 정확히 +3.0%p는 PASS', () => {
+    const j = judge([run(16.5, 25)], [run(17.5, 28)])
+    expect([j.dP95, j.B.p95, j.dOcc]).toEqual([1, 17.5, 3])
+    expect(j.checks.map((c) => c.ok)).toEqual([true, true, true, true])
+    expect(judge([run(16.5, 25)], [run(17.6, 28)]).checks.map((c) => c.ok)).toEqual([false, false, true, true])
+  })
+  it('A가 B보다 무거우면(음수 차) PASS — 판정은 B가 더 나빠진 쪽만 본다', () => {
+    expect(judge([run(19, 40)], [run(16.7, 25)]).pass).toBe(true) // p95 −2.3ms·점유율 −15%p 개선
+    expect(judge([run(19, 40)], [run(16.7, 25)]).dP95).toBe(-2.3)
+    expect(judge([run(16.7, 25)], [run(17.4, 40)]).pass).toBe(false)
+  })
   it('50ms+ 프레임은 한 회차에만 1개여도 FAIL(중앙값이 아니라 합)', () => {
     const j = judge(base, [run(16.7, 25.3), run(16.8, 26.1, 1), run(16.7, 24.9)])
     expect(j.B.long).toBe(1)
@@ -49,6 +60,16 @@ describe('포화', () => {
 })
 
 describe('frameStats', () => {
+  it('50ms 정확히는 긴 프레임이 아니다(D-1210-01 "50ms 넘는"), 50.1ms는 긴 프레임', () => {
+    expect(frameStats([0, 16.7, 66.7]).long).toBe(0)
+    expect(frameStats([0, 16.7, 66.8]).long).toBe(1)
+  })
+  it('프레임이 없으면 0프레임·p95 NaN(판정에서 PASS로 새지 않음)', () => {
+    const s = frameStats([5])
+    expect(s.frames).toBe(0)
+    expect(Number.isNaN(s.p95)).toBe(true)
+    expect(judge([run(16.7, 25)], [{ ...run(16.7, 25), p95: s.p95 }]).pass).toBe(false)
+  })
   it('rAF 시각 → p95·fps·50ms+', () => {
     const t = [0]
     for (let i = 0; i < 99; i++) t.push(t.at(-1)! + 16.7)
