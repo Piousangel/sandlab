@@ -13,7 +13,7 @@
  */
 
 import { devicesSql, firstPourSql, northStarLines, TOUCH_EVENTS } from './north-star.mjs'
-import { dailyViewLine, eventsLine, FIRST_RUN_LINE } from './metrics-report.mjs'
+import { COHORT_SINCE, dailyViewLine, eventsLine, failRetryLines, FIRST_RUN_LINE, parseRows, rawEventsSql } from './metrics-report.mjs'
 
 /** 측정 PR(익명 기기 id·first_stroke) prod 배포일(UTC). 이 날 전 이벤트엔 기기 id가 없다. */
 const MEASURE_SINCE = '2026-11-20'
@@ -143,6 +143,14 @@ try {
       console.log(dailyViewLine(dailyView))
     } catch (e) {
       console.log(`\n북극성: 실패 (${String(e.message).split('\n')[0]})`) // 위 이벤트 표는 이미 찍혔다
+    }
+    // #296 진단·#300 실패·재시도 보고(D-1209-03·05·11): 누적 창(11-20~) 원본 행을 SELECT 한 번으로 읽어 JS에서 센다.
+    try {
+      const rows = parseRows(await ae(rawEventsSql(Math.ceil((now - Date.parse(COHORT_SINCE)) / DAY) + 1)))
+      console.log(`\n## 실패·재시도 보고 (#296·#300, AE 원본 ${rows.length}행)\n`)
+      for (const line of failRetryLines(rows, now)) console.log(line)
+    } catch (e) {
+      console.log(`\n실패·재시도 보고: 실패 (${String(e.message).split('\n')[0]})`)
     }
   }
 } catch (e) {
