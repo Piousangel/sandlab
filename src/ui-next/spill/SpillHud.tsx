@@ -377,6 +377,8 @@ export function Frame(p: SpillFrameProps) {
   const frameLeft = (l.stageW - frameW) / 2
   const cardW = desk ? Math.min(CARD_MAX, Math.floor(frameLeft - CARD_GAP - CARD_EDGE)) : 0
   const card = cardW >= CARD_MIN
+  // 카드가 들어가지 않는 데스크톱(900~1279 일부, 창 높이에 따라 ~1352) = 헤더 칩 모드
+  const chips = desk && !card
   // 카드가 있는 폭(1366·1440)은 메시지 판·Hint를 레벨 카드 머리로(D-1203-11 수정 1회 — 보드 아래 판·꼬리표가 겹겹이 쌓여 산만했다). 보드 아래 띠는 비워 둔다
   const hintAt: 'plate' | 'side' | 'line' | 'card' | null = !hint ? null : desk ? (card ? 'card' : band.lines === 2 ? 'plate' : 'side') : 'line'
   const phase = p.stars.phase
@@ -419,10 +421,11 @@ export function Frame(p: SpillFrameProps) {
           // 모바일은 헤더, 데스크톱은 옆 패널 맨 위(헤더 줄은 목표·별 칩으로 가득 — 1366에서 겹쳤다, 리뷰)
           action={p.onWatch && !desk ? <WatchSolution onWatch={p.onWatch} /> : null}
         >
-          {desk && !card && (
+          {chips && (
+            // 헤더 칩(#288, D-1209-04): 이름 없는 칩(390과 같은 규칙 — 목표 1개면 이름) — 별 묶음은 진행 줄 오른쪽으로(아래).
+            // 900~1300폭에서 이름 칩 + 별이 제목·소리·메뉴를 덮었다(900 1-3 제목 108px, 별이 메뉴 44px — 클릭 가로챔)
             <div className="sl-sp-strip">
-              <GoalStrip goals={p.goals} gems={p.gems} named />
-              <StarConds conds={conds} />
+              <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} />
             </div>
           )}
         </SpillHeader>
@@ -484,6 +487,8 @@ export function Frame(p: SpillFrameProps) {
                 {p.message?.text}
               </span>
             </div>
+            {/* 헤더 칩 모드의 별 묶음(#288) — 진행 줄 'Par …' 바로 오른쪽(24 줄 안, 아이콘만). 결과 판이 뜨면 자리만 남긴다 */}
+            {chips && <StarConds conds={conds} hidden={p.toolsHidden} />}
             {hintAt === 'line' && hint}
           </div>
           {/* 받침(plinth) 위 도구 트레이 — 1440에서 폭 = 보드 액자 폭 */}
