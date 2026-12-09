@@ -35,5 +35,7 @@ export const LIGHTHOUSE_BIN = join(DIR, 'node_modules/.bin/lighthouse')
 /** 헤드리스 크로미움 + 맥 Metal WebGPU(P6 확인: 캔버스 표시까지 된다). 리눅스면 QA_GPU_ARGS로 swiftshader 인자를 준다. */
 export function launch(extra = []) {
   const gpu = process.env.QA_GPU_ARGS ? process.env.QA_GPU_ARGS.split(' ') : ['--enable-unsafe-webgpu', '--use-angle=metal']
-  return chromium.launch({ headless: true, args: [...gpu, ...extra] })
+  // QA_CHROMIUM: 고정 playwright 버전과 맞는 브라우저가 없을 때(클라우드 컨테이너 /opt/pw-browsers/chromium 등) 실행 파일 경로
+  const executablePath = process.env.QA_CHROMIUM || undefined
+  return chromium.launch({ headless: true, executablePath, args: [...gpu, ...extra, ...(executablePath ? ['--no-sandbox'] : [])] })
 }
