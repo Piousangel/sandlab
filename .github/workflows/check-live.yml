@@ -1,4 +1,5 @@
-# 라이브 매일 점검(카드 #230, D-1203-06·D-1204-02 조건 4). 'T 다음 날부터 7회 연속 success'의 증거는 `gh run list -w check-live.yml`이다.
+# 라이브 매일 점검(카드 #230, D-1203-06·D-1204-02 조건 4). 증거는 'T 다음 날부터 KST 날짜 7일 연속'(#284) — `gh run list -w check-live.yml`을
+# scripts/checks/live-streak.mjs가 KST 날짜로 묶어 센다(schedule run만, 수동·cancelled 제외, 빠진 날·실패한 날은 0부터).
 # ① main 빌드: build:prod → verify-ads → check:thin --json(기준일 T 판정 재료, 아티팩트로 남긴다)
 # ② 라이브: pnpm check:live — sitemap 전 URL을 GET으로(동시 ≤4·지연·재시도 1회·일반 봇 UA·/api·/s 0) 점검. 결과는 run 요약 표 + 아티팩트 JSON.
 #    직전에 끝난 run의 JSON과 비교해 `<main>` 텍스트가 바뀐 URL 수·URL 증감을 표에 적는다(T 후보 판정).
@@ -6,8 +7,11 @@
 name: check-live
 on:
   schedule:
-    # GitHub 예약 실행은 몇 시간씩 늦을 수 있다. 하루 1회면 충분하다(늦어도 그날 안에 돈다). 07:23 KST.
+    # GitHub 예약 실행은 몇 시간씩 늦고(실측 +5h~+9h24m) 빠지기도 한다 — 12-09 06:50Z 성공 뒤 12-10(KST) 예약 run이 14:54 KST까지 0.
+    # 하루라도 빠지면 조건 ④ KST 7일 연속이 0부터 다시라서, 같은 KST 날짜 안에 백업을 하나 더 둔다(#284, D-1206-02·D-1210-11).
+    # 둘 다 돌면 그날은 1일로 센다(scripts/checks/live-streak.mjs). 07:23 KST + 백업 11:23 KST.
     - cron: '23 22 * * *'
+    - cron: '23 2 * * *'
   workflow_dispatch:
     inputs:
       strict:
@@ -65,6 +69,16 @@ jobs:
           --json check-live-out/check-live.json
           --summary check-live-out/summary.md
           ${{ inputs.strict && '--strict' || '' }}
+      - name: KST 날짜 연속 일수(조건 ④, 보고 — 이 run은 아직 안 끝나 빠진다)
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # 집계 시작 = T+1(KST). T=12-14(D-1210-11). T가 밀리면 이 값을 같이 밀어 올린다.
+          STREAK_FROM: '2026-12-15'
+        run: |
+          mkdir -p check-live-out
+          gh run list -R "$GITHUB_REPOSITORY" -w check-live.yml -L 200 --json event,status,conclusion,createdAt,databaseId > check-live-out/runs.json
+          node scripts/checks/live-streak.mjs --runs check-live-out/runs.json --from "$STREAK_FROM" --summary check-live-out/streak.md
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
