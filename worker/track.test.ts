@@ -48,8 +48,24 @@ describe('parseTrack — S1 계측(gpu_unsupported · puzzle_land · share_click
     expect(parseTrack({ event: 'gpu_unsupported', ref: 'chrome' })).toBeNull()
     expect(parseTrack({ event: 'puzzle_land', ref: 'Mozilla/5.0 KAKAOTALK' })).toBeNull()
   })
+  it('#301 hint_shown·watch_start: 레벨 id(ref) + 값, ref 없으면 거부', () => {
+    expect(parseTrack({ event: 'hint_shown', ref: '1-3', value: 1 })).toEqual({ event: 'hint_shown', ref: '1-3', value: 1 })
+    expect(parseTrack({ event: 'watch_start', ref: '2-5' })).toEqual({ event: 'watch_start', ref: '2-5', value: 0 })
+    expect(parseTrack({ event: 'hint_shown' })).toBeNull()
+    expect(parseTrack({ event: 'watch_start', ref: 'Bad Ref' })).toBeNull()
+  })
+  it('#301 challenge_clear x = [moves, par] 작은 정수 2개만 싣고, 틀리면 x만 버린다(이벤트는 받는다)', () => {
+    expect(parseTrack({ event: 'challenge_clear', ref: '1-3', value: 900, x: [4, 3] })).toEqual({ event: 'challenge_clear', ref: '1-3', value: 900, extra: [4, 3] })
+    for (const x of [[4], [4, 3, 1], [4.5, 3], [-1, 3], [4, 10000], ['4', 3], 'x', null]) {
+      expect(parseTrack({ event: 'challenge_clear', ref: '1-3', value: 900, x })).toEqual({ event: 'challenge_clear', ref: '1-3', value: 900 })
+    }
+    // 다른 이벤트의 x는 계속 버린다 — challenge_fail만 3개, challenge_clear만 2개
+    expect(parseTrack({ event: 'challenge_start', ref: '1-3', x: [4, 3] })).toEqual({ event: 'challenge_start', ref: '1-3', value: 0 })
+    expect(parseTrack({ event: 'challenge_fail', ref: '1-3', x: [4, 3] })).toEqual({ event: 'challenge_fail', ref: '1-3', value: 0 })
+    expect(parseTrack({ event: 'challenge_fail', ref: '1-3', x: [1, 2, 5] })?.extra).toEqual([1, 2, 5])
+  })
   it('share_click은 정해진 공유 지점만 ref로 허용', () => {
-    for (const s of ['sandbox-link', 'sandbox-copy', 'sandbox-share', 'daily']) {
+    for (const s of ['sandbox-link', 'sandbox-copy', 'sandbox-share', 'daily', 'level']) {
       expect(parseTrack({ event: 'share_click', ref: s })).toEqual({ event: 'share_click', ref: s, value: 0 })
     }
     expect(parseTrack({ event: 'share_click' })).toBeNull()

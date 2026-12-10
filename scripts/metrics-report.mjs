@@ -72,6 +72,13 @@ export function parseFailX(x) {
   return ns[0] >= 1 ? ns : null // double3~5가 없으면 0,0,0 — 덧붙임 없음
 }
 
+/** challenge_clear 덧붙임 x = [moves, par](#301). 둘 다 1~9999 정수가 아니면 null — double3~4가 없으면 0,0(덧붙임 없음). */
+export function parseClearX(x) {
+  if (!Array.isArray(x) || x.length !== 2) return null
+  const ns = x.map((v) => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v))
+  return ns.every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 9999) ? ns : null
+}
+
 const toMs = (t) => (typeof t === 'number' ? t : Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t.replace(' ', 'T') : `${t.replace(' ', 'T')}Z`))
 
 /**
@@ -90,7 +97,7 @@ export function parseRows(rows) {
       day: new Date(t).toISOString().slice(0, 10),
       v: Number(r.v) || 0, // double2: landing 1=홈·0=그 밖, gpu_unsupported 0=홈 샌드박스·1=퍼즐(#344)
       w: Number(r.w) || 1,
-      x: r.e === 'challenge_fail' ? parseFailX([r.x1, r.x2, r.x3]) : null,
+      x: r.e === 'challenge_fail' ? parseFailX([r.x1, r.x2, r.x3]) : r.e === 'challenge_clear' ? parseClearX([r.x1, r.x2]) : null,
       daily: false,
     }
   })
@@ -117,6 +124,16 @@ export function diagnoseFirstMove(rows, since) {
   const verdict =
     C.size === 0 ? '판정 불가(클리어 기기 0)' : gap >= 1 ? `결함 — 클리어 기기 ${C.size} 중 첫 수 기록 없음 ${gap}` : `표본 부족 — 차집합 0(클리어 기기 ${C.size})`
   return { clearDevices: C.size, firstMoveDevices: F.size, gap, gapClears, noDevice, verdict }
+}
+
+/** #301: 자동 힌트 노출·Watch 시작(건수·기기)과 Par 달성(x 있는 클리어 중 moves ≤ par, 가중치). 클라이언트 발화 전에는 0이 정상. */
+export function hintParLine(rows) {
+  const hint = rows.filter((r) => r.e === 'hint_shown')
+  const watch = rows.filter((r) => r.e === 'watch_start')
+  const clears = rows.filter((r) => r.e === 'challenge_clear')
+  const withX = clears.filter((r) => r.x)
+  const par = withX.filter((r) => r.x[0] <= r.x[1])
+  return `- 힌트·Watch·Par(#301): hint_shown ${weight(hint)}건(기기 ${devicesOf(hint).size}) · watch_start ${weight(watch)}건(기기 ${devicesOf(watch).size}) · challenge_clear ${weight(clears)}건 중 x 있음 ${weight(withX)} · Par 달성(moves ≤ par) ${ratio(weight(par), weight(withX))}`
 }
 
 /** 일별 이벤트 수(가중치) 표. */
@@ -249,6 +266,7 @@ export function failRetryLines(all, now, funnel = funnelLines) {
     L.push(`- challenge_start: Run ${runs}회 · 고유 기기 ${starters}`)
     L.push(`- 재방문(코호트 ${rv.cohort}기기): D1 ${ratio(rv.d1.n, rv.d1.N)} · D1–7 ${ratio(rv.d17.n, rv.d17.N)} · 2일 이상 ${ratio(rv.twoDays.n, rv.twoDays.N)}`)
     L.push(`- 데일리: 연속(조회 2일 이상) ${ratio(rv.dailyStreak.n, rv.dailyStreak.N)} · 데일리 표시 challenge_* ${weight(dly)}건(clear ${weight(dly.filter((r) => r.e === 'challenge_clear'))})${sampleTag(rv.dailyStreak.N) === '표본 부족' ? ' — 라이브로 판정 불가' : ''}`)
+    L.push(hintParLine(lv)) // #301 — 창 덩어리 끝(위 6줄 순서 불변)
   }
   // #344: daily-metrics.mjs를 바꾸지 않고(#312와 겹침 0) 같은 원본 행 덩어리 끝에 붙인다. 퍼널이 실패해도 위 #296·#300 줄은 남긴다.
   try {
