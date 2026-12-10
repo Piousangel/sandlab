@@ -1,6 +1,7 @@
 // check-live KST 날짜 연속 일수(#284 1번, D-1206-02·D-1210-11 조건 ④) 경계 테스트.
 // 규칙: run의 KST 날짜(createdAt + 9h)로 묶는다. 그 날 schedule run이 ≥1 success이고 실패 0이면 그날 ok.
 // run 없는 날·실패한 날은 0부터. 수동 실행(workflow_dispatch 등)·cancelled·끝나지 않은 run은 세지 않는다. 오늘은 끝나지 않았으니 run이 없으면 보류.
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { kstDate, liveStreak, rehearsalFrom, shiftDate, toMarkdown } from './live-streak.mjs'
 
@@ -190,5 +191,55 @@ describe('toMarkdown', () => {
   })
   it('제목을 바꿀 수 있다(리허설)', () => {
     expect(toMarkdown(liveStreak([], { from: FROM, now: NOW }), '리허설')).toMatch(/^## 리허설\n/)
+  })
+})
+
+// #377(D-1210-12): 예약 지연 관측 최대 +13h22m(difficulty-nightly 17:47Z → 12-10 07:09Z).
+// 백업이 이만큼 늦어도 원래 KST 날짜 안에 돌아야 그날이 0회가 되지 않는다. 옛 백업 `23 2`(11:23 KST)는 넘어가고 `23 15`(00:23 KST)는 남는다.
+const MAX_DELAY_MS = (13 * 60 + 22) * 60_000
+/** cron 'M H * * *'(UTC)이 KST 날짜 day에 트리거되는 시각(ms) */
+const cronAtKst = (cron, day) => {
+  const m = /^(\d+) (\d+) \* \* \*$/.exec(cron)
+  if (!m) throw new Error(`매일 고정 시각 cron이 아니다: ${cron}`)
+  const [min, hourUtc] = [Number(m[1]), Number(m[2])]
+  return Date.parse(`${day}T00:00:00+09:00`) + ((hourUtc + 9) % 24) * 3_600_000 + min * 60_000
+}
+const delayed = (cron, day, ms = MAX_DELAY_MS) => new Date(cronAtKst(cron, day) + ms).toISOString()
+/** check-live.yml의 schedule cron 목록(워크플로 파일을 직접 읽는다 — 숫자가 되돌아가면 여기서 빨강) */
+const workflowCrons = () =>
+  [...readFileSync(new URL('../../.github/workflows/check-live.yml', import.meta.url), 'utf8').matchAll(/^\s*- cron: '([^']+)'/gm)].map((m) => m[1])
+
+describe('백업 cron 00:23 KST — 지연 +13h22m에도 같은 KST 날짜(#377)', () => {
+  it('cron 시각 환산: 23 22 → 07:23 KST, 23 15 → 00:23 KST, 23 2 → 11:23 KST', () => {
+    expect(new Date(cronAtKst('23 22 * * *', '2026-12-16')).toISOString()).toBe('2026-12-15T22:23:00.000Z')
+    expect(new Date(cronAtKst('23 15 * * *', '2026-12-16')).toISOString()).toBe('2026-12-15T15:23:00.000Z')
+    expect(new Date(cronAtKst('23 2 * * *', '2026-12-16')).toISOString()).toBe('2026-12-16T02:23:00.000Z')
+  })
+
+  it('00:23 KST run(+13h22m 지연) + 07:23 KST run = 같은 날 1일', () => {
+    const backup = delayed('23 15 * * *', '2026-12-16') // 12-16 13:45 KST
+    const main = new Date(cronAtKst('23 22 * * *', '2026-12-16')).toISOString() // 12-16 07:23 KST
+    expect(kstDate(backup)).toBe('2026-12-16')
+    const s = liveStreak([run(main), run(backup)], { from: '2026-12-16', now: new Date('2026-12-17T03:00:00Z') })
+    expect(s.days[0]).toEqual({ date: '2026-12-16', success: 2, failure: 0, state: 'ok' })
+    expect(s.streak).toBe(1)
+  })
+
+  it('오답 대조: 옛 백업 23 2(11:23 KST)는 +13h22m이면 다음 날 00:45 KST로 넘어가 그날 0회', () => {
+    const late = delayed('23 2 * * *', '2026-12-16')
+    expect(kstDate(late)).toBe('2026-12-17')
+    // 07:23 KST 예약이 빠진 날, 백업만 믿으면 12-16은 빈 날 → 0부터 다시
+    const s = liveStreak([run(late)], { from: '2026-12-16', now: new Date('2026-12-17T12:00:00Z') })
+    expect(s.days[0]).toEqual({ date: '2026-12-16', success: 0, failure: 0, state: 'none' })
+    // 새 백업이면 같은 상황에서 12-16이 ok
+    expect(liveStreak([run(delayed('23 15 * * *', '2026-12-16'))], { from: '2026-12-16', now: new Date('2026-12-17T12:00:00Z') }).days[0].state).toBe('ok')
+  })
+
+  it('check-live.yml: 07:23 KST(23 22)는 그대로, 백업은 23 15 — 모든 cron이 +13h22m 늦어도 원래 KST 날짜 안', () => {
+    const crons = workflowCrons()
+    expect(crons).toEqual(['23 22 * * *', '23 15 * * *'])
+    for (const c of crons) {
+      for (const day of ['2026-12-15', '2026-12-21', '2026-12-31']) expect(kstDate(delayed(c, day)), `${c} @ ${day}`).toBe(day)
+    }
   })
 })
