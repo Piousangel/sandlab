@@ -1,7 +1,7 @@
 /**
  * check-live KST 날짜 연속 일수(#284 1번, D-1206-02 범위 1·D-1210-11 조건 ④).
  *
- * 왜: GitHub 예약 실행은 몇 시간씩 늦고(실측 +5h~+9h24m) 가끔 빠진다(12-09 06:50Z 성공 뒤 12-10 KST 예약 run 없음).
+ * 왜: GitHub 예약 실행은 몇 시간씩 늦고(실측 +4h57m~+9h24m) 가끔 빠진다(12-09 06:50Z 성공 뒤 12-10 KST 예약 run 없음).
  * UTC 날짜로 세면 22:23Z 예약이 다음 날로 넘어가 같은 날이 둘로 갈리거나 비고, '7회 연속'은 하루 2회 실행에서 뜻이 흐려진다.
  * 그래서 run 횟수가 아니라 **KST 날짜**로 센다.
  *
@@ -14,7 +14,7 @@
  *  - 오늘(now의 KST 날짜)은 아직 끝나지 않았다 — 센 run이 없으면 보류(리셋하지 않음), 실패가 있으면 0.
  *
  * 실행: node scripts/checks/live-streak.mjs --runs runs.json [--from 2026-12-15] [--need 7] [--summary out.md]
- *   runs.json = `gh run list -w check-live.yml -L 200 --json event,status,conclusion,createdAt` 출력.
+ *   runs.json = `gh run list -w check-live.yml -L 200 --json event,status,conclusion,createdAt,databaseId` 출력.
  *   보고만 한다(exit 0). 입력이 깨졌으면 exit 2.
  */
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
@@ -66,6 +66,12 @@ export function liveStreak(runs, { from, now = new Date(), need = 7 } = {}) {
   return { from: start ?? null, today, need, streak, met: streak >= need, days }
 }
 
+/** 집계 시작 전(today < from)이면 리허설 창 시작일 = 오늘 포함 최근 need일의 첫날, 아니면 null(리허설 없음) */
+export function rehearsalFrom(today, from, need = 7) {
+  if (!from || today >= from) return null
+  return shiftDate(today, 1 - need)
+}
+
 /** 결과 → run 요약용 마크다운 */
 export function toMarkdown(s, title = `check-live KST 연속 일수 ${s.streak}/${s.need}${s.met ? ' — 충족' : ''}`) {
   const lines = [
@@ -95,8 +101,9 @@ function main() {
   const s = liveStreak(runs, { from, need })
   let md = toMarkdown(s)
   // 집계 시작 전(T 이전)에는 최근 need일을 리허설로 같이 찍는다 — 장치가 도는지 보는 용도, 조건 ④에는 세지 않는다
-  if (from && s.today < from) {
-    const pre = liveStreak(runs, { from: shiftDate(s.today, 1 - need), need })
+  const rf = rehearsalFrom(s.today, from, need)
+  if (rf) {
+    const pre = liveStreak(runs, { from: rf, need })
     md += '\n' + toMarkdown(pre, `리허설(집계 전 — 조건 ④에 세지 않음) 최근 ${need}일 연속 ${pre.streak}`)
   }
   process.stdout.write(md)

@@ -7,7 +7,7 @@
 name: check-live
 on:
   schedule:
-    # GitHub 예약 실행은 몇 시간씩 늦고(실측 +5h~+9h24m) 빠지기도 한다 — 12-09 06:50Z 성공 뒤 12-10(KST) 예약 run이 14:54 KST까지 0.
+    # GitHub 예약 실행은 몇 시간씩 늦고(실측 +4h57m~+9h24m) 빠지기도 한다 — 12-09 06:50Z 성공 뒤 12-10(KST) 예약 run이 14:54 KST까지 0.
     # 하루라도 빠지면 조건 ④ KST 7일 연속이 0부터 다시라서, 같은 KST 날짜 안에 백업을 하나 더 둔다(#284, D-1206-02·D-1210-11).
     # 둘 다 돌면 그날은 1일로 센다(scripts/checks/live-streak.mjs). 07:23 KST + 백업 11:23 KST.
     - cron: '23 22 * * *'
@@ -71,9 +71,12 @@ jobs:
           ${{ inputs.strict && '--strict' || '' }}
       - name: KST 날짜 연속 일수(조건 ④, 보고 — 이 run은 아직 안 끝나 빠진다)
         if: ${{ !cancelled() }}
+        # 보고 단계다. 여기서 실패(gh API 오류·입력 깨짐)해도 run을 실패시키지 않는다 — 실패시키면 측정 장치가 7일 기록을 스스로 깬다(#373 리뷰)
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          # 집계 시작 = T+1(KST). T=12-14(D-1210-11). T가 밀리면 이 값을 같이 밀어 올린다.
+          # 집계 시작 = T+1(KST). T=12-14(D-1210-11). T가 밀리면 1줄 PR로 같이 민다. 이 값은 요약 표시에만 쓰여 늦게 바뀌어도 run 기록은 오염되지 않는다
+          # — 12-21 보고는 `gh run list` 출력을 `live-streak.mjs --from <T+1>`로 다시 센 값을 인용한다.
           STREAK_FROM: '2026-12-15'
         run: |
           mkdir -p check-live-out

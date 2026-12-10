@@ -2,7 +2,7 @@
 // 규칙: run의 KST 날짜(createdAt + 9h)로 묶는다. 그 날 schedule run이 ≥1 success이고 실패 0이면 그날 ok.
 // run 없는 날·실패한 날은 0부터. 수동 실행(workflow_dispatch 등)·cancelled·끝나지 않은 run은 세지 않는다. 오늘은 끝나지 않았으니 run이 없으면 보류.
 import { describe, expect, it } from 'vitest'
-import { kstDate, liveStreak, shiftDate, toMarkdown } from './live-streak.mjs'
+import { kstDate, liveStreak, rehearsalFrom, shiftDate, toMarkdown } from './live-streak.mjs'
 
 const run = (createdAt, conclusion = 'success', event = 'schedule', status = 'completed') => ({ createdAt, conclusion, event, status })
 // 7일 창 12-15~12-21(T=12-14, D-1210-11). now는 12-21 21:00 KST
@@ -100,6 +100,12 @@ describe('liveStreak — 7일 연속', () => {
     expect(s.streak).toBe(7)
   })
 
+  it('skipped run도 빼고(실패 아님) 빠진 날을 메우지 못한다', () => {
+    expect(liveStreak([...week(), run('2026-12-19T02:23:00Z', 'skipped')], { from: FROM, now: NOW }).streak).toBe(7)
+    const only = [...week().filter((r) => kstDate(r.createdAt) !== '2026-12-19'), run('2026-12-19T02:23:00Z', 'skipped')]
+    expect(liveStreak(only, { from: FROM, now: NOW }).days.find((d) => d.date === '2026-12-19')?.state).toBe('none')
+  })
+
   it('cancelled run은 빼고(실패 아님), cancelled만 있는 날은 빠진 날', () => {
     const runs = [...week(), run('2026-12-20T02:23:00Z', 'cancelled')]
     expect(liveStreak(runs, { from: FROM, now: NOW }).streak).toBe(7)
@@ -159,6 +165,20 @@ describe('liveStreak — 7일 연속', () => {
 
   it('need를 바꿀 수 있다(기본 7)', () => {
     expect(liveStreak(week(), { from: FROM, now: NOW, need: 8 }).met).toBe(false)
+  })
+})
+
+describe('rehearsalFrom — 집계 전 리허설 창(12-13·12-14 리허설 경로)', () => {
+  it('집계 시작 전이면 오늘 포함 최근 7일의 첫날', () => {
+    expect(rehearsalFrom('2026-12-13', FROM)).toBe('2026-12-07')
+    expect(rehearsalFrom('2026-12-14', FROM)).toBe('2026-12-08')
+    const pre = liveStreak([], { from: rehearsalFrom('2026-12-14', FROM) ?? undefined, now: new Date('2026-12-14T05:00:00Z') })
+    expect(pre.days).toHaveLength(7)
+  })
+  it('집계 시작일·그 뒤나 from 없으면 리허설 없음', () => {
+    expect(rehearsalFrom('2026-12-15', FROM)).toBeNull()
+    expect(rehearsalFrom('2026-12-20', FROM)).toBeNull()
+    expect(rehearsalFrom('2026-12-13', undefined)).toBeNull()
   })
 })
 
