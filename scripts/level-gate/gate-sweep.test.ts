@@ -190,6 +190,9 @@ describe('CLI: causes --variants --salts 0-15', () => {
     expect(r.stdout).toMatch(/\| 종이 ① 함정 원인 \| #2 \|.*≥2종 PASS 0\/16.*\*\*FAIL\*\*/)
     expect(r.stdout).toMatch(/\| 종이 ② 첫 직관 수 \| #2 \|.*C1 실패 16\/16 · 원인 상이 N \(0\/16\).*\*\*FAIL\*\*/)
     expect(r.stdout).not.toContain('현재 지형') // --only-variants
+    // #351 종이 ③: 변형마다 첫 프레임 대비 경고 행(WARN·INFO만 — exit 1은 ① 때문이다)
+    expect(r.stdout).toMatch(/\| 첫 프레임 대비\(새 후보 경고\) \| #1 L\*<20 면적 \|/)
+    expect(r.stdout).toMatch(/\| 첫 프레임 대비\(새 후보 경고\) \| #2 L\*<20 면적 \|/)
     const files = r.stdout + readFileSync(out, 'utf8') + readFileSync(join(dir, 'r.md'), 'utf8')
     expect(files).not.toMatch(/secret|Two Pots|dig /i) // 변형 name·변형 파일 경로·판 이름·계획 0 (--out·--md 경로는 쓰는 사람이 정한다)
     expect(readFileSync(out, 'utf8')).toContain('--variants <variants>')
@@ -209,5 +212,6 @@ describe('CLI: causes --variants --salts 0-15', () => {
     expect(plain.status).toBe(0)
     expect(plain.stdout).toMatch(/^## 함정 원인·첫 프레임 — 1-3 /)
     expect(plain.stdout).not.toContain('종이 ①')
+    expect(s.stdout + plain.stdout).not.toContain('첫 프레임 대비') // #351: 변형이 없으면 새 행 0
   }, SIM_MS)
 })
