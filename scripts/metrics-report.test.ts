@@ -19,6 +19,8 @@ import {
   upper95,
   windowFunnel,
   parseFailX,
+  parseClearX,
+  hintParLine,
   parseRows,
   proxyFirstRun,
   ratio,
@@ -170,6 +172,37 @@ describe('#300 보고', () => {
     expect(r.d1).toEqual({ n: 1, N: 2 })
     expect(r.d17).toEqual({ n: 0, N: 0 }) // 첫날 ≤ 오늘-7 기기 없음
     expect(r.twoDays).toEqual({ n: 2, N: 3 })
+  })
+})
+
+describe('#301 힌트·Watch 노출·Par 달성', () => {
+  it('challenge_clear x = [moves, par]: 둘 다 1 이상 정수일 때만(덧붙임 없음 = 0,0)', () => {
+    expect(parseClearX([4, 3])).toEqual([4, 3])
+    expect(parseClearX(['3', '3'])).toEqual([3, 3])
+    expect(parseClearX([0, 0])).toBeNull()
+    expect(parseClearX([2, 0])).toBeNull()
+    expect(parseClearX([2.5, 3])).toBeNull()
+    expect(parseClearX([2, 10000])).toBeNull()
+    expect(parseClearX([2])).toBeNull()
+  })
+  it('parseRows는 challenge_clear의 x1·x2를 x로 읽고, 다른 이벤트는 그대로', () => {
+    const rs = parseRows([row('challenge_clear', 'a', T0, '1-3', [4, 3, 0]), row('challenge_clear', 'b', T0, '1-3'), row('challenge_fail', 'c', T0, '1-3', [1, 2, 5])])
+    expect(rs.map((r) => r.x)).toEqual([[4, 3], null, [1, 2, 5]])
+  })
+  it('줄: 힌트 노출·Watch 시작 건수·기기, 클리어 중 x 있음, Par 달성(moves ≤ par) 비율', () => {
+    const rs = parseRows([
+      row('hint_shown', 'a', T0, '1-3'),
+      row('hint_shown', 'a', T0, '1-3'),
+      row('watch_start', 'b', T0, '1-3'),
+      row('challenge_clear', 'a', T0, '1-3', [3, 3, 0]),
+      row('challenge_clear', 'b', T0, '1-3', [5, 3, 0]),
+      row('challenge_clear', 'c', T0, '1-3'),
+    ])
+    expect(hintParLine(rs)).toBe('- 힌트·Watch·Par(#301): hint_shown 2건(기기 1) · watch_start 1건(기기 1) · challenge_clear 3건 중 x 있음 2 · Par 달성(moves ≤ par) 1/2 (표본 부족)')
+  })
+  it('지표 덩어리의 두 창에 줄이 붙는다', () => {
+    const L = failRetryLines([], Date.parse('2026-12-09T12:00:00Z')).join('\n')
+    expect(L.match(/힌트·Watch·Par\(#301\)/g)?.length).toBe(2)
   })
 })
 
