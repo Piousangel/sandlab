@@ -1,0 +1,728 @@
+{
+ "parityFail": 0,
+ "verdict": {
+  "T2 표≥2": false,
+  "G1 세로틈≤1": false,
+  "G2 세로틈≤2": false,
+  "G3 세로틈≤3": false,
+  "T2G1": false,
+  "T2G2": false,
+  "T2G3": false
+ },
+ "scenes": {
+  "1-1@60": {
+   "parityDiffCells": 0,
+   "streamCells": 329,
+   "variants": {
+    "V0 현행(표≥3)": {
+     "comps4": 41,
+     "comps8": 30,
+     "ratio4": 1,
+     "small4": 33,
+     "px8": 9,
+     "pxRatio": 1,
+     "cells": 569,
+     "addedOverWater": 0.729,
+     "medianRun": 2,
+     "lonely": 0.058
+    },
+    "T2 표≥2": {
+     "comps4": 28,
+     "comps8": 21,
+     "ratio4": 0.683,
+     "small4": 23,
+     "px8": 5,
+     "pxRatio": 0.556,
+     "cells": 665,
+     "addedOverWater": 1.021,
+     "medianRun": 3,
+     "lonely": 0.035
+    },
+    "G1 세로틈≤1": {
+     "comps4": 35,
+     "comps8": 28,
+     "ratio4": 0.854,
+     "small4": 29,
+     "px8": 5,
+     "pxRatio": 0.556,
+     "cells": 596,
+     "addedOverWater": 0.812,
+     "medianRun": 3,
+     "lonely": 0.049
+    },
+    "G2 세로틈≤2": {
+     "comps4": 28,
+     "comps8": 26,
+     "ratio4": 0.683,
+     "small4": 24,
+     "px8": 4,
+     "pxRatio": 0.444,
+     "cells": 614,
+     "addedOverWater": 0.866,
+     "medianRun": 4,
+     "lonely": 0.039
+    },
+    "G3 세로틈≤3": {
+     "comps4": 19,
+     "comps8": 19,
+     "ratio4": 0.463,
+     "small4": 14,
+     "px8": 7,
+     "pxRatio": 0.778,
+     "cells": 647,
+     "addedOverWater": 0.967,
+     "medianRun": 2,
+     "lonely": 0.022
+    },
+    "T2G1": {
+     "comps4": 28,
+     "comps8": 21,
+     "ratio4": 0.683,
+     "small4": 23,
+     "px8": 5,
+     "pxRatio": 0.556,
+     "cells": 695,
+     "addedOverWater": 1.112,
+     "medianRun": 3,
+     "lonely": 0.033
+    },
+    "T2G2": {
+     "comps4": 20,
+     "comps8": 18,
+     "ratio4": 0.488,
+     "small4": 17,
+     "px8": 3,
+     "pxRatio": 0.333,
+     "cells": 725,
+     "addedOverWater": 1.204,
+     "medianRun": 3,
+     "lonely": 0.023
+    },
+    "T2G3": {
+     "comps4": 16,
+     "comps8": 14,
+     "ratio4": 0.39,
+     "small4": 10,
+     "px8": 7,
+     "pxRatio": 0.778,
+     "cells": 761,
+     "addedOverWater": 1.313,
+     "medianRun": 3,
+     "lonely": 0.013
+    }
+   }
+  },
+  "1-1@90": {
+   "parityDiffCells": 0,
+   "streamCells": 425,
+   "variants": {
+    "V0 현행(표≥3)": {
+     "comps4": 102,
+     "comps8": 84,
+     "ratio4": 1,
+     "small4": 80,
+     "px8": 22,
+     "pxRatio": 1,
+     "cells": 735,
+     "addedOverWater": 0.729,
+     "medianRun": 2,
+     "lonely": 0.109
+    },
+    "T2 표≥2": {
+     "comps4": 70,
+     "comps8": 57,
+     "ratio4": 0.686,
+     "small4": 61,
+     "px8": 9,
+     "pxRatio": 0.409,
+     "cells": 926,
+     "addedOverWater": 1.179,
+     "medianRun": 2,
+     "lonely": 0.066
+    },
+    "G1 세로틈≤1": {
+     "comps4": 89,
+     "comps8": 79,
+     "ratio4": 0.873,
+     "small4": 76,
+     "px8": 14,
+     "pxRatio": 0.636,
+     "cells": 774,
+     "addedOverWater": 0.821,
+     "medianRun": 2,
+     "lonely": 0.098
+    },
+    "G2 세로틈≤2": {
+     "comps4": 74,
+     "comps8": 71,
+     "ratio4": 0.725,
+     "small4": 62,
+     "px8": 13,
+     "pxRatio": 0.591,
+     "cells": 824,
+     "addedOverWater": 0.939,
+     "medianRun": 2,
+     "lonely": 0.075
+    },
+    "G3 세로틈≤3": {
+     "comps4": 53,
+     "comps8": 50,
+     "ratio4": 0.52,
+     "small4": 38,
+     "px8": 20,
+     "pxRatio": 0.909,
+     "cells": 896,
+     "addedOverWater": 1.108,
+     "medianRun": 2,
+     "lonely": 0.042
+    },
+    "T2G1": {
+     "comps4": 68,
+     "comps8": 57,
+     "ratio4": 0.667,
+     "small4": 59,
+     "px8": 9,
+     "pxRatio": 0.409,
+     "cells": 967,
+     "addedOverWater": 1.275,
+     "medianRun": 2,
+     "lonely": 0.061
+    },
+    "T2G2": {
+     "comps4": 61,
+     "comps8": 53,
+     "ratio4": 0.598,
+     "small4": 53,
+     "px8": 8,
+     "pxRatio": 0.364,
+     "cells": 1021,
+     "addedOverWater": 1.402,
+     "medianRun": 2,
+     "lonely": 0.052
+    },
+    "T2G3": {
+     "comps4": 46,
+     "comps8": 40,
+     "ratio4": 0.451,
+     "small4": 36,
+     "px8": 12,
+     "pxRatio": 0.545,
+     "cells": 1108,
+     "addedOverWater": 1.607,
+     "medianRun": 2,
+     "lonely": 0.032
+    }
+   }
+  },
+  "1-1@120": {
+   "parityDiffCells": 0,
+   "streamCells": 527,
+   "variants": {
+    "V0 현행(표≥3)": {
+     "comps4": 162,
+     "comps8": 134,
+     "ratio4": 1,
+     "small4": 129,
+     "px8": 35,
+     "pxRatio": 1,
+     "cells": 922,
+     "addedOverWater": 0.75,
+     "medianRun": 2,
+     "lonely": 0.139
+    },
+    "T2 표≥2": {
+     "comps4": 128,
+     "comps8": 106,
+     "ratio4": 0.79,
+     "small4": 98,
+     "px8": 29,
+     "pxRatio": 0.829,
+     "cells": 1244,
+     "addedOverWater": 1.361,
+     "medianRun": 2,
+     "lonely": 0.079
+    },
+    "G1 세로틈≤1": {
+     "comps4": 154,
+     "comps8": 132,
+     "ratio4": 0.951,
+     "small4": 124,
+     "px8": 32,
+     "pxRatio": 0.914,
+     "cells": 967,
+     "addedOverWater": 0.835,
+     "medianRun": 2,
+     "lonely": 0.128
+    },
+    "G2 세로틈≤2": {
+     "comps4": 134,
+     "comps8": 120,
+     "ratio4": 0.827,
+     "small4": 106,
+     "px8": 31,
+     "pxRatio": 0.886,
+     "cells": 1025,
+     "addedOverWater": 0.945,
+     "medianRun": 2,
+     "lonely": 0.103
+    },
+    "G3 세로틈≤3": {
+     "comps4": 115,
+     "comps8": 104,
+     "ratio4": 0.71,
+     "small4": 82,
+     "px8": 39,
+     "pxRatio": 1.114,
+     "cells": 1088,
+     "addedOverWater": 1.065,
+     "medianRun": 1,
+     "lonely": 0.075
+    },
+    "T2G1": {
+     "comps4": 119,
+     "comps8": 105,
+     "ratio4": 0.735,
+     "small4": 93,
+     "px8": 26,
+     "pxRatio": 0.743,
+     "cells": 1301,
+     "addedOverWater": 1.469,
+     "medianRun": 2,
+     "lonely": 0.071
+    },
+    "T2G2": {
+     "comps4": 99,
+     "comps8": 91,
+     "ratio4": 0.611,
+     "small4": 78,
+     "px8": 22,
+     "pxRatio": 0.629,
+     "cells": 1383,
+     "addedOverWater": 1.624,
+     "medianRun": 2,
+     "lonely": 0.056
+    },
+    "T2G3": {
+     "comps4": 83,
+     "comps8": 76,
+     "ratio4": 0.512,
+     "small4": 61,
+     "px8": 26,
+     "pxRatio": 0.743,
+     "cells": 1461,
+     "addedOverWater": 1.772,
+     "medianRun": 2,
+     "lonely": 0.042
+    }
+   }
+  },
+  "1-2@60": {
+   "parityDiffCells": 0,
+   "streamCells": 221,
+   "variants": {
+    "V0 현행(표≥3)": {
+     "comps4": 27,
+     "comps8": 19,
+     "ratio4": 1,
+     "small4": 21,
+     "px8": 6,
+     "pxRatio": 1,
+     "cells": 382,
+     "addedOverWater": 0.729,
+     "medianRun": 2,
+     "lonely": 0.055
+    },
+    "T2 표≥2": {
+     "comps4": 18,
+     "comps8": 16,
+     "ratio4": 0.667,
+     "small4": 14,
+     "px8": 4,
+     "pxRatio": 0.667,
+     "cells": 475,
+     "addedOverWater": 1.149,
+     "medianRun": 3,
+     "lonely": 0.029
+    },
+    "G1 세로틈≤1": {
+     "comps4": 25,
+     "comps8": 18,
+     "ratio4": 0.926,
+     "small4": 21,
+     "px8": 4,
+     "pxRatio": 0.667,
+     "cells": 403,
+     "addedOverWater": 0.824,
+     "medianRun": 3,
+     "lonely": 0.052
+    },
+    "G2 세로틈≤2": {
+     "comps4": 19,
+     "comps8": 16,
+     "ratio4": 0.704,
+     "small4": 16,
+     "px8": 4,
+     "pxRatio": 0.667,
+     "cells": 431,
+     "addedOverWater": 0.95,
+     "medianRun": 4,
+     "lonely": 0.037
+    },
+    "G3 세로틈≤3": {
+     "comps4": 17,
+     "comps8": 14,
+     "ratio4": 0.63,
+     "small4": 13,
+     "px8": 5,
+     "pxRatio": 0.833,
+     "cells": 455,
+     "addedOverWater": 1.059,
+     "medianRun": 4,
+     "lonely": 0.029
+    },
+    "T2G1": {
+     "comps4": 16,
+     "comps8": 15,
+     "ratio4": 0.593,
+     "small4": 13,
+     "px8": 3,
+     "pxRatio": 0.5,
+     "cells": 500,
+     "addedOverWater": 1.262,
+     "medianRun": 4,
+     "lonely": 0.026
+    },
+    "T2G2": {
+     "comps4": 15,
+     "comps8": 15,
+     "ratio4": 0.556,
+     "small4": 12,
+     "px8": 3,
+     "pxRatio": 0.5,
+     "cells": 528,
+     "addedOverWater": 1.389,
+     "medianRun": 4,
+     "lonely": 0.023
+    },
+    "T2G3": {
+     "comps4": 14,
+     "comps8": 14,
+     "ratio4": 0.519,
+     "small4": 11,
+     "px8": 3,
+     "pxRatio": 0.5,
+     "cells": 540,
+     "addedOverWater": 1.443,
+     "medianRun": 4,
+     "lonely": 0.02
+    }
+   }
+  },
+  "1-2@90": {
+   "parityDiffCells": 0,
+   "streamCells": 198,
+   "variants": {
+    "V0 현행(표≥3)": {
+     "comps4": 31,
+     "comps8": 25,
+     "ratio4": 1,
+     "small4": 27,
+     "px8": 7,
+     "pxRatio": 1,
+     "cells": 394,
+     "addedOverWater": 0.99,
+     "medianRun": 2,
+     "lonely": 0.069
+    },
+    "T2 표≥2": {
+     "comps4": 25,
+     "comps8": 20,
+     "ratio4": 0.806,
+     "small4": 19,
+     "px8": 6,
+     "pxRatio": 0.857,
+     "cells": 478,
+     "addedOverWater": 1.414,
+     "medianRun": 2,
+     "lonely": 0.04
+    },
+    "G1 세로틈≤1": {
+     "comps4": 27,
+     "comps8": 25,
+     "ratio4": 0.871,
+     "small4": 23,
+     "px8": 7,
+     "pxRatio": 1,
+     "cells": 411,
+     "addedOverWater": 1.076,
+     "medianRun": 2,
+     "lonely": 0.056
+    },
+    "G2 세로틈≤2": {
+     "comps4": 27,
+     "comps8": 25,
+     "ratio4": 0.871,
+     "small4": 23,
+     "px8": 7,
+     "pxRatio": 1,
+     "cells": 427,
+     "addedOverWater": 1.157,
+     "medianRun": 3,
+     "lonely": 0.054
+    },
+    "G3 세로틈≤3": {
+     "comps4": 26,
+     "comps8": 24,
+     "ratio4": 0.839,
+     "small4": 21,
+     "px8": 8,
+     "pxRatio": 1.143,
+     "cells": 433,
+     "addedOverWater": 1.187,
+     "medianRun": 3,
+     "lonely": 0.048
+    },
+    "T2G1": {
+     "comps4": 22,
+     "comps8": 20,
+     "ratio4": 0.71,
+     "small4": 16,
+     "px8": 6,
+     "pxRatio": 0.857,
+     "cells": 495,
+     "addedOverWater": 1.5,
+     "medianRun": 2,
+     "lonely": 0.032
+    },
+    "T2G2": {
+     "comps4": 21,
+     "comps8": 19,
+     "ratio4": 0.677,
+     "small4": 15,
+     "px8": 6,
+     "pxRatio": 0.857,
+     "cells": 511,
+     "addedOverWater": 1.581,
+     "medianRun": 3,
+     "lonely": 0.029
+    },
+    "T2G3": {
+     "comps4": 20,
+     "comps8": 18,
+     "ratio4": 0.645,
+     "small4": 13,
+     "px8": 7,
+     "pxRatio": 1,
+     "cells": 526,
+     "addedOverWater": 1.657,
+     "medianRun": 4,
+     "lonely": 0.025
+    }
+   }
+  },
+  "1-2@120": {
+   "parityDiffCells": 0,
+   "streamCells": 181,
+   "variants": {
+    "V0 현행(표≥3)": {
+     "comps4": 35,
+     "comps8": 30,
+     "ratio4": 1,
+     "small4": 29,
+     "px8": 10,
+     "pxRatio": 1,
+     "cells": 332,
+     "addedOverWater": 0.834,
+     "medianRun": 2,
+     "lonely": 0.087
+    },
+    "T2 표≥2": {
+     "comps4": 25,
+     "comps8": 21,
+     "ratio4": 0.714,
+     "small4": 19,
+     "px8": 6,
+     "pxRatio": 0.6,
+     "cells": 429,
+     "addedOverWater": 1.37,
+     "medianRun": 3,
+     "lonely": 0.044
+    },
+    "G1 세로틈≤1": {
+     "comps4": 31,
+     "comps8": 28,
+     "ratio4": 0.886,
+     "small4": 27,
+     "px8": 7,
+     "pxRatio": 0.7,
+     "cells": 347,
+     "addedOverWater": 0.917,
+     "medianRun": 3,
+     "lonely": 0.078
+    },
+    "G2 세로틈≤2": {
+     "comps4": 27,
+     "comps8": 25,
+     "ratio4": 0.771,
+     "small4": 24,
+     "px8": 7,
+     "pxRatio": 0.7,
+     "cells": 359,
+     "addedOverWater": 0.983,
+     "medianRun": 3.5,
+     "lonely": 0.067
+    },
+    "G3 세로틈≤3": {
+     "comps4": 19,
+     "comps8": 17,
+     "ratio4": 0.543,
+     "small4": 16,
+     "px8": 8,
+     "pxRatio": 0.8,
+     "cells": 386,
+     "addedOverWater": 1.133,
+     "medianRun": 3,
+     "lonely": 0.041
+    },
+    "T2G1": {
+     "comps4": 24,
+     "comps8": 20,
+     "ratio4": 0.686,
+     "small4": 19,
+     "px8": 5,
+     "pxRatio": 0.5,
+     "cells": 436,
+     "addedOverWater": 1.409,
+     "medianRun": 4,
+     "lonely": 0.044
+    },
+    "T2G2": {
+     "comps4": 19,
+     "comps8": 18,
+     "ratio4": 0.543,
+     "small4": 14,
+     "px8": 5,
+     "pxRatio": 0.5,
+     "cells": 458,
+     "addedOverWater": 1.53,
+     "medianRun": 4,
+     "lonely": 0.031
+    },
+    "T2G3": {
+     "comps4": 16,
+     "comps8": 16,
+     "ratio4": 0.457,
+     "small4": 11,
+     "px8": 5,
+     "pxRatio": 0.5,
+     "cells": 479,
+     "addedOverWater": 1.646,
+     "medianRun": 4,
+     "lonely": 0.023
+    }
+   }
+  },
+  "1-3@192": {
+   "parityDiffCells": 0,
+   "streamCells": 1070,
+   "variants": {
+    "V0 현행(표≥3)": {
+     "comps4": 590,
+     "comps8": 516,
+     "ratio4": 1,
+     "small4": 462,
+     "px8": 130,
+     "pxRatio": 1,
+     "cells": 1958,
+     "addedOverWater": 0.83,
+     "medianRun": 1,
+     "lonely": 0.236
+    },
+    "T2 표≥2": {
+     "comps4": 480,
+     "comps8": 391,
+     "ratio4": 0.814,
+     "small4": 383,
+     "px8": 93,
+     "pxRatio": 0.715,
+     "cells": 2827,
+     "addedOverWater": 1.642,
+     "medianRun": 1,
+     "lonely": 0.135
+    },
+    "G1 세로틈≤1": {
+     "comps4": 557,
+     "comps8": 502,
+     "ratio4": 0.944,
+     "small4": 447,
+     "px8": 108,
+     "pxRatio": 0.831,
+     "cells": 2027,
+     "addedOverWater": 0.894,
+     "medianRun": 1,
+     "lonely": 0.221
+    },
+    "G2 세로틈≤2": {
+     "comps4": 512,
+     "comps8": 472,
+     "ratio4": 0.868,
+     "small4": 404,
+     "px8": 108,
+     "pxRatio": 0.831,
+     "cells": 2131,
+     "addedOverWater": 0.992,
+     "medianRun": 1,
+     "lonely": 0.19
+    },
+    "G3 세로틈≤3": {
+     "comps4": 424,
+     "comps8": 388,
+     "ratio4": 0.719,
+     "small4": 297,
+     "px8": 148,
+     "pxRatio": 1.138,
+     "cells": 2368,
+     "addedOverWater": 1.213,
+     "medianRun": 1,
+     "lonely": 0.125
+    },
+    "T2G1": {
+     "comps4": 460,
+     "comps8": 383,
+     "ratio4": 0.78,
+     "small4": 376,
+     "px8": 84,
+     "pxRatio": 0.646,
+     "cells": 2947,
+     "addedOverWater": 1.754,
+     "medianRun": 2,
+     "lonely": 0.128
+    },
+    "T2G2": {
+     "comps4": 397,
+     "comps8": 339,
+     "ratio4": 0.673,
+     "small4": 327,
+     "px8": 72,
+     "pxRatio": 0.554,
+     "cells": 3153,
+     "addedOverWater": 1.947,
+     "medianRun": 2,
+     "lonely": 0.104
+    },
+    "T2G3": {
+     "comps4": 322,
+     "comps8": 277,
+     "ratio4": 0.546,
+     "small4": 249,
+     "px8": 91,
+     "pxRatio": 0.7,
+     "cells": 3429,
+     "addedOverWater": 2.205,
+     "medianRun": 2,
+     "lonely": 0.073
+    }
+   }
+  }
+ }
+}
