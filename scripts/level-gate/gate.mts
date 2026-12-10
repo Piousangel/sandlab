@@ -25,7 +25,7 @@
  *       ② 변형 메타 `c1`(등록 함정 번호 0부터, 또는 ActionTuple[] 계획)이 있으면 'C1 실패 n/16 · 원인 상이 Y/N' — 16/16 실패, 16/16 원인 상이면 PASS.
  *          레벨 정의·lh는 바꾸지 않는다(c1은 변형 파일에만 둔다). 메타가 없으면 ②는 N/A.
  *       판 이름·변형 name·계획은 출력하지 않는다(변형은 #1·#2…, --variants 경로는 <variants>로 가린다 — #339 위생).
- *       --out *.jsonl이면 변형마다 후보 한 줄(cause·c1) → tally.mjs '종이(원인) 통과 n · C1 통과 n'. exit: ①·② FAIL(--fail-visual이면 격자 FAIL도)이 있으면 1
+ *       --out *.jsonl이면 변형마다 후보 한 줄(cause·c1·정의 지문 c1def) → tally.mjs '종이① a · 종이② b(N/A c)'(#368: 같은 key의 다른 정의는 '정의 미봉인'). exit: ①·② FAIL(--fail-visual이면 격자 FAIL도)이 있으면 1
  *       ③(#351) 변형마다 첫 프레임 대비 경고 행 — 변형 시작 픽셀(thumbPixels) L*<20 면적, 맞닿은 재료 쌍 ΔE00 <20 그리고 휘도비 <1.3,
  *          배경 대비 <3:1 재료(firstframe.ts). WARN·INFO만이라 판정·exit 불변. 현재 지형(라이브 판)에는 새 행 0. m2 --variants도 같은 표를 붙인다
  *
@@ -64,7 +64,7 @@ import { M } from '../../src/lib/spill/sim/materials'
 import { H, W } from '../../src/lib/spill/sim/grid'
 import { decoyCauseRuns, sweepCauseRuns, type C1Meta } from './causes'
 import { decodePng, gridCheck, visualRows } from './visual'
-import { causeRows, decoyCauseCell, blindRows, fillBrief, leakRows, m2Pass, notesRows, numbersTable, overall, pageRows, parseSalts, renderM2, renderRows, sessionSummary, solverRows, splitOut, targetRuns, toJsonl, gateTier, candidateJsonl, candidateKey, isNewCandidateId, m2Candidates, selfCandidates, sweepRows, causeSweep, c1Sweep, type BlindSession, type Candidate, type GateRow, type M2Row } from './lib'
+import { causeRows, decoyCauseCell, blindRows, fillBrief, leakRows, m2Pass, notesRows, numbersTable, overall, pageRows, parseSalts, renderM2, renderRows, sessionSummary, solverRows, splitOut, targetRuns, toJsonl, gateTier, candidateJsonl, candidateKey, isNewCandidateId, m2Candidates, selfCandidates, sweepRows, sweepPrint, causeSweep, c1Sweep, type BlindSession, type Candidate, type GateRow, type M2Row } from './lib'
 import { firstFrameLine, variantFirstFrameRows } from './firstframe'
 import { leakSummary, neighborLeakRuns } from './leak'
 import { measureM2 } from './m2'
@@ -172,9 +172,10 @@ async function causesSweep(id: string) {
     if (failVisual() && t.candidate) rows.push({ layer: '첫 프레임 격자', item: t.label, need: '빈 흙 최대 덩어리 ≤ 보드 25% (--fail-visual)', got: `${grid.cells}/${grid.total}`, verdict: grid.pass ? 'PASS' : 'FAIL' })
     const cause = causeSweep(per)
     const c1 = c1Sweep(per) ?? undefined
+    const c1def = sweepPrint(t.def, t.c1) // #368: 같은 key의 다른 정의를 tally가 합치지 않게
     nums.push({ label: t.label, cause, ...(c1 ? { c1 } : {}) })
-    if (t.candidate) cands.push({ key: candidateKey(t.def), grid, cause, ...(c1 ? { c1 } : {}) })
-    else cands.push(...selfCandidate(t.def).map((c) => ({ ...c, cause, ...(c1 ? { c1 } : {}) })))
+    if (t.candidate) cands.push({ key: candidateKey(t.def), grid, cause, ...(c1 ? { c1 } : {}), c1def })
+    else cands.push(...selfCandidate(t.def).map((c) => ({ ...c, cause, ...(c1 ? { c1 } : {}), c1def })))
     console.error(`  ${t.label}: ① ${cause.pass}/${cause.salts}·최빈 ${cause.mode}${c1 ? ` ② 실패 ${c1.fail}·상이 ${c1.distinct}` : ''}`)
   }
   const verdict = overall(rows)

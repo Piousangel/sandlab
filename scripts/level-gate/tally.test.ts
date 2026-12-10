@@ -155,3 +155,74 @@ describe('라이브 판: 플래그 없으면 그대로, --fail-visual은 판정�
     expect(t.stdout.trim()).toBe('후보 0 · 격자 통과 0 · M2 통과 0 · r 회차 0')
   }, 120_000)
 })
+
+describe('#368(D-1210-10) — 봉인 정의 1개로 세기 · ② N/A 분리 · r0 제외 (합성 기록만)', () => {
+  const A = 'aaaaaaaaaaaa'
+  const B = 'bbbbbbbbbbbb'
+  const PASS1 = { salts: 16, pass: 16, mode: 16 }
+  const FAIL1 = { salts: 16, pass: 0, mode: 16 }
+  const C1_Y = { salts: 16, fail: 16, distinct: 16 } // 원인 상이 16/16
+  const C1_N = { salts: 16, fail: 16, distinct: 0 } // 원인 상이 0/16
+  const sw = (key: string, extra: Record<string, unknown>) =>
+    JSON.stringify({ kind: 'candidate', id: 'x', cmd: 'causes', commit: 'c', at: 't', key, grid: { cells: 1, total: 4, pass: true }, ...extra })
+  const line = (lines: string[], opts?: { seal?: string }) => formatTally(tally(parseJsonl(lines.join('\n')), opts))
+  const TAIL = '종이③ 손표 · 결정 프레임 경고 손표(기록)'
+
+  it('같은 key에 정의가 다른 두 줄(상이 16/16·0/16) → OR로 합치지 않고 정의 미봉인 1', () => {
+    const recs = [sw('k', { c1def: A, cause: PASS1, c1: C1_Y }), sw('k', { c1def: B, cause: FAIL1, c1: C1_N })]
+    expect(tally(parseJsonl(recs.join('\n')))).toEqual({ candidates: 1, grid: 1, m2: 0, rounds: 0, cause: 0, c1: 0, c1na: 0, unsealed: 1 })
+    const got = line(recs)
+    expect(got).toBe(`후보 1 · 격자 1 · M2 0 · r 0 · 종이① 0 · 종이② 0(N/A 0) · ${TAIL} · 정의 미봉인 1`)
+    expect(got).not.toMatch(/C1 통과 1/)
+  })
+  it('지문이 같은 두 줄은 지금처럼 합친다(한 기록이라도 통과면 통과)', () => {
+    const recs = [sw('k', { c1def: A, cause: FAIL1, c1: C1_N }), sw('k', { c1def: A, cause: PASS1, c1: C1_Y })]
+    expect(line(recs)).toBe(`후보 1 · 격자 1 · M2 0 · r 0 · 종이① 1 · 종이② 1(N/A 0) · ${TAIL}`)
+  })
+  it('지문 없는 스윕 기록은 정의 미봉인(통과로 세지 않는다)', () => {
+    expect(line([sw('k', { cause: PASS1, c1: C1_Y })])).toBe(`후보 1 · 격자 1 · M2 0 · r 0 · 종이① 0 · 종이② 0(N/A 0) · ${TAIL} · 정의 미봉인 1`)
+    // 같은 key에 지문 있는 줄과 없는 줄이 섞여도 미봉인
+    expect(tally(parseJsonl([sw('k', { c1def: A, cause: PASS1, c1: C1_Y }), sw('k', { cause: PASS1, c1: C1_Y })].join('\n')))).toMatchObject({ c1: 0, unsealed: 1 })
+  })
+  it('N/A만 있는 변형 2개 → 종이② 0(N/A 2) — FAIL과 따로 센다', () => {
+    const recs = [sw('k1', { c1def: A, cause: PASS1 }), sw('k2', { c1def: B, cause: FAIL1 })]
+    expect(tally(parseJsonl(recs.join('\n')))).toEqual({ candidates: 2, grid: 2, m2: 0, rounds: 0, cause: 1, c1: 0, c1na: 2, unsealed: 0 })
+    expect(line(recs)).toBe(`후보 2 · 격자 2 · M2 0 · r 0 · 종이① 1 · 종이② 0(N/A 2) · ${TAIL}`)
+    // ② FAIL 1·N/A 1·PASS 1은 각각 다른 칸이다
+    const mix = [sw('k1', { c1def: A, cause: PASS1, c1: C1_N }), sw('k2', { c1def: A, cause: PASS1 }), sw('k3', { c1def: A, cause: PASS1, c1: C1_Y })]
+    expect(line(mix)).toBe(`후보 3 · 격자 3 · M2 0 · r 0 · 종이① 3 · 종이② 1(N/A 1) · ${TAIL}`)
+  })
+  it('r0 꼬리표는 r 회차에서 뺀다(스윕 줄·기존 줄 모두)', () => {
+    const recs = [sw('k1', { c1def: A, cause: PASS1, round: 'p1-r0' }), sw('k2', { c1def: A, cause: PASS1, round: 'p1-r1' }), sw('k3', { c1def: A, cause: PASS1, round: 'p2-r0' })]
+    expect(tally(parseJsonl(recs.join('\n'))).rounds).toBe(1)
+    const plain = (key: string, round: string) => JSON.stringify({ kind: 'candidate', key, grid: { cells: 1, total: 4, pass: true }, round })
+    expect(formatTally(tally(parseJsonl([plain('k1', 'q-r0'), plain('k2', 'q-r1'), plain('k3', 'q-r2'), plain('k4', 'q-r10')].join('\n'))))).toBe('후보 4 · 격자 통과 4 · M2 통과 0 · r 회차 3')
+  })
+  it('봉인 지문(--seal)이 맞는 줄만 센다 — 맞는 줄이 없으면 정의 미봉인', () => {
+    const recs = [
+      sw('k1', { c1def: A, cause: PASS1, c1: C1_Y }),
+      sw('k1', { c1def: B, cause: FAIL1, c1: C1_N }), // 봉인과 다른 정의 — 세지 않는다
+      sw('k2', { c1def: B, cause: PASS1, c1: C1_Y }), // 봉인과 맞지 않는 정의만 있다
+    ]
+    expect(tally(parseJsonl(recs.join('\n')), { seal: A })).toMatchObject({ candidates: 2, cause: 1, c1: 1, c1na: 0, unsealed: 1 })
+    expect(line(recs, { seal: A + '0123456789abcdef' })).toBe(`후보 2 · 격자 2 · M2 0 · r 0 · 종이① 1 · 종이② 1(N/A 0) · ${TAIL} · 정의 미봉인 1`)
+    expect(line(recs, { seal: B })).toBe(`후보 2 · 격자 2 · M2 0 · r 0 · 종이① 1 · 종이② 1(N/A 0) · ${TAIL}`) // k1은 B 줄(FAIL)만, k2는 통과
+  })
+  it('CLI: --seal 지문으로 세고, 지문 형식이 틀리면 exit 1 / 빈 입력은 후보 0 exit 0', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tally-seal-'))
+    const f = join(dir, 'r.jsonl')
+    writeFileSync(f, [sw('secret-k1', { c1def: A, cause: PASS1, c1: C1_Y }), sw('secret-k1', { c1def: B, cause: FAIL1, c1: C1_N })].join('\n') + '\n')
+    const run = (...a: string[]) => spawnSync(process.execPath, [TALLY, ...a], { encoding: 'utf8' })
+    const open = run(f)
+    expect([open.status, open.stdout.trim()]).toEqual([0, `후보 1 · 격자 1 · M2 0 · r 0 · 종이① 0 · 종이② 0(N/A 0) · ${TAIL} · 정의 미봉인 1`])
+    const sealed = run('--seal', A, f)
+    expect([sealed.status, sealed.stdout.trim()]).toEqual([0, `후보 1 · 격자 1 · M2 0 · r 0 · 종이① 1 · 종이② 1(N/A 0) · ${TAIL}`])
+    expect(open.stdout + sealed.stdout + open.stderr).not.toMatch(/secret|aaaa|bbbb/) // 지문·key를 찍지 않는다
+    expect(run('--seal', 'xyz', f).status).toBe(1)
+    expect(run('--seal').status).toBe(1)
+    const empty = join(dir, 'e.jsonl')
+    writeFileSync(empty, '')
+    const e = run(empty)
+    expect([e.status, e.stdout.trim()]).toEqual([0, '후보 0 · 격자 통과 0 · M2 통과 0 · r 회차 0'])
+  })
+})

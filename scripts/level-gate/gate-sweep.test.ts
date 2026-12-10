@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import type { ActionTuple, LevelDef } from '../../src/lib/spill/level/define'
 import { LEVELS } from '../../src/lib/spill/levels'
 import { sweepCauseRuns } from './causes'
-import { c1Sweep, candidateJsonl, causeSweep, sweepRows, trapModes, type CauseRun, type SaltCauseRuns } from './lib'
+import { c1Sweep, candidateJsonl, causeSweep, sweepPrint, sweepRows, trapModes, type CauseRun, type SaltCauseRuns } from './lib'
 import { c1Pass, causePass, formatTally, modeNeed, parseJsonl, tally } from './tally.mjs'
 
 const ROOT = resolve(__dirname, '../..')
@@ -127,17 +127,28 @@ describe('표 행·후보 줄·tally 칸', () => {
     expect(JSON.parse(candidateJsonl(meta, { key: 'k', grid }))).toEqual({ kind: 'candidate', ...meta, key: 'k', grid })
     expect(JSON.parse(candidateJsonl(meta, { key: 'k', grid, cause: { salts: 16, pass: 16, mode: 15 }, c1: { salts: 16, fail: 16, distinct: 16 } }))).toMatchObject({ cause: { salts: 16, pass: 16, mode: 15 }, c1: { salts: 16, fail: 16, distinct: 16 } })
   })
+  it('#368 sweepPrint: 종이 ①② 정의 지문(등록 함정 + C1 메타, sha256 앞 12자) — salt와 무관, 정의가 다르면 다르다', () => {
+    const d = synth([[], dev.slice(1)])
+    const p = sweepPrint(d, 1)
+    expect(p).toMatch(/^[0-9a-f]{12}$/)
+    expect(sweepPrint({ ...d, salt: 99 }, 1)).toBe(p)
+    expect(sweepPrint(d, [])).not.toBe(p)
+    expect(sweepPrint(d, undefined)).not.toBe(p) // ② N/A 변형도 지문이 있다
+    expect(sweepPrint(synth([[]]), 1)).not.toBe(p)
+    const meta = { id: '1-3', cmd: 'causes', commit: 'c', at: 't' }
+    expect(JSON.parse(candidateJsonl(meta, { key: 'k', grid: { cells: 1, total: 4, pass: true }, cause: { salts: 16, pass: 16, mode: 16 }, c1def: p })).c1def).toBe(p)
+  })
   const cand = (key: string, extra: Record<string, unknown> = {}) => JSON.stringify({ kind: 'candidate', id: 'x', cmd: 'causes', commit: 'c', at: 't', key, grid: { cells: 1, total: 4, pass: true }, ...extra })
-  it('tally: 스윕 기록이 있으면 종이(원인)·C1 통과 칸을 덧붙인다 — 15/16·최빈 14/16·원인 같음은 통과가 아니다', () => {
+  it('tally: 스윕 기록이 있으면 D-1210-10 숫자 줄 — 15/16·최빈 14/16·원인 같음은 통과가 아니다, ② N/A는 따로', () => {
     const text = [
-      cand('k1', { cause: { salts: 16, pass: 16, mode: 15 }, c1: { salts: 16, fail: 16, distinct: 16 } }),
-      cand('k2', { cause: { salts: 16, pass: 15, mode: 16 }, c1: { salts: 16, fail: 15, distinct: 15 } }),
-      cand('k3', { cause: { salts: 16, pass: 16, mode: 14 }, c1: { salts: 16, fail: 16, distinct: 0 } }),
-      cand('k4', { cause: { salts: 16, pass: 16, mode: 16 } }),
-      cand('k2', { cause: { salts: 16, pass: 16, mode: 16 } }), // 같은 후보 재측정 — 한 기록이라도 통과면 통과
+      cand('k1', { c1def: 'a'.repeat(12), cause: { salts: 16, pass: 16, mode: 15 }, c1: { salts: 16, fail: 16, distinct: 16 } }),
+      cand('k2', { c1def: 'b'.repeat(12), cause: { salts: 16, pass: 15, mode: 16 }, c1: { salts: 16, fail: 15, distinct: 15 } }),
+      cand('k3', { c1def: 'c'.repeat(12), cause: { salts: 16, pass: 16, mode: 14 }, c1: { salts: 16, fail: 16, distinct: 0 } }),
+      cand('k4', { c1def: 'd'.repeat(12), cause: { salts: 16, pass: 16, mode: 16 } }), // C1 메타 없음 = ② N/A
+      cand('k2', { c1def: 'b'.repeat(12), cause: { salts: 16, pass: 16, mode: 16 }, c1: { salts: 16, fail: 15, distinct: 15 } }), // 같은 정의 재측정 — 한 기록이라도 통과면 통과
     ].join('\n')
-    expect(tally(parseJsonl(text))).toEqual({ candidates: 4, grid: 4, m2: 0, rounds: 0, cause: 3, c1: 1 })
-    expect(formatTally(tally(parseJsonl(text)))).toBe('후보 4 · 격자 통과 4 · M2 통과 0 · r 회차 0 · 종이(원인) 통과 3 · C1 통과 1')
+    expect(tally(parseJsonl(text))).toEqual({ candidates: 4, grid: 4, m2: 0, rounds: 0, cause: 3, c1: 1, c1na: 1, unsealed: 0 })
+    expect(formatTally(tally(parseJsonl(text)))).toBe('후보 4 · 격자 4 · M2 0 · r 0 · 종이① 3 · 종이② 1(N/A 1) · 종이③ 손표 · 결정 프레임 경고 손표(기록)')
   })
   it('tally: 스윕 기록이 없으면 기존 줄 그대로(칸을 덧붙이지 않는다)', () => {
     expect(formatTally(tally(parseJsonl(cand('k'))))).toBe('후보 1 · 격자 통과 1 · M2 통과 0 · r 회차 0')
@@ -197,12 +208,17 @@ describe('CLI: causes --variants --salts 0-15', () => {
     expect(files).not.toMatch(/secret|Two Pots|dig /i) // 변형 name·변형 파일 경로·판 이름·계획 0 (--out·--md 경로는 쓰는 사람이 정한다)
     expect(readFileSync(out, 'utf8')).toContain('--variants <variants>')
     const lines = parseJsonl(readFileSync(out, 'utf8'))
-    expect(lines.filter((l) => l.kind === 'candidate').map((l) => [l.cause, l.c1])).toEqual([
+    const cands = lines.filter((l) => l.kind === 'candidate')
+    expect(cands.map((l) => [l.cause, l.c1])).toEqual([
       [{ salts: 16, pass: 16, mode: 16 }, { salts: 16, fail: 16, distinct: 16 }],
       [{ salts: 16, pass: 0, mode: 16 }, { salts: 16, fail: 16, distinct: 0 }],
     ])
-    const t = spawnSync(process.execPath, [join(ROOT, 'scripts/level-gate/tally.mjs'), out], { encoding: 'utf8' })
-    expect(t.stdout.trim()).toBe('후보 1 · 격자 통과 0 · M2 통과 0 · r 회차 0 · 종이(원인) 통과 1 · C1 통과 1')
+    expect(cands.map((l) => l.c1def)).toEqual([sweepPrint(ok, 1), sweepPrint(bad, [])])
+    // #368: 같은 지형 key에 정의가 다른 두 줄 — OR로 합쳐 '통과 1'로 세지 않고 정의 미봉인
+    const tallyCli = (...a: string[]) => spawnSync(process.execPath, [join(ROOT, 'scripts/level-gate/tally.mjs'), ...a], { encoding: 'utf8' }).stdout.trim()
+    expect(tallyCli(out)).toBe('후보 1 · 격자 0 · M2 0 · r 0 · 종이① 0 · 종이② 0(N/A 0) · 종이③ 손표 · 결정 프레임 경고 손표(기록) · 정의 미봉인 1')
+    expect(tallyCli('--seal', sweepPrint(ok, 1), out)).toBe('후보 1 · 격자 0 · M2 0 · r 0 · 종이① 1 · 종이② 1(N/A 0) · 종이③ 손표 · 결정 프레임 경고 손표(기록)')
+    expect(tallyCli('--seal', sweepPrint(bad, []), out)).toBe('후보 1 · 격자 0 · M2 0 · r 0 · 종이① 0 · 종이② 0(N/A 0) · 종이③ 손표 · 결정 프레임 경고 손표(기록)')
   }, SIM_MS)
   it('--salts만 주면 현재 지형을 스윕한다(②는 N/A), 플래그가 없으면 기존 표 그대로(스윕 행 0)', () => {
     const s = cli(['--salts', '0-1'])
