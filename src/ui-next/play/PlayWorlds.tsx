@@ -20,13 +20,12 @@ import type { PlayGalleryLevel } from '../shell/playTypes'
 import { galleryWorlds, nextRoom, sealText, type GalleryCell, type GalleryWorld } from './galleryModel'
 import { BrassLatch, ClearStamp, Pennant, SandStar, Strata } from './SelectArt'
 import { trailSegments, type TrailBox, type TrailSeg } from './trail'
+import { thumbSrc } from './thumbSrc'
 
 /** 첫 화면(390에서 첫 두 줄 4칸)만 즉시 로드, 나머지는 lazy. */
 const EAGER = 4
 
-export function thumbSrc(id: string): string {
-  return `/ui-next/levels/${id}.png`
-}
+export { thumbSrc }
 
 export function PlayWorlds({ levels }: { levels: PlayGalleryLevel[] }) {
   const [stars, setStars] = useState<Record<string, number>>({})

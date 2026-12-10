@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { boardStyle } from '@/lib/spill/render/canvas'
 import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -156,6 +158,20 @@ describe('데일리 시작 화면(S4·S5)', () => {
     expect(text).not.toMatch(/\bgems?\b/i)
     expect(text).not.toMatch(/\bstars?\b/i)
     expect(findViolations(html, 'out.html')).toEqual([])
+  })
+  it('#311 미리보기 = /play 썸네일과 같은 자산(플레이 렌더 v2로 구운 PNG) — 옛 단일 캔버스 렌더 0', () => {
+    expect(html).toContain(`src="/ui-next/levels/${level.id}.png"`)
+    expect(html).not.toContain('<canvas')
+  })
+  it('#311 미리보기를 회색 실루엣으로 바꾸지 않는다 — 보드 색(배경·돌·물)이 플레이와 같다', () => {
+    const css = readFileSync(resolve(__dirname, 'spill.css'), 'utf8')
+    const home = readFileSync(resolve(__dirname, '../home/home.css'), 'utf8')
+    for (const [src, sel] of [[css, '.sl-ds-canvas'], [home, '.sl-today-canvas']] as const) {
+      const rules = [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(',').some((s) => s.trim() === sel))
+      expect(rules.length).toBeGreaterThan(0)
+      for (const r of rules) expect(r[2]).not.toMatch(/saturate|grayscale|brightness/)
+    }
+    expect(css).not.toMatch(/@keyframes sl-ds-develop\s*\{[^}]*\}[^}]*saturate\(0\.25\)/)
   })
   it('이미 풀었으면 Practice(연습) 문구', () => {
     const s = renderToStaticMarkup(<Start dayNumber={42} level={level} solved onStart={() => {}} />)

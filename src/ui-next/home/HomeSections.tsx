@@ -4,7 +4,7 @@
  * 홈 아래쪽 세 구역 — 오늘 카드(S5: 실루엣·제목·한 줄 + Solve today), 지층 띠(P2 readStrata, 띠 + "N days"만),
  * 벽 미리보기(갤러리 2점, 없으면 한 줄). 셋 다 높이를 CSS로 예약해 마운트 뒤 내용이 바뀌어도 아래가 밀리지 않는다(CLS).
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PRESETS } from '@/lib/sand/materials'
 import { dayNumber, dailyIdFor } from '@/lib/spill/client/daily'
 import { levelById } from '@/lib/spill/client/catalog'
@@ -16,7 +16,7 @@ import { VISITORS_RESET_NOTE, useTodayVisitors } from '@/lib/useTodayVisitors'
 import { visitorsLine } from '@/lib/visitors'
 import { Icon } from '../icons/Icon'
 import { avoidLine, goalLine } from '../spill/goalLine'
-import { afterLoad } from '../afterLoad'
+import { thumbSrc } from '../play/thumbSrc'
 import { daysLabel, strataBand } from './model'
 
 const COLOR: Record<string, string> = Object.fromEntries(PRESETS.map((m) => [m.slug, m.color]))
@@ -34,31 +34,6 @@ function useToday() {
 
 export function TodayCard() {
   const today = useToday()
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const c = canvasRef.current
-    if (!c || !today) return
-    let off = false
-    // 판 그리기(Spill 시뮬·렌더러 모듈)는 홈 첫 화면 JS에서 뺀다(P12 LCP) — 카드 글자는 바로 보이고, 실루엣은 load 뒤 유휴에 그린다
-    const cancel = afterLoad(() => {
-      Promise.all([import('@/lib/spill/play/controller'), import('@/lib/spill/render/canvas')])
-        .then(([{ SpillController }, { SpillRenderer }]) => {
-          if (off) return
-          // 시작 전 판(틱 0) 한 장 — 데일리 시작 화면(P4)과 같은 방법, 시뮬은 돌리지 않는다
-          const ctl = new SpillController(today.level)
-          const r = new SpillRenderer(c)
-          r.setBackdrop(ctl.level.targets)
-          r.draw(ctl.sim.grid, 0)
-        })
-        .catch(() => {
-          /* 2d 컨텍스트가 없거나 청크를 못 받으면 빈 유리 */
-        })
-    })
-    return () => {
-      off = true
-      cancel()
-    }
-  }, [today])
   const desc = today ? describeLevel(today.level) : null
   const goal = desc?.goals ?? []
   const avoid = desc ? avoidLine(desc.warnings) : ''
@@ -70,7 +45,8 @@ export function TodayCard() {
       </h2>
       <div className="sl-today">
         <div className="sl-today-sil">
-          <canvas ref={canvasRef} width={160} height={240} className="sl-today-canvas" aria-hidden="true" />
+          {/* #311: 플레이 보드와 같은 색 — /play 전시실 썸네일(보드 렌더로 구운 PNG). 홈 첫 화면 JS에 시뮬·렌더러를 싣지 않는다 */}
+          {today && <img src={thumbSrc(today.level.id)} width={160} height={240} className="sl-today-canvas" alt="" decoding="async" draggable={false} />}
         </div>
         <div className="sl-today-txt">
           <p className="sl-today-kicker">{today ? `Daily No.${today.n}` : 'Daily puzzle'}</p>

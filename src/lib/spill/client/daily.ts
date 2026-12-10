@@ -1,13 +1,16 @@
 /**
  * Spill 데일리 — UTC 날짜 → 번호 → 레벨. 순수 함수라 전 세계가 같은 날 같은 퍼즐을 받는다.
- * 번호 체계는 옛 데일리와 같다(#1 = 2026-10-09). 풀은 고정 id 목록이라 레벨을 추가해도 오늘 퍼즐이 바뀌지 않는다.
+ * 번호 체계는 옛 데일리와 같다(#1 = 2026-10-09). 풀은 고정 id 목록이고, 번호 → 판 매핑은 scripts/checks/daily-map.test.ts가 No.1~400을 못박는다.
  */
 import { STAR_CLEAR, STAR_GEMS, STAR_PAR } from '../play/score'
 
 export const LAUNCH_UTC = Date.UTC(2026, 9, 9)
 const DAY_MS = 86_400_000
 
-/** 1-1은 튜토리얼이라 제외. 목록을 바꾸면 이후 날짜의 퍼즐이 바뀌니 추가는 허용, 순서 변경은 금지. */
+/**
+ * 1-1은 튜토리얼이라 제외. 인덱스가 `(n-1)*step % len`이라 **추가·삭제·순서 변경 모두** 과거·오늘 번호의 판을 바꾼다
+ * (1판 추가면 지난 63일 중 58일이 바뀜, #345) — 풀 편입은 기준 번호 분기가 생긴 뒤에만(D2).
+ */
 export const DAILY_POOL_IDS = ['1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8', '1-9', '1-10'] as const
 
 export function dayNumber(nowMs: number): number {
