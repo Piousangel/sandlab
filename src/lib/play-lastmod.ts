@@ -12,10 +12,14 @@
  */
 import { guideFor } from '@/lib/spill/guide/guides'
 
-/** 공통 틀이 마지막으로 바뀐 날 — 12-03 #255(How to play 동사 이름)·#237(판별 노트·본문 보강)·#250(실패 줄) */
-export const PLAY_TEMPLATE_UPDATED = '2026-12-03'
+/**
+ * 공통 틀이 마지막으로 바뀐 날 — 12-09 #256(/play 크롬 정리 PR2, 2a0d49e)이 레벨 화면 `<main>`을 모두 바꿨다
+ * (#371: 12-08·12-09 마지막 main 커밋 빌드의 `<main>` 해시가 /play/<id> 전부 다르다, scripts/qa/pr4-gate/last-change.mjs).
+ * 그 전: 12-03 #255(How to play 동사 이름)·#237(판별 노트·본문 보강)·#250(실패 줄).
+ */
+export const PLAY_TEMPLATE_UPDATED = '2026-12-09'
 
-/** 판 고유 내용이 공통 틀보다 늦게 바뀐 판만 적는다(지금은 없음 — 12-03 이후 판 고유 변경 0) */
+/** 판 고유 내용이 공통 틀보다 늦게 바뀐 판만 적는다(지금은 없음 — 12-09 이후 판 고유 변경 0) */
 export const PLAY_LEVEL_UPDATED: Readonly<Record<string, string>> = {}
 
 /** /play/<id>의 lastmod(YYYY-MM-DD) */
