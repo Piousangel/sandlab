@@ -26,6 +26,8 @@
  *          레벨 정의·lh는 바꾸지 않는다(c1은 변형 파일에만 둔다). 메타가 없으면 ②는 N/A.
  *       판 이름·변형 name·계획은 출력하지 않는다(변형은 #1·#2…, --variants 경로는 <variants>로 가린다 — #339 위생).
  *       --out *.jsonl이면 변형마다 후보 한 줄(cause·c1) → tally.mjs '종이(원인) 통과 n · C1 통과 n'. exit: ①·② FAIL(--fail-visual이면 격자 FAIL도)이 있으면 1
+ *       ③(#351) 변형마다 첫 프레임 대비 경고 행 — 변형 시작 픽셀(thumbPixels) L*<20 면적, 맞닿은 재료 쌍 ΔE00 <20 그리고 휘도비 <1.3,
+ *          배경 대비 <3:1 재료(firstframe.ts). WARN·INFO만이라 판정·exit 불변. 현재 지형(라이브 판)에는 새 행 0. m2 --variants도 같은 표를 붙인다
  *
  *   pnpm level:gate m2 <id> --salts 0-63 [--variants 파일.ts] [--md 파일] [--json 파일] [--out 결과.jsonl] [--fail-visual] [--round 꼬리표] [--workers n]   # 밤사이 일괄 M2 필터
  *       --variants의 변형은 새 후보다: 변형마다 빈 흙 덩어리(격자)를 같이 재고, --out *.jsonl이면 변형마다 후보 한 줄을 남긴다(#339).
@@ -63,6 +65,7 @@ import { H, W } from '../../src/lib/spill/sim/grid'
 import { decoyCauseRuns, sweepCauseRuns, type C1Meta } from './causes'
 import { decodePng, gridCheck, visualRows } from './visual'
 import { causeRows, decoyCauseCell, blindRows, fillBrief, leakRows, m2Pass, notesRows, numbersTable, overall, pageRows, parseSalts, renderM2, renderRows, sessionSummary, solverRows, splitOut, targetRuns, toJsonl, gateTier, candidateJsonl, candidateKey, isNewCandidateId, m2Candidates, selfCandidates, sweepRows, causeSweep, c1Sweep, type BlindSession, type Candidate, type GateRow, type M2Row } from './lib'
+import { firstFrameLine, variantFirstFrameRows } from './firstframe'
 import { leakSummary, neighborLeakRuns } from './leak'
 import { measureM2 } from './m2'
 import { defaultWorkers, poolRunner } from './pool'
@@ -164,6 +167,8 @@ async function causesSweep(id: string) {
     const per = sweepCauseRuns(t.def, salts, t.c1)
     const grid = gridCheck(gridOf(t.def))
     rows.push(...sweepRows(t.label, per))
+    // #351 종이 ③: 변형(새 후보)만 첫 프레임 L*·재료 쌍·배경 대비 경고 행(판정·exit 불변). 현재 지형(라이브 판)은 새 행 0
+    if (t.candidate) rows.push(...variantFirstFrameRows(t.label, t.def))
     if (failVisual() && t.candidate) rows.push({ layer: '첫 프레임 격자', item: t.label, need: '빈 흙 최대 덩어리 ≤ 보드 25% (--fail-visual)', got: `${grid.cells}/${grid.total}`, verdict: grid.pass ? 'PASS' : 'FAIL' })
     const cause = causeSweep(per)
     const c1 = c1Sweep(per) ?? undefined
@@ -330,8 +335,10 @@ async function m2(id: string) {
   const pass = rows.filter(m2Pass)
   const cands = Object.values(cand)
   const gridFail = cands.filter((c) => !c.grid.pass).length
+  // #351 종이 ③: 변형마다 첫 프레임 대비 경고 행(격자 탈락으로 M2를 건너뛴 변형도 잰다). 판정·exit 불변
+  const ffRows = variants.concat(skipped).filter((v) => cand[v.label]).flatMap((v) => variantFirstFrameRows(v.label, v.def))
   const gridLine = cands.length ? `새 후보 격자(빈 흙 덩어리 ≤25%) 통과 ${cands.length - gridFail}/${cands.length}${failVisual() && gridFail ? ' — **FAIL**(--fail-visual)' : ''}` : ''
-  const md = [`## M2 일괄 — ${id} (${total}건, ${sims} sims, ${secs.toFixed(0)}s, ${(sims / secs).toFixed(1)} sims/s)`, '', `≤5% 통과 ${pass.length}/${rows.length} · 측정식 ${cross}`, ...(gridLine ? ['', gridLine] : []), '', renderM2(rows), ''].join('\n')
+  const md = [`## M2 일괄 — ${id} (${total}건, ${sims} sims, ${secs.toFixed(0)}s, ${(sims / secs).toFixed(1)} sims/s)`, '', `≤5% 통과 ${pass.length}/${rows.length} · 측정식 ${cross}`, ...(gridLine ? ['', gridLine] : []), '', renderM2(rows), '', ...(ffRows.length ? [firstFrameLine(ffRows), '', renderRows(ffRows), ''] : [])].join('\n')
   console.log(md)
   write(flag('--md'), md)
   write(flag('--json'), JSON.stringify({ id, salts, variants: variants.map((v) => v.label), rows, sims, secs }, null, 2) + '\n')
