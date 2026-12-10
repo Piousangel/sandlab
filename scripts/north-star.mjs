@@ -26,10 +26,25 @@ export function firstPourSql(days = 7) {
 }
 
 /**
- * @param {{ touched: unknown[], dailyClear: unknown[], pour: { event: string, n: number | string }[], since: string, today: string }} a
+ * #312 QA 기기 제외: 기기별 행(devicesSql 결과)에서 QA 기기(metrics-report.mjs qaDevices, 코호트 11-20~ 전체)를 뺀다.
+ * qa = Set이면 빼고 뺀 수를 적는다. null = 원본 행 조회 실패(거르지 않고 미적용이라 적는다). undefined = 표기 없음.
+ * @param {unknown[]} list
+ * @param {Set<string> | null | undefined} qa
+ */
+export function dropQa(list, qa) {
+  if (!(qa instanceof Set)) return { kept: list, note: qa === null ? ' (QA 제외 미적용 — 원본 행 조회 실패)' : '' }
+  const kept = list.filter((r) => !qa.has(String(/** @type {{ d?: unknown }} */ (r)?.d ?? '')))
+  return { kept, note: ` (QA 제외 ${list.length - kept.length})` }
+}
+
+/**
+ * @param {{ touched: unknown[], dailyClear: unknown[], pour: { event: string, n: number | string }[], since: string, today: string, qa?: Set<string> | null }} a
+ *   qa = #312 QA 기기 집합(dropQa 참고). 첫 붓기율은 세션 집계(기기 없음)라 QA 제외를 하지 않는다.
  * @returns {string[]} 지표 파일에 그대로 찍을 줄
  */
-export function northStarLines({ touched, dailyClear, pour, since, today }) {
+export function northStarLines({ touched: touchedAll, dailyClear: dailyClearAll, pour, since, today, qa }) {
+  const { kept: touched, note: touchedNote } = dropQa(touchedAll, qa)
+  const { kept: dailyClear, note: clearNote } = dropQa(dailyClearAll, qa)
   const n = (ev) => Number(pour.find((r) => r.event === ev)?.n ?? 0)
   const strokes = n('first_stroke')
   const homes = n('landing')
@@ -37,7 +52,7 @@ export function northStarLines({ touched, dailyClear, pour, since, today }) {
   const partial = days < 7 ? ` (부분: 측정 ${since}부터 ${Math.max(days, 0)}일치)` : ''
   const rate = homes > 0 ? `${Math.round((strokes / homes) * 100)}% (${strokes}/${homes})` : `— (홈 진입 0, 첫 획 ${strokes})`
   return [
-    `북극성 — 주간 손댄 방문자(7일, 고유 기기): ${touched.length}${partial}`,
-    `데일리 클리어 기기(7일): ${dailyClear.length} · 첫 붓기율(7일, 세션): ${rate}`,
+    `북극성 — 주간 손댄 방문자(7일, 고유 기기): ${touched.length}${touchedNote}${partial}`,
+    `데일리 클리어 기기(7일): ${dailyClear.length}${clearNote} · 첫 붓기율(7일, 세션): ${rate}`,
   ]
 }

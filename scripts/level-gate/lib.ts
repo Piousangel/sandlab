@@ -4,10 +4,13 @@
  * 콘텐츠 = scripts/checks/thin.mjs(LIMITS·단어·shingle·Jaccard 그대로), 대리 = D-1203-12 (b)·D-1203-10 분모.
  */
 import { judgeLevel, judgeShares, type LevelMetrics } from '../../src/lib/spill/difficulty/judge'
-import { TIERS, type Tier } from '../../src/lib/spill/difficulty/rules'
+import { LEGACY_INTRO, TIERS, type Tier } from '../../src/lib/spill/difficulty/rules'
+import type { LevelDef } from '../../src/lib/spill/level/define'
+import { fnv1a32, normalizeJson } from '../../src/lib/spill/level/hash'
 import type { LevelNote } from '../../src/content/level-notes'
 import type { CheckRow } from '../qa/blind/record'
 import { LIMITS, isLevelPage, jaccard, mainText, shingles, words } from '../checks/thin.mjs'
+import { SWEEP_SALTS, c1Pass, causePass, modeNeed } from './tally.mjs'
 
 /** WARN = 경고만(판정·exit 불변, D-1203-14 첫 프레임 시각) */
 export type Verdict = 'PASS' | 'FAIL' | 'INFO' | 'PENDING' | 'N/A' | 'WARN'
@@ -122,6 +125,86 @@ export function causeRows(id: string, runs: readonly CauseRun[]): GateRow[] {
     verdict: applies ? (ok ? 'PASS' : 'FAIL') : 'INFO',
   }]
   if (illegal) rows.push({ layer: '(a) 함정 원인', item: '함정 수 설치', need: '등록 함정의 첫 수가 놓인다', got: `거절 ${illegal}수`, verdict: applies ? 'FAIL' : 'INFO' })
+  return rows
+}
+
+// ───────── 종이 탈락 ①② salt 스윕(#350, D-1210-06) — 새 후보 전용, 기존 causeRows 판정은 그대로 ─────────
+
+/** salt 하나의 런(causes.ts sweepCauseRuns). c1 = 첫 직관 수 런(메타 없으면 null), c1Label = 그 런의 이름(T2·C1) */
+export interface SaltCauseRuns {
+  salt: number
+  runs: CauseRun[]
+  c1: CauseRun[] | null
+  c1Label: string | null
+}
+/** jsonl 후보 줄 cause — salts: 잰 salt 수, pass: ≥2종인 salt 수, mode: 함정(런)마다 최빈 원인이 나온 salt 수의 최솟값 */
+export interface CauseSweep { salts: number; pass: number; mode: number }
+/** jsonl 후보 줄 c1 — fail: C1 런이 모두 실패한 salt 수, distinct: 그중 C1 원인이 다른 함정 원인과 겹치지 않은 salt 수 */
+export interface C1Sweep { salts: number; fail: number; distinct: number }
+
+const failCauses = (rs: readonly CauseRun[]) => new Set(rs.filter((r) => !r.cleared && r.cause).map((r) => r.cause!))
+const runKey = (r: CauseRun) => `${r.label}${r.tap === '0' ? '+탭0' : ''}`
+
+/** salt 하나에서 ①의 '≥2종' — causeRows와 같은 셈(등록 함정 × 탭, 실패 런의 원인 종류) + 설치 거절 0 */
+export const saltKindsPass = (runs: readonly CauseRun[]) => {
+  const counted = runs.filter((r) => r.counted)
+  return failCauses(counted).size >= CAUSE_KINDS_MIN && counted.every((r) => r.illegal === 0)
+}
+
+/** 함정(런)마다 최빈 원인과 그 salt 수. 클리어·끝나지 않음은 어느 원인에도 세지 않는다 */
+export function trapModes(per: readonly SaltCauseRuns[]): { key: string; cause: string | null; n: number }[] {
+  const by = new Map<string, Map<string, number>>()
+  for (const p of per)
+    for (const r of p.runs.filter((x) => x.counted)) {
+      const m = by.get(runKey(r)) ?? new Map<string, number>()
+      if (!r.cleared && r.cause) m.set(r.cause, (m.get(r.cause) ?? 0) + 1)
+      by.set(runKey(r), m)
+    }
+  return [...by].map(([key, m]) => {
+    const top = [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
+    return { key, cause: top?.[0] ?? null, n: top?.[1] ?? 0 }
+  })
+}
+
+export function causeSweep(per: readonly SaltCauseRuns[]): CauseSweep {
+  const modes = trapModes(per)
+  return { salts: per.length, pass: per.filter((p) => saltKindsPass(p.runs)).length, mode: modes.length ? Math.min(...modes.map((m) => m.n)) : 0 }
+}
+
+/** ②: salt마다 C1 런(탭 없음·탭 0)이 모두 실패(설치 거절 0)하고, 그 원인이 C1 아닌 등록 함정 런의 원인과 하나도 겹치지 않는가 */
+export function c1Sweep(per: readonly SaltCauseRuns[]): C1Sweep | null {
+  if (!per.length || per.some((p) => p.c1 === null)) return null
+  let fail = 0
+  let distinct = 0
+  for (const p of per) {
+    const c1 = p.c1!
+    const failed = c1.length > 0 && c1.every((r) => !r.cleared && r.illegal === 0)
+    if (!failed) continue
+    fail++
+    const mine = failCauses(c1)
+    const others = failCauses(p.runs.filter((r) => r.counted && r.label !== p.c1Label))
+    if (mine.size && [...mine].every((c) => !others.has(c))) distinct++
+  }
+  return { salts: per.length, fail, distinct }
+}
+
+/** 스윕 표 행(변형 하나) — ① 항상, ②는 C1 메타가 있을 때 판정·없으면 N/A. 판 이름·계획은 싣지 않는다(#339 위생) */
+export function sweepRows(label: string, per: readonly SaltCauseRuns[]): GateRow[] {
+  const cs = causeSweep(per)
+  const need = modeNeed(cs.salts)
+  const modes = trapModes(per).map((m) => `${m.key} ${m.cause ?? '원인 없음'} ${m.n}`).join(' · ')
+  const short = cs.salts < SWEEP_SALTS ? ` · salt ${SWEEP_SALTS}개 미만` : ''
+  const rows: GateRow[] = [{
+    layer: '종이 ① 함정 원인',
+    item: label,
+    need: `≥${CAUSE_KINDS_MIN}종이 salt ${SWEEP_SALTS}/${SWEEP_SALTS} · 함정마다 최빈 원인 ≥${modeNeed(SWEEP_SALTS)}/${SWEEP_SALTS} (D-1210-06 ①)`,
+    got: `≥${CAUSE_KINDS_MIN}종 PASS ${cs.pass}/${cs.salts} · 함정별 최빈 ${cs.mode}/${cs.salts} (기준 ${need})${modes ? ` — ${modes}` : ' — 등록 함정 0개'}${short}`,
+    verdict: causePass(cs) ? 'PASS' : 'FAIL',
+  }]
+  const c1 = c1Sweep(per)
+  rows.push(c1
+    ? { layer: '종이 ② 첫 직관 수', item: label, need: `C1 decoy가 salt ${SWEEP_SALTS}/${SWEEP_SALTS} 실패 · 원인이 다른 함정과 다름 (D-1210-06 ②)`, got: `C1 실패 ${c1.fail}/${c1.salts} · 원인 상이 ${c1.distinct === c1.salts ? 'Y' : 'N'} (${c1.distinct}/${c1.salts})${c1.salts < SWEEP_SALTS ? ` · salt ${SWEEP_SALTS}개 미만` : ''}`, verdict: c1Pass(c1) ? 'PASS' : 'FAIL' }
+    : { layer: '종이 ② 첫 직관 수', item: label, need: '변형 메타 c1(등록 함정 번호 또는 계획)', got: 'C1 메타 없음', verdict: 'N/A' })
   return rows
 }
 
@@ -355,4 +438,60 @@ export function toJsonl(meta: JsonlMeta, rows: readonly GateRow[], summary: Reco
   const lines = rows.map((r, i) => JSON.stringify({ kind: 'row', ...meta, n: i, layer: r.layer, item: r.item, need: r.need, got: r.got, verdict: r.verdict }))
   lines.push(JSON.stringify({ kind: 'summary', ...meta, rows: rows.length, ...summary }))
   return lines.join('\n') + '\n'
+}
+
+// ───────── 새 후보 기록(#339, D-1210-02 · #208 숫자 줄) — tally.mjs가 kind=candidate 줄만 센다 ─────────
+
+/**
+ * 후보 지형 key — 판 구성 필드(legend·map·spouts·targets·gems·verbs·gateWindows·legalTiles)만의 FNV-1a32.
+ * salt·id·이름·힌트·dev 해답·par·tier·v·world는 뺀다: 같은 지형을 salt만 바꿔 재거나, 등록하며 tier·par·dev를 적어도 같은 후보다.
+ */
+export function candidateKey(def: LevelDef): string {
+  const { legend, map, spouts, targets, gems, verbs, gateWindows, legalTiles } = def
+  return fnv1a32(normalizeJson({ legend, map: map.trim(), spouts, targets, gems, verbs, gateWindows, legalTiles }))
+}
+
+/** 라이브 17판(LEGACY_INTRO)은 새 후보가 아니다 — --fail-visual로 돌려도 후보 줄을 남기지 않는다(숫자 줄 오염 방지) */
+export const isNewCandidateId = (id: string) => !(LEGACY_INTRO as readonly string[]).includes(id)
+
+export interface CandidateGrid {
+  cells: number
+  total: number
+  /** visual.ts gridCheck — 빈 칸 덩어리 ≤25%(경계 통과) */
+  pass: boolean
+}
+export interface Candidate {
+  key: string
+  grid: CandidateGrid
+  /** m2 명령에서만: 잰 salt 수와 통과 salt 수(dev 클리어 그리고 ≤5%) */
+  m2?: { salts: number; pass: number }
+  /** causes 스윕에서만(#350): 종이 ① */
+  cause?: CauseSweep
+  /** causes 스윕 + C1 메타가 있을 때만(#350): 종이 ② */
+  c1?: C1Sweep
+}
+
+/** 후보 한 줄(JSONL). round는 `--round` 꼬리표가 있을 때만 싣는다. */
+export function candidateJsonl(meta: JsonlMeta, c: Candidate, round?: string): string {
+  return JSON.stringify({ kind: 'candidate', ...meta, key: c.key, grid: c.grid, ...(c.m2 ? { m2: c.m2 } : {}), ...(c.cause ? { cause: c.cause } : {}), ...(c.c1 ? { c1: c.c1 } : {}), ...(round ? { round } : {}) }) + '\n'
+}
+
+/**
+ * m2 일괄 결과 → 변형마다 후보 하나(info 순서 그대로). info에 없는 label(현재 지형)은 후보가 아니다.
+ * M2를 재지 않은 변형(--fail-visual로 격자 탈락해 건너뜀)도 후보로 남긴다(m2 salts 0).
+ */
+export function m2Candidates(rows: readonly M2Row[], info: Record<string, { key: string; grid: CandidateGrid }>): Candidate[] {
+  return Object.entries(info).map(([label, i]) => {
+    const mine = rows.filter((r) => r.variant === label)
+    return { key: i.key, grid: i.grid, m2: { salts: mine.length, pass: mine.filter(m2Pass).length } }
+  })
+}
+
+/** 정식 관문(gate)이 잰 현재 salt 하나의 M2 → 후보 m2(등록 판은 dev 클리어가 spill:verify로 이미 보장된다) */
+export const gateM2 = (random: { n: number; clears: number }) => ({ salts: 1, pass: random.n > 0 && random.clears / random.n <= M2_MAX + 1e-12 ? 1 : 0 })
+
+/** gate·causes 한 판 → 후보 줄 목록. --fail-visual(새 후보 모드)이고 라이브 17판이 아닐 때만 하나, 아니면 0 */
+export function selfCandidates(def: LevelDef, failVisual: boolean, grid: CandidateGrid, random?: { n: number; clears: number }): Candidate[] {
+  if (!failVisual || !isNewCandidateId(def.id)) return []
+  return [{ key: candidateKey(def), grid, ...(random ? { m2: gateM2(random) } : {}) }]
 }
