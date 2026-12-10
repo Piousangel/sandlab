@@ -10,7 +10,7 @@ import { starCount, starMask, stars as starsOf, type Stars } from '@/lib/spill/p
 import { loadRecord, recordResult } from '@/lib/spill/play/progress'
 import type { RunResult } from '@/lib/spill/play/attempt'
 import { Sim } from '@/lib/spill/sim/sim'
-import { SpillRenderer, boardStyle } from '@/lib/spill/render/canvas'
+import { SpillRenderer, boardStyle, isLayeredStyle } from '@/lib/spill/render/canvas'
 import { OverlayRenderer, completeLook, type OverlayView } from '@/lib/spill/render/overlay'
 import { Fx, type FxOpts } from '@/lib/spill/render/fx'
 import { SpillAudio, loadSoundPref, saveSoundPref } from '@/lib/spill/render/audio'
@@ -666,10 +666,10 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const chrome = chromeBoxes(l)
 
   // 보드 캔버스 2장(엔진·오버레이) — 지금 HUD와 새 HUD가 같은 것을 쓴다. v2는 그 아래 지형 층 1장 더(카드 #184)
-  const layered = boardStyle() === 'v2'
+  const layered = isLayeredStyle()
   const stack = (
     <div ref={wrapRef} style={{ position: 'absolute', inset: 0 }}>
-      {layered && <canvas ref={staticRef} aria-hidden="true" data-spill-terrain="" style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, background: C.bg }} />}
+      {layered && <canvas ref={staticRef} aria-hidden="true" data-spill-terrain="" data-board-style={boardStyle()} style={{ position: 'absolute', inset: 0, width: l.cssW, height: l.cssH, background: C.bg }} />}
       {layered && (
         // 액체 층(카드 #184): 떨어지는 물을 픽셀 그대로 확대 + 작은 끈적 필터(흐림 → 알파 문턱) — 셀 계단 윤곽은 고인 물과 같게, 모서리만 잇는다(카드 #234).
         // GPU 합성 — 프레임당 JS 비용은 160×240 putImageData 1회. 필터 정의는 아래 svg(크기 0), JS판은 render/goo.ts

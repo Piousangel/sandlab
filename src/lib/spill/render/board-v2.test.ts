@@ -66,9 +66,10 @@ function lonelyWater(px: Uint32Array): { ratio: number; n: number } {
 const RUNS = [[firstDrop, 60], [firstDrop, 90], [firstDrop, 120], [twoPots, 60], [twoPots, 90], [twoPots, 120]] as const
 
 describe('기본 스타일 = v2, v1·classic으로 되돌릴 수 있다', () => {
-  it('BOARD_STYLE 기본값 v2(NEXT_PUBLIC_BOARD_STYLE=v1|classic이면 그 렌더)', () => {
-    expect(BOARD_STYLE).toBe('v2')
-    expect(boardStyle()).toBe('v2')
+  // 스타일 인자(카드 #363): vitest.config.ts render-v2r2 프로젝트는 이 파일을 NEXT_PUBLIC_BOARD_STYLE=v2r2로 다시 돈다 — 플래그 값 그대로여야 한다
+  it('BOARD_STYLE 기본값 v2(NEXT_PUBLIC_BOARD_STYLE=v2r2|v1|classic이면 그 렌더)', () => {
+    expect(BOARD_STYLE).toBe(process.env.NEXT_PUBLIC_BOARD_STYLE || 'v2')
+    expect(boardStyle()).toBe(BOARD_STYLE)
   })
 })
 
@@ -82,7 +83,7 @@ describe('오답 검사 ① 물 연결감(떨어지는 물 외톨이 ≤ 12%)', 
     setBoardStyle('v1')
     try {
       expect(Math.max(...RUNS.map(([l, t]) => lonelyWater(frame(l, t)).ratio))).toBeGreaterThan(0.12)
-    } finally { setBoardStyle('v2') }
+    } finally { setBoardStyle(BOARD_STYLE) }
   })
   it('시뮬 불변: 칠하기는 격자를 바꾸지 않고 물 셀 수를 그대로 둔다(잇기는 빈 칸에만 그림)', () => {
     const ctl = ctlAt(twoPots, 90)
@@ -143,7 +144,7 @@ describe('오답 검사 ② 냄비가 기기 해상도 지형 층에 박혀 있�
       const t = ctl.level.targets[0]
       const c = bakeBackdrop(ctl.level.targets)[(t.y + 10) * W + t.x + 10]
       expect((c >>> 16) & 0xff).toBeGreaterThan(c & 0xff)
-    } finally { setBoardStyle('v2') }
+    } finally { setBoardStyle(BOARD_STYLE) }
   })
 })
 

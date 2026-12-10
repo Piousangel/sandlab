@@ -15,6 +15,7 @@ import { H, N, W } from '../sim/grid'
 import { M, MATS, MOVE, MV_STATIC } from '../sim/materials'
 import { hash32 } from '../sim/rng'
 import { BOARD_COLOR_V1 } from './board'
+import { boardStyle } from './style'
 
 type RGB = [number, number, number]
 const hexRgb = (hex: string): RGB => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
@@ -132,15 +133,45 @@ function valueNoise(S: number, salt: number): Float32Array {
 const BG_NOISE_L = valueNoise(26, 0xb6d0)
 const BG_NOISE_M = valueNoise(7, 0x3c11)
 
-/** 지층 경계(셀 y) — 층 k의 윗경계가 x에서 물결친다 */
-const STRATA = (() => {
+/**
+ * 빈 배경 변형 — v2(기본)와 #297 ㉮′ 2회차 ② 시안(`v2r2`, D-1210-09·카드 #363). 팔레트(BG2_*·재료색)는 같고 배경 굽기 상수만 다르다.
+ * ② = 지층 대비 ×0.5(층 색조 편차·층 명암 편차·단단한 경계 선/턱) + cap 고정(BG_KMAX/1.07 — 색조를 줄여도 가장 밝은 배경이 오르지 않게:
+ * 층 색조 최댓값으로 나누면 board-v2 3:1이 2.996으로 FAIL) + 좌우·아래 비네트 ≤0.15(위 제외 — 네 변이면 board-v3 ④ 세로 휘도비 1.177 FAIL).
+ * v2 값은 리터럴 그대로 둔다(식으로 다시 만들면 부동소수 1ulp로 기본 픽셀이 바뀔 수 있다 — style.test.ts가 v2 픽셀 해시를 고정).
+ */
+interface BgSpec {
+  /** 층 색조(황토·회갈·붉은 흙·중간) */
+  tints: RGB[]
+  /** 층 명암 = shade0 + u·shadeK(u = 해시 0..1) */
+  shade0: number
+  shadeK: number
+  /** 단단한 경계: 어두운 선·밝은 턱 배율 */
+  lineK: number
+  ledgeK: number
+  /** 밝기 상한을 층 색조로 나누지 않고 이 값으로 고정(0 = 층 색조 최댓값으로 나눈다, v2) */
+  capDiv: number
+  /** 좌우·아래 비네트 깊이(0 = 없음). 위 변은 넣지 않는다 */
+  vignette: number
+}
+const BG_V2: BgSpec = { tints: [[1.07, 0.99, 0.9], [0.95, 0.98, 1.05], [1.06, 0.95, 0.95], [1, 1, 1]], shade0: 0.8, shadeK: 0.24, lineK: 0.74, ledgeK: 1.08, capDiv: 0, vignette: 0 }
+/**
+ * ② 시안: 위 v2 편차(색조 −1·명암 −0.92·선 1−·턱 −1)를 ×0.5.
+ * cap 1.075: 사양 1.07이면 썸네일 2-3 L*<20이 23.46%(9008px)로 범위 8.1~23.4 상한을 넘었다(32색 양자화가 벽 12px을 배경색에 묶음).
+ * 카드 #363 '상수 미세 조정'으로 +0.005 — 가장 밝은 배경이 0.5% 어두워질 뿐 3:1·board-v3 ④·근흑 판정은 그대로 초록. 기준은 그대로다.
+ */
+const BG_R2: BgSpec = { tints: [[1.035, 0.995, 0.95], [0.975, 0.99, 1.025], [1.03, 0.975, 0.975], [1, 1, 1]], shade0: 0.86, shadeK: 0.12, lineK: 0.87, ledgeK: 1.04, capDiv: 1.075, vignette: 0.15 }
+/** 지금 스타일의 배경 변형과 캐시 키 접두 */
+const bgVariant = (): { key: 'v2' | 'r2'; spec: BgSpec } => (boardStyle() === 'v2r2' ? { key: 'r2', spec: BG_R2 } : { key: 'v2', spec: BG_V2 })
+
+/** 지층 경계(셀 y) — 층 k의 윗경계가 x에서 물결친다. 명암·색조는 변형(BgSpec)마다 */
+function strataOf(spec: BgSpec) {
   // 층마다 명암 + 색조(황토·회갈·붉은 흙·중간) — 같은 색조 층이 이어지면 나뭇결로 읽혔다
-  const TINTS: RGB[] = [[1.07, 0.99, 0.9], [0.95, 0.98, 1.05], [1.06, 0.95, 0.95], [1, 1, 1]]
+  const TINTS = spec.tints
   const base: number[] = [], shade: number[] = [], f1: number[] = [], p1: number[] = [], tr: number[] = [], tg: number[] = [], tb: number[] = [], hard: boolean[] = []
   for (let y = -6, k = 0; y < H + 14; k++) {
     base.push(y)
     const h = hash32(k, 0, 9, 0x57a7)
-    shade.push(0.8 + ((h & 0xff) / 255) * 0.24)
+    shade.push(spec.shade0 + ((h & 0xff) / 255) * spec.shadeK)
     const t = TINTS[(k + ((h >>> 8) & 1)) % 4]
     tr.push(t[0]); tg.push(t[1]); tb.push(t[2])
     hard.push(((h >>> 12) & 3) !== 0)
@@ -149,8 +180,10 @@ const STRATA = (() => {
     y += 4 + (hash32(k, 1, 9, 0x57a7) % 9)
   }
   return { base, shade, f1, p1, tr, tg, tb, hard, n: base.length }
-})()
-const strataY = (k: number, x: number) => STRATA.base[k] + Math.sin(x * STRATA.f1[k] + STRATA.p1[k]) * 2.2 + Math.sin(x * 0.21 + k * 2.3) * 0.8 + Math.sin(x * 0.73 + k) * 0.25
+}
+const STRATA_V2 = strataOf(BG_V2)
+const STRATA_R2 = strataOf(BG_R2)
+const strataY = (k: number, x: number) => STRATA_V2.base[k] + Math.sin(x * STRATA_V2.f1[k] + STRATA_V2.p1[k]) * 2.2 + Math.sin(x * 0.21 + k * 2.3) * 0.8 + Math.sin(x * 0.73 + k) * 0.25
 
 /** 기기 픽셀 결(−1..1) — 64×64 타일을 되풀이(픽셀마다 해시하면 굽기가 3배 느리다) */
 const GRAIN_N = 64
@@ -171,14 +204,18 @@ const bilin = (f: Float32Array, stride: number, x: number, y: number) => {
 
 // ---------- 빈 배경(scale마다 1회, 레벨과 무관) ----------
 
-const BACKDROP_CACHE = new Map<number, Uint32Array>()
+/** 키 = (스타일 변형, scale) — scale만 키로 쓰면 스타일을 바꿔도 앞 스타일 배경이 나온다(카드 #363 함정 ③) */
+const BACKDROP_CACHE = new Map<string, Uint32Array>()
 /** 배경 배율 상한 — 가장 밝은 배경 픽셀도 wall 대비 3:1을 지킨다(board-v2.test.ts) */
 const BG_KMAX = 1.0
 
-/** scale s의 빈 배경(목표 빛·그림자 전) */
+/** scale s의 빈 배경(목표 빛·그림자 전) — 지금 스타일의 변형(v2 / ② 시안) */
 export function backdropBase(s: number): Uint32Array {
-  const hit = BACKDROP_CACHE.get(s)
+  const { key, spec } = bgVariant()
+  const ck = `${key}:${s}`
+  const hit = BACKDROP_CACHE.get(ck)
   if (hit) return hit
+  const STRATA = key === 'r2' ? STRATA_R2 : STRATA_V2
   const DW = W * s, DH = H * s
   const out = new Uint32Array(DW * DH)
   const line = Math.max(0.5, 2 / s) // 지층 선 두께(셀) — 머리카락 선이 아니라 2톤 띠로 읽히게(혹평 R2), 최소 2 기기 픽셀
@@ -201,7 +238,13 @@ export function backdropBase(s: number): Uint32Array {
     const t = y / H
     const vy = t > 0.68 ? 1 - 0.12 * ((t - 0.68) / 0.32) ** 2 : 1
     const o = y * (W + 1) + x
-    SM[o] = light * vy * (1 + 0.08 * BG_NOISE_L[o] + 0.05 * BG_NOISE_M[o])
+    let sm = light * vy
+    if (spec.vignette) {
+      // ② 비네트: 좌우는 가장자리 40%, 아래는 아래쪽 절반에서만 — 위 변은 빼서 위 띠 밝기(board-v3 ④ 세로 휘도비)를 그대로 둔다
+      const ex = Math.abs(x - W / 2) / (W / 2), ey = y > H / 2 ? (y - H / 2) / (H / 2) : 0
+      sm *= 1 - spec.vignette * smooth((Math.max(ex, ey) - 0.6) / 0.4)
+    }
+    SM[o] = sm * (1 + 0.08 * BG_NOISE_L[o] + 0.05 * BG_NOISE_M[o])
   }
   const rowR = new Float32Array(DH), rowG = new Float32Array(DH), rowB = new Float32Array(DH)
   for (let Y = 0; Y < DH; Y++) {
@@ -224,7 +267,7 @@ export function backdropBase(s: number): Uint32Array {
       const d = y - ys[base + k]
       let st = STRATA.shade[k]
       // 단단한 경계 = 어두운 선 + 밝은 턱, 무른 경계 = 위층 명암에서 1셀 동안 번진다
-      if (STRATA.hard[k]) { if (d < line) st *= 0.74; else if (d < line * 2) st *= 1.08 }
+      if (STRATA.hard[k]) { if (d < line) st *= spec.lineK; else if (d < line * 2) st *= spec.ledgeK }
       else if (d < 1 && k > 0) st = STRATA.shade[k - 1] + (st - STRATA.shade[k - 1]) * d
       const x = (X + 0.5) / s
       const xi = Math.min(W - 1, x | 0), tx = x - xi
@@ -235,7 +278,7 @@ export function backdropBase(s: number): Uint32Array {
       // 모래 알갱이: 밝은 기기 픽셀 몇 %
       let kk = st * (a + (bb - a) * ty) * side[X] * (1 + 0.04 * g) * (g > 0.94 ? 1.12 : 1)
       const tr = STRATA.tr[k], tg = STRATA.tg[k], tb = STRATA.tb[k]
-      const cap = BG_KMAX / Math.max(tr, tg, tb) // 색조까지 곱한 뒤에도 상한을 넘지 않게
+      const cap = BG_KMAX / (spec.capDiv || Math.max(tr, tg, tb)) // 색조까지 곱한 뒤에도 상한을 넘지 않게(② = 고정)
       if (kk > cap) kk = cap
       out[o + X] = px(r0 * kk * tr, g0 * kk * tg, b0 * kk * tb)
     }
@@ -256,7 +299,7 @@ export function backdropBase(s: number): Uint32Array {
       out[o] = px((c & 0xff) * k, ((c >>> 8) & 0xff) * k, ((c >>> 16) & 0xff) * k)
     }
   }
-  BACKDROP_CACHE.set(s, out)
+  BACKDROP_CACHE.set(ck, out)
   return out
 }
 

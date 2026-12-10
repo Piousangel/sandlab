@@ -16,21 +16,17 @@ import { BOARD_COLOR_V1, backdropTintHexV1, bakeBackdropV1, paintCellsV1, PLAIN_
 import { backdropBase, Terrain, union, type CellRegion, type PotSpec } from './terrain'
 import { paintCellsV2 } from './cells2'
 import { gooUpscale, liqRows, shareStatic } from './goo'
+import { boardStyle, isLayeredStyle, setStyleState, type BoardStyle } from './style'
 
 /** 결과·공유 이미지 합성 배율(160×240 → 480×720, 카드 #198) */
 export const SHARE_SCALE = 3
 /**
- * 보드 안쪽 렌더 스타일(D-1202-02). 'v2' = 기기 해상도 정적 지형 층(terrain.ts) + 셀 층(cells2.ts) 겹침(카드 #184),
- * 'v1' = 셀 해상도 덩어리 셰이딩·따뜻한 배경(board.ts, 카드 #183), 'classic' = 카드 #151 렌더.
+ * 보드 안쪽 렌더 스타일(D-1202-02) — 상태는 style.ts(terrain.ts도 읽는다). 'v2' = 기기 해상도 정적 지형 층(terrain.ts) + 셀 층(cells2.ts) 겹침(카드 #184),
+ * 'v2r2' = v2 겹침 + #297 ② 시안 배경(카드 #363, 플래그로만), 'v1' = 셀 해상도 덩어리 셰이딩·따뜻한 배경(board.ts, 카드 #183), 'classic' = 카드 #151 렌더.
  * 되돌리기: 빌드 환경 변수 `NEXT_PUBLIC_BOARD_STYLE=v1`(1차) 또는 `=classic` — 시뮬·격자·URL과 무관, 썸네일은
- * `npx tsx scripts/gen-level-thumbs.mts`로 다시 굽는다(manifest `rv`가 스타일을 기록해 --check가 어긋남을 잡는다).
+ * `npx tsx scripts/gen-level-thumbs.mts`로 다시 굽는다(manifest `rv`가 스타일을 기록해 --check가 어긋남을 잡는다). 모르는 값은 throw.
  */
-export type BoardStyle = 'v2' | 'v1' | 'classic'
-const ENV_STYLE = process.env.NEXT_PUBLIC_BOARD_STYLE
-export const BOARD_STYLE: BoardStyle = ENV_STYLE === 'classic' ? 'classic' : ENV_STYLE === 'v1' ? 'v1' : 'v2'
-let style: BoardStyle = BOARD_STYLE
-/** 지금 렌더 스타일 */
-export const boardStyle = (): BoardStyle => style
+export { BOARD_STYLE, BOARD_STYLES, boardStyle, isLayeredStyle, parseBoardStyle, type BoardStyle } from './style'
 
 export const GRID_W = W
 export const GRID_H = H
@@ -62,17 +58,17 @@ export const BOARD_COLOR_CLASSIC: Partial<Record<number, string>> = {
   [M.water]: '#3C93F5',
 }
 /** 지금 스타일의 보드 표시색(setBoardStyle이 갈아 끼운다) */
-export const BOARD_COLOR: Partial<Record<number, string>> = { ...(style !== 'classic' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC) }
-/** 스타일 전환(테스트·캡처용). 표시색 표 BOARD_COLOR도 같이 바뀐다 */
+export const BOARD_COLOR: Partial<Record<number, string>> = { ...(boardStyle() !== 'classic' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC) }
+/** 스타일 전환(테스트·캡처용). 표시색 표 BOARD_COLOR도 같이 바뀐다. 모르는 값은 throw */
 export function setBoardStyle(s: BoardStyle): void {
-  style = s
+  setStyleState(s)
   for (const k of Object.keys(BOARD_COLOR)) delete BOARD_COLOR[+k]
   Object.assign(BOARD_COLOR, s !== 'classic' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC)
 }
 /** 재료의 classic 보드 표시색 RGB — 덮은 값이 없으면 MATS.color */
 const boardRgb = (m: number): RGB => hexRgb(BOARD_COLOR_CLASSIC[m] ?? MATS[m].color)
 /** 지금 스타일의 표시색 RGB */
-const activeRgb = (m: number): RGB => hexRgb((style !== 'classic' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC)[m] ?? MATS[m].color)
+const activeRgb = (m: number): RGB => hexRgb((boardStyle() !== 'classic' ? BOARD_COLOR_V1 : BOARD_COLOR_CLASSIC)[m] ?? MATS[m].color)
 
 const noiseK = (v: number) => 1 + (v - 3.5) * 0.018 // ±6%
 
@@ -166,7 +162,7 @@ export function isBackdropTarget(t: { kind: string; mat: number }): boolean {
 }
 /** 목표 틴트 색(#hex) — 배경 위 재료 표시색 15% */
 export function backdropTintHex(mat: number): string {
-  if (style !== 'classic') return backdropTintHexV1(mat)
+  if (boardStyle() !== 'classic') return backdropTintHexV1(mat)
   return rgbHex(mix(BG, boardRgb(mat), BACKDROP_TINT))
 }
 
@@ -183,27 +179,27 @@ export function liveBackdropTargets<T extends BackdropTarget>(targets: readonly 
 /** 빈 셀 상수 1색 — setBackdrop을 부르지 않는 렌더러(에디터·벤치)는 이것을 그대로 쓴다 */
 export const PLAIN_BACKDROP: Uint32Array = new Uint32Array(W * H).fill(PALETTE[M.empty][0])
 
-/** v2 목표 없는 빈 셀 지도(scale 1 배경) */
-const PLAIN_BACKDROP_V2: Uint32Array = backdropBase(1)
+/** v2 계열 목표 없는 빈 셀 지도(scale 1 배경) — 스타일마다 다르다(terrain 캐시 키 = (scale, 스타일)). 같은 스타일이면 같은 객체 */
+const plainBackdropV2 = (): Uint32Array => backdropBase(1)
 /** v2: bakeBackdrop이 돌려준 지도 → 냄비 목록(단일 캔버스 경로가 scale 1 지형에 냄비를 굽는다) */
 const POTS_OF = new WeakMap<Uint32Array, PotSpec[]>()
 export const potsOf = (t: readonly BackdropTarget[], latched?: readonly boolean[]): PotSpec[] =>
   t.map((x, k) => ({ x, k })).filter(({ x }) => isBackdropTarget(x)).map(({ x, k }) => ({ x: x.x, y: x.y, w: x.w, h: x.h, need: x.need ?? 0, latched: !!latched?.[k] }))
 
 /** 지금 스타일의 목표 없는 빈 셀 지도(v1 = 그라데이션 배경, v2 = 지형 배경 scale 1) */
-export const plainBackdrop = (): Uint32Array => (style === 'v2' ? PLAIN_BACKDROP_V2 : style === 'v1' ? PLAIN_BACKDROP_V1 : PLAIN_BACKDROP)
+export const plainBackdrop = (): Uint32Array => (isLayeredStyle() ? plainBackdropV2() : boardStyle() === 'v1' ? PLAIN_BACKDROP_V1 : PLAIN_BACKDROP)
 
 /** 목표 rect → 빈 셀 색 지도. 굽는 목표가 없으면 plainBackdrop()을 그대로 돌려준다 */
 export function bakeBackdrop(targets: readonly BackdropTarget[]): Uint32Array {
   const ts = targets.filter(isBackdropTarget)
-  if (style === 'v2') {
-    if (!ts.length) return PLAIN_BACKDROP_V2
+  if (isLayeredStyle()) {
+    if (!ts.length) return plainBackdropV2()
     const t = new Terrain(1, potsOf(ts))
     t.bake(new Uint8Array(W * H))
     POTS_OF.set(t.px, potsOf(ts))
     return t.px
   }
-  if (style === 'v1') return bakeBackdropV1(ts)
+  if (boardStyle() === 'v1') return bakeBackdropV1(ts)
   if (!ts.length) return PLAIN_BACKDROP
   const out = PLAIN_BACKDROP.slice()
   for (const t of ts) {
@@ -248,8 +244,8 @@ const SPECK = (() => {
  * 격자 → 픽셀(Uint32 RGBA). tick은 깜빡임 위상용. v1은 board.ts(정적 재료 구움 표 조회 — `bake`를 안 넘기면 공용 표).
  */
 export function paintCells(g: Grid, out: Uint32Array, tick: number, backdrop?: Uint32Array, bake?: StaticBake): void {
-  if (style === 'v2') return paintCellsV2Flat(g, out, tick, backdrop ?? PLAIN_BACKDROP_V2, bake ?? SHARED_V2)
-  if (style === 'v1') return paintCellsV1(g, out, tick, backdrop ?? PLAIN_BACKDROP_V1, bake)
+  if (isLayeredStyle()) return paintCellsV2Flat(g, out, tick, backdrop ?? plainBackdropV2(), bake ?? SHARED_V2)
+  if (boardStyle() === 'v1') return paintCellsV1(g, out, tick, backdrop ?? PLAIN_BACKDROP_V1, bake)
   paintCellsClassic(g, out, tick, backdrop ?? PLAIN_BACKDROP)
 }
 
@@ -353,7 +349,7 @@ export class SpillRenderer {
   constructor(readonly canvas: HTMLCanvasElement, readonly staticCanvas: HTMLCanvasElement | null = null, readonly liquidCanvas: HTMLCanvasElement | null = null) {
     canvas.width = W
     canvas.height = H
-    this.layered = style === 'v2' && !!staticCanvas
+    this.layered = isLayeredStyle() && !!staticCanvas
     canvas.style.imageRendering = 'pixelated'
     const ctx = canvas.getContext('2d', { alpha: this.layered })
     if (!ctx) throw new Error('2d context unavailable')

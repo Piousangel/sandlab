@@ -17,7 +17,7 @@ import { parseLevel } from '@/lib/spill/level/parse'
 import { H, W, createGrid } from '@/lib/spill/sim/grid'
 import { M, MATS } from '@/lib/spill/sim/materials'
 import { hash32 } from '@/lib/spill/sim/rng'
-import { BOARD_COLOR, bakeBackdrop, boardStyle, paintCells } from '@/lib/spill/render/canvas'
+import { BOARD_COLOR, bakeBackdrop, boardStyle, isLayeredStyle, paintCells } from '@/lib/spill/render/canvas'
 import { BACKDROP_BOTTOM, BACKDROP_TOP, GEM_COLOR, POT_COLOR, RENDER_VERSION_V1, StaticBake } from '@/lib/spill/render/board'
 import { BG2_BOTTOM, BG2_MID, BG2_TOP, POT2_BODY, POT2_GLAZE, POT2_LINE, POT2_RIM, RENDER_VERSION_V2 } from '@/lib/spill/render/terrain'
 
@@ -48,11 +48,11 @@ function cellColor(m: number, x: number, y: number): RGB {
 }
 
 /** 썸네일 렌더 버전 — manifest `rv`. 스타일·셰이딩 식이 바뀌면 달라져 `gen-level-thumbs --check`가 잡는다 */
-export const thumbRenderVersion = (): string => (boardStyle() === 'v2' ? RENDER_VERSION_V2 : boardStyle() === 'v1' ? RENDER_VERSION_V1 : 'classic')
+export const thumbRenderVersion = (): string => (boardStyle() === 'v2r2' ? `${RENDER_VERSION_V2}-r2` : isLayeredStyle() ? RENDER_VERSION_V2 : boardStyle() === 'v1' ? RENDER_VERSION_V1 : 'classic')
 
 /** 썸네일 팔레트 해시 — manifest `ph`. 보드 표시색·배경·보석색이 바뀌면 달라진다(FNV-1a 32비트) */
 export function thumbPaletteHash(): string {
-  const v2 = boardStyle() === 'v2' ? { bg: [BG2_TOP, BG2_MID, BG2_BOTTOM], pot: [POT2_BODY, POT2_RIM, POT2_GLAZE, POT2_LINE] } : undefined
+  const v2 = isLayeredStyle() ? { bg: [BG2_TOP, BG2_MID, BG2_BOTTOM], pot: [POT2_BODY, POT2_RIM, POT2_GLAZE, POT2_LINE] } : undefined
   const sig = JSON.stringify({ style: boardStyle(), board: BOARD_COLOR, top: BACKDROP_TOP, bottom: BACKDROP_BOTTOM, gem: GEM_COLOR, pot: POT_COLOR, mats: MATS.map((m) => m.color), ...(v2 ? { v2 } : {}) })
   let h = 0x811c9dc5
   for (let i = 0; i < sig.length; i++) h = Math.imul(h ^ sig.charCodeAt(i), 0x01000193)
@@ -128,7 +128,7 @@ function thumbPixelsV1(def: LevelDef): Uint8Array {
   paintCells(g, px, 0, bakeBackdrop(p.targets), new StaticBake())
   // v2: 냄비는 지형 층(scale 1)에 이미 구워져 있다(카드 #184). 썸네일(≈110px)에서는 어두운 안쪽이 안 보여(혹평 R2 '냄비를 못 찾음')
   // 안쪽 빈 칸을 물색 쪽으로 밝혀 '물 담을 곳'을 한 덩어리로 보이게 한다
-  const v2 = boardStyle() === 'v2'
+  const v2 = isLayeredStyle()
   if (v2) {
     const wc = hex(BOARD_COLOR[M.water] ?? '#4799EE')
     for (const t of p.targets) {
