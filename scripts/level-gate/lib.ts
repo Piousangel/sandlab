@@ -3,6 +3,7 @@
  * 실행은 gate.mts. 기준 수치는 새로 만들지 않는다: 솔버 = src/lib/spill/difficulty/rules.ts(judge.ts 그대로),
  * 콘텐츠 = scripts/checks/thin.mjs(LIMITS·단어·shingle·Jaccard 그대로), 대리 = D-1203-12 (b)·D-1203-10 분모.
  */
+import { createHash } from 'node:crypto'
 import { judgeLevel, judgeShares, type LevelMetrics } from '../../src/lib/spill/difficulty/judge'
 import { LEGACY_INTRO, TIERS, type Tier } from '../../src/lib/spill/difficulty/rules'
 import type { LevelDef } from '../../src/lib/spill/level/define'
@@ -10,7 +11,7 @@ import { fnv1a32, normalizeJson } from '../../src/lib/spill/level/hash'
 import type { LevelNote } from '../../src/content/level-notes'
 import type { CheckRow } from '../qa/blind/record'
 import { LIMITS, isLevelPage, jaccard, mainText, shingles, words } from '../checks/thin.mjs'
-import { SWEEP_SALTS, c1Pass, causePass, modeNeed } from './tally.mjs'
+import { PRINT_LEN, SWEEP_SALTS, c1Pass, causePass, modeNeed } from './tally.mjs'
 
 /** WARN = 경고만(판정·exit 불변, D-1203-14 첫 프레임 시각) */
 export type Verdict = 'PASS' | 'FAIL' | 'INFO' | 'PENDING' | 'N/A' | 'WARN'
@@ -469,11 +470,21 @@ export interface Candidate {
   cause?: CauseSweep
   /** causes 스윕 + C1 메타가 있을 때만(#350): 종이 ② */
   c1?: C1Sweep
+  /** causes 스윕에서만(#368): 종이 ①② 정의 지문(sweepPrint) — tally가 같은 key의 다른 정의를 OR로 합치지 않게 한다 */
+  c1def?: string
+}
+
+/**
+ * 종이 ①② 정의 지문(#368, D-1210-10) — 스윕이 쓰는 정의(등록 함정 decoys + C1 메타)의 sha256 앞 12자. salt·지형은 뺀다(지형은 key가 맡는다).
+ * C1 메타가 없으면(② N/A) c1 = null로 잰다. 지문만 남기고 함정·계획은 기록에 싣지 않는다(#339 위생).
+ */
+export function sweepPrint(def: LevelDef, c1?: number | readonly unknown[]): string {
+  return createHash('sha256').update(normalizeJson({ decoys: def.decoys ?? [], c1: c1 ?? null })).digest('hex').slice(0, PRINT_LEN)
 }
 
 /** 후보 한 줄(JSONL). round는 `--round` 꼬리표가 있을 때만 싣는다. */
 export function candidateJsonl(meta: JsonlMeta, c: Candidate, round?: string): string {
-  return JSON.stringify({ kind: 'candidate', ...meta, key: c.key, grid: c.grid, ...(c.m2 ? { m2: c.m2 } : {}), ...(c.cause ? { cause: c.cause } : {}), ...(c.c1 ? { c1: c.c1 } : {}), ...(round ? { round } : {}) }) + '\n'
+  return JSON.stringify({ kind: 'candidate', ...meta, key: c.key, grid: c.grid, ...(c.m2 ? { m2: c.m2 } : {}), ...(c.cause ? { cause: c.cause } : {}), ...(c.c1 ? { c1: c.c1 } : {}), ...(c.c1def ? { c1def: c.c1def } : {}), ...(round ? { round } : {}) }) + '\n'
 }
 
 /**
