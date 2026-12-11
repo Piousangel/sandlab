@@ -42,9 +42,15 @@
  *   pnpm level:gate blind score <id> [--end]
  *       (--end면 세션 서버 종료) → 세션마다 check(무결성 + report.md) → (b) 표. 원인 일치는 사람 판정: causes.json의 match를 채우고 다시 돌린다.
  *       exit: FAIL 1, PENDING 2, PASS 0
+ *
+ *   pnpm level:gate seal-check --variants <저장소 밖 파일> [--seal-at <ISO> --updated-at <ISO>] [--jsonl <결과.jsonl…>] [--sessions <폴더|record.json>] [--md 파일]
+ *       (#395, D-1211-04) C1 사전 봉인이 '사전'인지 기계로 판정한다. 시뮬 0. 변형마다 c1def(12hex)를 낸다(c1·함정·좌표·이름은 출력 0).
+ *       --seal-at(봉인 댓글 created_at)·--updated-at을 주면 판정: 편집 0 그리고 그 c1def 후보 줄(causes --variants)의 첫 .at과
+ *       첫 대리 startedAt보다 앞서면 사전, 아니면 사후(seal.ts). c1def 없는 줄(m2 등)은 세지 않는다. --jsonl 뒤 경로는 여러 개 받는다.
+ *       exit: 사전 0 · 사후 1 · 입력 오류 2. 시각 없이 돌리면 c1def만 내고 0
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { appendFileSync, closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -68,6 +74,7 @@ import { causeRows, decoyCauseCell, blindRows, fillBrief, leakRows, m2Pass, note
 import { firstFrameLine, variantFirstFrameRows } from './firstframe'
 import { leakSummary, neighborLeakRuns } from './leak'
 import { measureM2 } from './m2'
+import { parseJsonlText, renderSeal, sealCheck, sealPrints } from './seal'
 import { defaultWorkers, poolRunner } from './pool'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -77,7 +84,7 @@ const BLIND = join(ROOT, 'node_modules/.cache/sandlab-blind')
 const GATE_DIR = (id: string) => join(BLIND, 'gate', id)
 
 const args = process.argv.slice(2)
-const VALUED = ['--as', '--out', '--md', '--json', '--workers', '--salts', '--variants', '--boards', '--port', '--sessions', '--bin', '--round']
+const VALUED = ['--as', '--out', '--md', '--json', '--workers', '--salts', '--variants', '--boards', '--port', '--sessions', '--bin', '--round', '--seal-at', '--updated-at', '--jsonl', '--sessions']
 const flag = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined }
 const has = (n: string) => args.includes(n)
 const pos = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && VALUED.includes(args[i - 1])))
@@ -462,9 +469,64 @@ async function blindScore(id: string) {
   process.exit(verdict === 'FAIL' ? 1 : verdict === 'PENDING' ? 2 : 0)
 }
 
+/** --jsonl 뒤의 경로들(다음 --플래그 전까지, --jsonl을 여러 번 줘도 된다) */
+const multi = (n: string) => args.flatMap((a, i) => {
+  if (a !== n) return []
+  const out: string[] = []
+  for (let j = i + 1; j < args.length && !args[j].startsWith('--'); j++) out.push(args[j])
+  return out
+})
+
+/** record.json 하나 또는 그 부모 폴더(세션 폴더마다 record.json) → startedAt 목록 */
+function sessionStarts(p: string): string[] {
+  const one = (f: string) => String((JSON.parse(readFileSync(f, 'utf8')) as { startedAt?: unknown }).startedAt ?? '')
+  if (statSync(p).isFile()) return [one(p)]
+  return readdirSync(p).map((d) => join(p, d, 'record.json')).filter((f) => existsSync(f)).map(one)
+}
+
+/** #395 seal-check — 입력 오류는 exit 2(사후 1과 섞지 않는다) */
+async function sealCheckCmd() {
+  const bad = (m: string): never => { console.error(`[seal-check] 입력 오류: ${m}`); process.exit(2) }
+  const vf = flag('--variants') ?? bad('--variants <저장소 밖 파일>이 필요하다')
+  if (!existsSync(resolve(vf))) bad('--variants 파일이 없다')
+  let prints: ReturnType<typeof sealPrints> = []
+  try {
+    const mod = (await import(resolve(vf))) as { default?: LevelDef[] | LevelDef; variants?: LevelDef[] }
+    prints = sealPrints(mod.variants ?? (Array.isArray(mod.default) ? mod.default : mod.default ? [mod.default] : []))
+  } catch (e) { bad(`--variants를 읽지 못했다 (${(e as Error).message.split('\n')[0]})`) }
+  if (!prints.length) bad('--variants에 변형이 없다(default export LevelDef[] | LevelDef, 또는 variants)')
+  const sealAt = flag('--seal-at')
+  const updatedAt = flag('--updated-at')
+  if (sealAt === undefined && updatedAt === undefined) {
+    const md = ['## 봉인 지문(c1def) — 변형마다', '', '| 변형 | c1def |', '|---|---|', ...prints.map((p) => `| ${p.label} | \`${p.c1def}\` |`)].join('\n')
+    console.log(md)
+    write(flag('--md'), md + '\n')
+    process.exit(0)
+  }
+  if (sealAt === undefined || updatedAt === undefined) bad('--seal-at과 --updated-at은 함께 준다(편집 여부 판정)')
+  const lines: Record<string, unknown>[] = []
+  for (const f of multi('--jsonl')) {
+    if (!existsSync(resolve(f))) bad(`--jsonl 파일이 없다: ${f}`)
+    try { lines.push(...parseJsonlText(readFileSync(resolve(f), 'utf8'), f)) } catch (e) { bad((e as Error).message) }
+  }
+  const sp = flag('--sessions')
+  let sessions: string[] = []
+  if (sp !== undefined) {
+    if (!existsSync(resolve(sp))) bad(`--sessions 경로가 없다: ${sp}`)
+    try { sessions = sessionStarts(resolve(sp)) } catch (e) { bad(`--sessions를 읽지 못했다 (${(e as Error).message})`) }
+  }
+  const r = sealCheck({ prints, sealAt: sealAt!, updatedAt: updatedAt!, lines, sessions })
+  const md = renderSeal(r)
+  if (r.exit === 2) bad(r.error ?? 'unknown')
+  console.log(md)
+  write(flag('--md'), md + '\n')
+  process.exit(r.exit)
+}
+
 const [a0, a1, a2] = pos
-if (!a0) die('usage: pnpm level:gate <id> | causes <id> | m2 <id> --salts 0-63 | blind prep <id> | blind score <id>')
-if (a0 === 'causes') await causesOnly(a1 ?? die('causes <id>'))
+if (!a0) die('usage: pnpm level:gate <id> | causes <id> | m2 <id> --salts 0-63 | blind prep <id> | blind score <id> | seal-check --variants <파일>')
+if (a0 === 'seal-check') await sealCheckCmd()
+else if (a0 === 'causes') await causesOnly(a1 ?? die('causes <id>'))
 else if (a0 === 'm2') await m2(a1 ?? die('m2 <id>'))
 else if (a0 === 'blind' && a1 === 'prep') await blindPrep(a2 ?? die('blind prep <id>'))
 else if (a0 === 'blind' && a1 === 'score') await blindScore(a2 ?? die('blind score <id>'))
