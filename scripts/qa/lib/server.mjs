@@ -8,6 +8,7 @@ import { createServer } from 'node:http'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { gzipSync } from 'node:zlib'
+import { randomBytes } from 'node:crypto'
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8',
@@ -16,10 +17,11 @@ const TYPES = {
 const TEXT = new Set(['.html', '.js', '.css', '.json', '.txt', '.svg', '.xml'])
 const PROD = 'https://sandlab.app'
 
-export function serve(outDir, port = 0, { api = 'proxy' } = {}) {
+export function serve(outDir, port = 0, { api = 'proxy', padCss = 0 } = {}) {
   const root = normalize(outDir)
   const cache = new Map()
   const gz = new Map()
+  const pads = new Map()
   const srv = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x')
     const p = decodeURIComponent(url.pathname)
@@ -51,6 +53,12 @@ export function serve(outDir, port = 0, { api = 'proxy' } = {}) {
     const ext = extname(file)
     const headers = { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': 'no-cache' }
     let body = readFileSync(file)
+    // padCss: CSS 응답마다 압축 안 되는 주석 padCss 바이트를 붙인다 — pr4-gate 성능 양성 대조(#356 2부).
+    // 응답 지연이 아니라 바이트인 이유: lighthouse 기본(모의 스로틀링, Lantern)은 관측 지연이 아니라 전송 바이트로 시간을 계산한다(HTML +600ms 지연은 LCP Δ +43ms로 못 잡혔다)
+    if (padCss > 0 && ext === '.css') {
+      if (!pads.has(file)) pads.set(file, Buffer.concat([body, Buffer.from(`/*${randomBytes(Math.ceil((padCss * 3) / 4)).toString('base64').slice(0, padCss)}*/`)]))
+      body = pads.get(file)
+    }
     if (TEXT.has(ext) && /gzip/.test(req.headers['accept-encoding'] || '')) {
       if (!gz.has(file)) gz.set(file, gzipSync(body))
       body = gz.get(file)
