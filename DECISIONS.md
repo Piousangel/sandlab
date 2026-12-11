@@ -2995,3 +2995,15 @@
   - 절차: 저장소 밖 c1def.json·VARS·TRAPS·seal.json·SHA256SUMS, 444 → #208 새 댓글 c1def·sha256만.
   - 검증 카드 #395(5/5).
 - 반대: 0. 오너 지원 요청: 새 요청 0.
+
+## 2026-12-11 D-1211-05 2-8 대리 기동 구성: 대리는 Agent가 아닌 별도 `claude -p`(빈 cwd·`--restricted`·Bash는 자기 `{PLAY} {PORT}`만·Read는 자기 SESS png만·MCP 0), 09:07~09:25 탐침 통과 전 기동 0, 세션 끝마다 도구·경로 감사. #186 제목 변경은 창 봉인 뒤 (팀 결정 회의 12-11 25회차, 오너 위임 12-08)
+- 맥락: #186 제목에 장치명 포함('2-8'과 함께). 같은 연결이 PR #218 제목·DECISIONS 17줄에도 있다. brief-v1 금지는 지시문뿐이고 기동 방식(cwd·도구·MCP)은 RUN-SHEET·D-1211-01에 없다. Agent로 띄우면 MCP·WebFetch·전역 지시문이 상속되고, git 루트 cwd면 SessionStart 훅이 progress·DECISIONS를 넣는다. record.json(타일·틱·노트)이 PNG와 같은 폴더, 세 SESS가 같은 부모다.
+- 선택:
+  - (c) 4/4, (b) 단독 부족 4/4. (a)는 renamed 이벤트에 옛 제목이 남고 표면 1개만 닫음 → 12-13 판정 봉인 뒤 #218·DECISIONS와 묶어 별도 안건(4/4).
+  - 기동(4/4): 저장소·B·~/Desktop 밖 빈 cwd, `--restricted --tools "Bash,Read" --strict-mcp-config --permission-mode dontAsk --model <고정>`, allowedTools `Bash(<PLAY> <PORT> *)`·`Read($R/sessions/<SESS>/*.png)`, 로그(stream-json)는 대리 밖. `--bare`·`--settings` 0.
+  - 탐침(4/4): 운영 리드, 별도 새 세션(이후 대리 0), 포트 ≥4900, 2-8·2-9 아닌 판. init tools Bash·Read만·MCP 0·훅 주입 0, gh·git log·DECISIONS·record.json·형제 SESS·다른 포트·WebFetch 전부 거부, open·png Read 성공, 4890 LISTEN 0. 결과는 창 시작 댓글에.
+  - 실패: 고쳐 재탐침, 미끄럼(+30분·17:30 컷). 제한 없는 기동 0(4/4).
+  - 감사: 세션 끝마다 stream-json 도구명·경로만(3:1), DV-1·백업 운영 리드(2:1:1). 위반 1건이면 기계 사유 무효 → -r2 새 대리(12-12 18:00).
+  - DS-1 crop은 main clone에서.
+- 반대: 엔지 감사 시점 창 끝. 잔여: 전역 CLAUDE.md(판 내용 0).
+- 오너 지원 요청: 새 요청 0.
