@@ -6,6 +6,7 @@
 - Reddit 전체 지침은 Reddiquette의 "Feel free to post links to your own content (within reason)"와, 흔히 쓰는 경험칙인 9:1 비율("only 1 out of every 10 of your submissions should be your own content")이다. 원 URL은 https://support.reddithelp.com/hc/en-us/articles/205926439 이고, 403이라 https://redreplier.com/blog/reddiquette 의 인용으로 봤다(미확인). 오너 계정에 활동 기록이 거의 없으면 자기 글만 연달아 올리는 계정으로 보일 수 있다.
 - 공통: 같은 날 여러 서브에 올리지 않는다(크로스포스트 금지). 업보트를 부탁하지 않는다. 댓글은 오너가 직접 단다. 초안 문장은 오너 말투로 고쳐 써도 좋다. AI로 쓴 글을 금지하는 서브가 있는지도 규칙에서 확인한다.
 - 유입 태그는 4곳 모두 `?ref=reddit`이다(LANDING_TAGS에 서브별 값이 없다). 서브는 **게시일로 구분**하므로 하루 한 곳만 올린다.
+- 게시일(KST, 정본은 [APPROVAL.md](APPROVAL.md) 표): r/cellular_automata 12-23(수) 22:00 → r/webgpu 12-26(토) 23:00(허락이 있을 때만) → r/WebGames 12-27(일) 23:00 → r/proceduralgeneration 12-28(월) 22:00(선택). 같은 오너 계정이 12-20(일)에 허브(quickminigames.site)를 r/WebGames에 올리므로 같은 서브에 7일 간격을 둔다. HN이 대비안(12-26)으로 옮겨지면 r/webgpu·r/WebGames도 하루씩 밀린다(APPROVAL.md).
 
 ---
 
@@ -33,7 +34,7 @@
 
 ## 2. r/webgpu (기술 적합도 높음, 규칙 위험 있음)
 - 규칙 근거: Thread Otter 요약("last checked October 2026")에 "Promotion is allowed only with moderator permission (or inside designated threads)"라고 나온다. 원문은 미확인이다. https://www.threadotter.com/subreddit-rules/webgpu
-- 오너 확인: [ ] 홍보에 모더레이터 사전 허락이 필요한가 → 필요하면 **게시 3일 전 모드메일**(아래 문안) [ ] 허락을 받았다
+- 오너 확인: [ ] 홍보에 모더레이터 사전 허락이 필요한가 → 필요하면 **게시 3일 전(12-23까지) 모드메일**(아래 문안) [ ] 허락을 받았다
 - 모드메일(영어): `Hi mods — I built a falling-sand sandbox that runs as a WebGPU compute shader (Margolus 2x2 blocks, no atomics) and wrote up how it works. Would a post with a short clip and the write-up link be OK here? Happy to follow any format you prefer.`
 - 형식: 텍스트 게시물 + 클립 1개(`c1_lava_water-2x1.mp4`)
 - 제목: `Falling sand in a WGSL compute shader: one thread per 2x2 block, no atomics`
