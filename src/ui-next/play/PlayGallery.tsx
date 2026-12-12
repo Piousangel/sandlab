@@ -79,7 +79,7 @@ export function PlayGallery({ levels, intro, children }: PlayGalleryProps) {
           </section>
         )}
         <p className="sl-pg-daily">
-          One new puzzle every day, the same for everyone. <a href="/daily">Play today&apos;s daily</a>
+          A daily puzzle, the same for everyone. <a href="/daily">Play today&apos;s daily</a>
         </p>
       </main>
       <ShellFooter />

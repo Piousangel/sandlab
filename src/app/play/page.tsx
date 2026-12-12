@@ -72,7 +72,7 @@ export default function Page() {
         </section>
       )}
       <p style={{ marginTop: 24, opacity: 0.8 }}>
-        One new puzzle every day, the same for everyone. <a href="/daily" style={{ color: '#f5a623' }}>Play today&apos;s daily →</a>
+        A daily puzzle, the same for everyone. <a href="/daily" style={{ color: '#f5a623' }}>Play today&apos;s daily →</a>
       </p>
     </ContentShell>
   )
