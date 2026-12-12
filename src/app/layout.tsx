@@ -1,17 +1,21 @@
 import type { Metadata, Viewport } from 'next'
-import { SITE, TAGLINE } from '@/lib/site'
+import { SITE } from '@/lib/site'
+import { SEO } from '@/lib/seo-meta'
 import LandingBeacon from '@/components/LandingBeacon'
 import { NOINDEX, UI_NEXT } from '@/ui-next/flag'
 // 리디자인 셸(S6): prod는 classic(아무것도 안 더함), NEXT_PUBLIC_UI=next 빌드만 새 셸 — next.config.ts 별칭
 import { shellHtmlProps } from '@ui-shell'
 
+// 홈 검색 제목·설명 = src/lib/seo-meta.ts 표의 '/'(#409: 'falling sand game online'·'sand simulator online', 동명 게임과 구분하는 'Sandlab.app')
+const HOME = SEO['/']
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: 'Sandlab — falling sand you can share as a link',
-  description: TAGLINE,
+  title: HOME.title,
+  description: HOME.description,
   openGraph: {
-    title: 'Sandlab — falling sand you can share as a link',
-    description: TAGLINE,
+    title: HOME.title,
+    description: HOME.description,
     type: 'website',
     url: SITE,
     siteName: 'Sandlab',
@@ -19,8 +23,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Sandlab — falling sand you can share as a link',
-    description: TAGLINE,
+    title: HOME.title,
+    description: HOME.description,
     images: ['/og.png'],
   },
   // 새 셸(P12 LCP·컷오버): 탭 아이콘은 48px 2KB(public/ui-next/icon-48.png, icon.png를 줄인 것). 512px 52KB 원본은 브라우저가 load 직후 받아

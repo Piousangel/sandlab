@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation'
 import ContentShell from '@/components/ContentShell'
 import JsonLd, { AUTHOR, breadcrumbs } from '@/components/JsonLd'
 import { ARTICLES, articleBySlug } from '@/lib/learn/articles'
-import { SITE, shareMeta } from '@/lib/site'
+import { SITE } from '@/lib/site'
+import { seoMetadata } from '@/lib/seo-meta'
 // 리디자인 P10: 새 셸(프리뷰)은 Bone 글 화면(LearnArticle), classic(prod)은 null → 아래 지금 화면 그대로
 import { LearnArticle } from '@ui-shell'
 
@@ -19,13 +20,12 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params
   const a = articleBySlug(slug)
   if (!a) return {}
-  return {
-    title: `${a.title} — Sandlab`,
-    description: a.description,
-    alternates: { canonical: `/learn/${a.slug}` },
-    // og:image·siteName까지(#293) — openGraph를 덮으면 루트 값을 잃는다
-    ...shareMeta({ title: a.title, description: a.description, type: 'article', path: `/learn/${a.slug}`, publishedTime: a.published, modifiedTime: a.updated, authors: ['Piousangel'] }),
-  }
+  // 검색 제목·설명은 src/lib/seo-meta.ts 표(#409). h1·목록·Article JSON-LD는 a.title·a.description 그대로(<main> 해시 0)
+  return seoMetadata(
+    `/learn/${a.slug}`,
+    { title: `${a.title} — Sandlab`, description: a.description },
+    { type: 'article', publishedTime: a.published, modifiedTime: a.updated, authors: ['Piousangel'] },
+  )
 }
 
 const fmt = (d: string) =>
