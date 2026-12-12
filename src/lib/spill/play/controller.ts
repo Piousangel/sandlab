@@ -3,7 +3,7 @@ import type { ParsedLevel } from '../level/parse'
 import type { Sim } from '../sim/sim'
 import type { CellRect } from '../sim/sensors'
 import { Attempt, asParsed, type PlayAction, type RunResult } from './attempt'
-import type { FailReason } from './failure'
+import { MOVE_EPS, WAIT_WINDOW, type FailReason } from './failure'
 import { gateBoxes, legalMask, type ActionInput, type Check, type GateBox, type RejectReason } from './input'
 import { toReplay, type Replay } from './replay'
 
@@ -17,8 +17,21 @@ export const CAP_SAMPLE_TICKS = 120
 /**
  * #190(D-1202-06): 목표 진전(채움·도달·래치)이 이만큼 없으면 실패 확정까지 **표시만** BOOST_SPEED배로 돌린다.
  * 시뮬 틱·판정 창(FAIL_WINDOW·WAIT_WINDOW·MOVE_EPS)은 그대로 — 같은 틱을 벽시계로 빨리 보여 줄 뿐이라 해시·리플레이 불변.
+ * #276(D-1204-03): 이 창은 **첫 진전 뒤에만** 센다. 첫 진전 전의 긴 이동(의도된 대기)은 해답 런에서도 120틱을 넘겨
+ * 클리어 런 중간에 4x가 켜졌다(해답 재생 17판 중 13판). 첫 진전이 없는 런은 아래 두 창으로 부스트한다.
  */
 export const STALL_BOOST_TICKS = 120
+/**
+ * #276: 첫 진전 없이 이만큼 지나면 부스트(판정의 대기 창 WAIT_WINDOW = 10초를 그대로 쓴다). 해답 재생의 첫 진전은
+ * 늦어도 이보다 이르다 — 새 판이 이를 넘기면 controller.test의 '전 판 해답 재생 부스트 0'이 깨져 알려 준다.
+ */
+export const FIRST_PROGRESS_BOOST_TICKS = WAIT_WINDOW
+/**
+ * #276: 격자가 멈춘(진전 없음·이동 < MOVE_EPS·연소 0 — 실패 판정 FAIL_WINDOW가 세는 바로 그 조건) 틱이 이만큼 이어지면
+ * 실패 확정 카운트다운으로 보고 부스트한다. 해답 재생의 최장 정지 구간(약 12틱)보다 넉넉히, FAIL_WINDOW(90)보다 짧게.
+ * 판정과 독립된 표시용 카운터라 판정 창은 그대로다.
+ */
+export const QUIET_BOOST_TICKS = 30
 export const BOOST_SPEED: Speed = 4
 const ACC_TICK = 1000
 
@@ -98,7 +111,10 @@ export class SpillController {
   private sampleTicks = 0
   private sampleMs = 0
   private acc = 0
-  private lastProgress = 0
+  /** 이번 시도 마지막 목표 진전 틱. -1 = 아직 진전 없음(#276: 이때는 STALL 창을 세지 않는다). */
+  private lastProgress = -1
+  /** 연속 정지 틱(진전 없음·이동 < MOVE_EPS·연소 0). 표시 부스트용 — 판정은 FailureDetector가 따로 센다. */
+  private quiet = 0
   private result: RunResult | null = null
   private state: PlayState | null = null
   private listeners = new Set<(s: PlayState) => void>()
@@ -297,10 +313,16 @@ export class SpillController {
     return n
   }
 
-  /** 닫힌 게이트가 남아 있으면 부스트하지 않는다 — 플레이어가 문을 탭할 시간을 줄이지 않게. cap(기기 성능)을 넘지 않는다. */
+  /**
+   * 닫힌 게이트가 남아 있으면 부스트하지 않는다 — 플레이어가 문을 탭할 시간을 줄이지 않게. cap(기기 성능)을 넘지 않는다.
+   * #276: (첫 진전 뒤 STALL_BOOST_TICKS 진전 없음) · (첫 진전 없이 FIRST_PROGRESS_BOOST_TICKS) · (QUIET_BOOST_TICKS 연속 정지) 중 하나.
+   */
   private boosting(): boolean {
     const a = this.attempt
-    return this._phase === 'run' && this.cap > this.speed && a.gatesClosed === 0 && a.sim.tick - this.lastProgress >= STALL_BOOST_TICKS
+    if (this._phase !== 'run' || this.cap <= this.speed || a.gatesClosed !== 0) return false
+    if (this.quiet >= QUIET_BOOST_TICKS) return true
+    if (this.lastProgress < 0) return a.sim.tick >= FIRST_PROGRESS_BOOST_TICKS
+    return a.sim.tick - this.lastProgress >= STALL_BOOST_TICKS
   }
 
   private shownSpeed(): Speed {
@@ -324,7 +346,9 @@ export class SpillController {
     if (measure) this.sample(this.now() - t0)
     const tick = a.sim.tick
     const left = a.judge.left
-    if (u.progressed || u.latched.length > 0) this.lastProgress = tick
+    const progressed = u.progressed || u.latched.length > 0
+    if (progressed) this.lastProgress = tick
+    this.quiet = !progressed && a.sim.lastMoved < MOVE_EPS && a.sim.lastBurning === 0 ? this.quiet + 1 : 0
     for (const id of u.latched) this.emit({ type: 'latch', id, tick, left })
     for (const index of u.gems) this.emit({ type: 'gem', index, tick })
     if (a.status === 'cleared') {
@@ -359,7 +383,8 @@ export class SpillController {
     this.setupCount = setup.length
     this.result = null
     this.acc = 0
-    this.lastProgress = 0
+    this.lastProgress = -1
+    this.quiet = 0
     // #190: 배속은 Retry·Clear all 사이에 유지(옛 M7의 1x 복귀 폐기) — cap은 setSpeed·sample이 이미 지킨다
   }
 
