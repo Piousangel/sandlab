@@ -550,8 +550,10 @@ export function HomePour() {
 
         {noGpu ? (
           <>
-            {/* #414: 1-1부터 하는 길이 주 CTA, 오늘 데일리는 보조(같은 줄기, 같은 폭) */}
-            <div className="sl-home-below sl-home-below-first">
+            {/* #414: 1-1부터 하는 길이 주 CTA, 오늘 데일리는 보조(같은 줄기, 같은 폭).
+                key: SSR은 GPU 쪽(우물·도구·아래 구역)으로 그린다. key가 없으면 React가 같은 자리의 GPU 쪽 div 노드를 재사용하고,
+                시작 카드가 그 노드를 아래로 밀어 레이아웃 이동으로 잡힌다(무GPU 390 CLS 0.027 → 0.143, #423 리뷰). 새 노드로 끼우면 이동이 아니다 */}
+            <div key="nogpu-first" className="sl-home-below sl-home-below-first">
               <StartCard />
               <TodayCard quiet />
             </div>
@@ -587,7 +589,7 @@ export function HomePour() {
                 {toast}
               </p>
             </section>
-            <div className="sl-home-below sl-home-below-last">
+            <div key="nogpu-wall" className="sl-home-below sl-home-below-last">
               <WallPreview />
             </div>
           </>

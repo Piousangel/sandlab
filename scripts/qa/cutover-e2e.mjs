@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * P12 컷오버 e2e — prod 빌드(out/, 새 셸)에서 ① 골든셋 공유 링크 10개 ② 옛 저장 데이터 읽힘 ③ 읽기 전용·noindex 흔적 0
- * ④ 홈 첫 5초(#414): 해시 없는 첫 로드 1초 뒤 우물이 10% 넘게 차 있다(첫 장면) · 무GPU 홈에 /play/1-1 링크가 보인다.
+ * ④ 홈 첫 5초(#414): 해시 없는 첫 로드 1초 뒤 우물이 10% 넘게 차 있다(첫 장면) · 무GPU 홈(390)에 /play/1-1 링크가 보이고,
+ *   첫 로드 CLS ≤ 0.05 · 보조 CTA(Solve today)에 포커스 링이 있다.
  *
  *   pnpm run build:prod && node scripts/qa/cutover-e2e.mjs [--out <dir>] [--base https://sandlab.app] [--json r.json]
  *
@@ -211,10 +212,19 @@ console.log('\n== 홈 첫 5초(#414): 첫 장면 · 무GPU 1-1')
   await c.close()
 }
 {
-  const c = await ctx()
+  const c = await ctx() // 390×844
   await c.addInitScript(() => {
     try {
       Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true })
+    } catch {}
+    // 첫 로드 CLS — SSR은 GPU 쪽으로 그리고 마운트 뒤 무GPU 쪽으로 바뀐다.
+    // hadRecentInput으로 거르지 않는다: 헤드리스는 입력이 없어도 첫 로드 직후 이동에 hadRecentInput=true를 단다(#423 리뷰 재현에서 0.143이 걸러져 0으로 보였다).
+    // 아래 CLS를 읽기 전까지 입력을 주지 않으니 전부 더한다
+    window.__cls = 0
+    try {
+      new PerformanceObserver((l) => {
+        for (const e of l.getEntries()) window.__cls += e.value
+      }).observe({ type: 'layout-shift', buffered: true })
     } catch {}
   })
   const page = await c.newPage()
@@ -225,6 +235,32 @@ console.log('\n== 홈 첫 5초(#414): 첫 장면 · 무GPU 1-1')
   const seen = await l11.isVisible().catch(() => false)
   const text = seen ? (await l11.innerText()).trim() : ''
   check('무GPU 홈에 /play/1-1 링크가 보인다', kind === 'no-gpu' && seen, `kind=${kind} text=${JSON.stringify(text)}`)
+  // 실루엣(load 뒤 유휴)·벽 목록까지 자리 잡을 때를 기다려 잰다
+  await page.waitForLoadState('networkidle').catch(() => {})
+  await page.waitForTimeout(2000)
+  const cls = await page.evaluate(() => window.__cls)
+  check('무GPU 홈 390 첫 로드 CLS ≤ 0.05', kind === 'no-gpu' && cls <= 0.05, `cls=${cls.toFixed(4)}`)
+  // 포커스 링: Tab으로 'Solve today'(보조 CTA)에 가서, 포커스 있을 때와 없을 때 모양이 다른지(preview keys 검사와 같은 판정)
+  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important}' })
+  await page.evaluate(() => {
+    document.activeElement?.blur?.()
+    window.scrollTo(0, 0)
+  })
+  // 보조 CTA의 모양(포커스 중이 아니면 null — 판정은 포커스 있을 때와 없을 때의 차이)
+  const look = (onlyFocused) => {
+    const el = document.querySelector('main a.sl-cta-quiet')
+    if (!el || (onlyFocused && document.activeElement !== el)) return null
+    const cs = getComputedStyle(el)
+    return `${cs.outlineStyle}|${cs.outlineWidth}|${cs.boxShadow}`
+  }
+  let focused = null
+  for (let i = 0; i < 40 && !focused; i++) {
+    await page.keyboard.press('Tab')
+    focused = await page.evaluate(look, true)
+  }
+  await page.evaluate(() => document.activeElement?.blur?.())
+  const rest = await page.evaluate(look, false)
+  check('무GPU 홈 Solve today(보조 CTA) 포커스 링', !!focused && focused !== rest, `focus=${focused} rest=${rest}`)
   await c.close()
 }
 
