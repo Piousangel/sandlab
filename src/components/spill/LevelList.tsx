@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { groupByWorld, levelOpen, lockMessage, worldUnlocked } from '@/lib/spill/client/catalog'
+import { groupByWorld, levelUnlocked, lockMessage } from '@/lib/spill/client/catalog'
 import { loadRecord } from '@/lib/spill/play/progress'
 import { starCount } from '@/lib/spill/play/score'
 import { C } from './ui'
@@ -51,7 +51,6 @@ export default function LevelList({ items }: { items: LevelItem[] }) {
       )}
       <div role="status" aria-live="polite" style={{ minHeight: 28, textAlign: 'center', fontSize: 14, color: C.accent }}>{msg}</div>
       {groups.map((g) => {
-        const open = worldUnlocked(g.world, items, of)
         const got = g.levels.reduce((n, l) => n + of(l.id), 0)
         return (
           <section key={g.world} style={{ margin: '8px 0 28px' }}>
@@ -60,8 +59,9 @@ export default function LevelList({ items }: { items: LevelItem[] }) {
               <span style={{ fontSize: 13, opacity: 0.6, fontWeight: 500 }}>{got}/{g.levels.length * 3}★</span>
             </h2>
             <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))', gap: 14 }}>
-              {g.levels.map((l, idx) => {
-                const lopen = levelOpen(open, idx)
+              {g.levels.map((l) => {
+                // 잠김 판정 = 맵·목록·직접 URL과 같은 catalog.levelUnlocked(#413)
+                const lopen = levelUnlocked(l.id, items, of)
                 const n = of(l.id)
                 const node: React.CSSProperties = {
                   width: 60, height: 60, borderRadius: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto',
