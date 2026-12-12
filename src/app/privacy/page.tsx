@@ -1,17 +1,9 @@
 import ContentShell from '@/components/ContentShell'
-import { CONTACT_EMAIL, shareMeta } from '@/lib/site'
+import { CONTACT_EMAIL } from '@/lib/site'
+import { seoMetadata } from '@/lib/seo-meta'
 
-const TITLE = 'Privacy — Sandlab'
-const META_DESCRIPTION =
-  'What Sandlab stores, what it does not, and how advertising cookies work on this site.'
-
-export const metadata = {
-  title: TITLE,
-  description: META_DESCRIPTION,
-  alternates: { canonical: '/privacy' },
-  // 공유 미리보기(#293): 자기 og:url·og:title — 없으면 루트 layout의 홈 값을 물려받는다
-  ...shareMeta({ title: TITLE, description: META_DESCRIPTION, path: '/privacy' }),
-}
+// 검색 제목·설명·canonical·공유 미리보기 = src/lib/seo-meta.ts 표(#409)
+export const metadata = seoMetadata('/privacy')
 
 const h2 = { fontSize: 20, marginTop: 28 } as const
 
