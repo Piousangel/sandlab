@@ -13,7 +13,7 @@ import { howSandPilesInSpill } from '@/content/learn/how-sand-piles-in-spill'
 
 import { iceSteamAndLava } from '@/content/learn/ice-steam-and-lava'
 
-// learn-slot-5
+import { acidVersusStone } from '@/content/learn/acid-versus-stone'
 
 // learn-slot-6
 
@@ -31,7 +31,7 @@ export const ARTICLES: Article[] = [
 
   iceSteamAndLava,
 
-  // learn-slot-5
+  acidVersusStone,
 
   // learn-slot-6
 ]
