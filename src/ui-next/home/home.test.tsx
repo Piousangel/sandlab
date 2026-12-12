@@ -5,14 +5,22 @@ import { PRESETS } from '@/lib/sand/materials'
 import { sceneIdFromHash } from '@/lib/sand/urlState'
 import type { Stratum } from '@/lib/strata'
 import atlas from '../../../public/ui-next/posters/atlas.json'
+import { URL_BUDGET, encodeScene } from '@/lib/sand/urlState'
+import { PICKS, pickThumb } from '../gallery/picks'
 import { HomePour } from './HomePour'
+import { StartCard, TodayCard } from './HomeSections'
 import { TUBE_GLASS } from './Rack'
 import {
   BRUSH_SIZES,
   DEFAULT_BRUSH,
   DEMO_MS,
+  FIRST_LEVEL_ID,
   HEADLINE,
+  HOME_START,
   PALE,
+  PUZZLES_HREF,
+  RACK_FRONT,
+  WALL_FALLBACK_N,
   STRIP_FRAMES,
   STRIP_MS,
   STRIP_SLUGS,
@@ -25,20 +33,27 @@ import {
   rovingStop,
   shouldDemo,
   shouldPour,
+  startCells,
   strataBand,
+  wallFallback,
+  wantsStart,
   warmList,
   tabOf,
 } from './model'
 
 describe('시험관 랙(S7)', () => {
   const rack = rackOrder(PRESETS)
-  it('18재료 전부, empty 없음, sand가 맨 앞(기본 선택)', () => {
+  it('18재료 전부, empty 없음, sand가 맨 앞', () => {
     expect(rack).toHaveLength(18)
     expect(rack.map((m) => m.slug)).not.toContain('empty')
     expect(rack[0].slug).toBe('sand')
   })
-  it('탭 순서 가루 to 액체 to 고체 to 기체, static은 Solid', () => {
-    const tabs = rack.map(tabOf)
+  it('#414 390 첫 화면 6칸 = 반응이 바로 보이는 재료(sand·water·lava·fire·seed·acid)', () => {
+    expect(rack.slice(0, 6).map((m) => m.slug)).toEqual(['sand', 'water', 'lava', 'fire', 'seed', 'acid'])
+    expect([...RACK_FRONT]).toEqual(rack.slice(0, 6).map((m) => m.slug))
+  })
+  it('앞 6칸 뒤는 가루 to 액체 to 고체 to 기체, static은 Solid', () => {
+    const tabs = rack.slice(RACK_FRONT.length).map(tabOf)
     expect([...new Set(tabs)]).toEqual(['powder', 'liquid', 'solid', 'gas'])
     expect(tabOf({ movement: 'static' })).toBe('solid')
   })
@@ -69,6 +84,15 @@ describe('첫 방문 붓기 데모', () => {
     expect(demoBrush(DEMO_MS, 1200, 600)).toBeNull()
     expect(demoBrush(-1, 1200, 600)).toBeNull()
   })
+  it('#414 첫 장면 위 데모는 HOME_START.demo 자리(격자 안)에서 붓는다', () => {
+    for (let t = 0; t < DEMO_MS; t += 50) {
+      const b = demoBrush(t, 1200, 600, HOME_START.demo)!
+      expect(b.y).toBe(Math.round(600 * HOME_START.demo.y))
+      expect(b.x - b.r).toBeGreaterThanOrEqual(0)
+      expect(b.x + b.r).toBeLessThan(1200)
+      expect(Math.abs(b.x - 1200 * HOME_START.demo.x)).toBeLessThanOrEqual(1200 * (HOME_START.demo.sway ?? 0.06) + 1)
+    }
+  })
   it('첫 방문 + 움직임 허용 + 빈 캔버스일 때만', () => {
     expect(shouldDemo({ seen: false, reducedMotion: false, restored: false })).toBe(true)
     expect(shouldDemo({ seen: true, reducedMotion: false, restored: false })).toBe(false)
@@ -87,6 +111,7 @@ describe('진입 상태 헤드라인(B4 ④)', () => {
       sub: 'From the gallery · 1 remix',
     })
     expect(entryHeadline({ kind: 'link' }).title).toBe('A scene someone shared')
+    expect(entryHeadline({ kind: 'start' })).toEqual(entryHeadline({ kind: 'blank' }))
   })
   it('홈 안 해시 이동: 다른 장면 링크로 바뀌면 새로고침, 같거나 장면이 아니면 그대로', () => {
     expect(hashNeedsReload('', '#s=AbC123', sceneIdFromHash)).toBe(true)
@@ -122,10 +147,81 @@ describe('HomePour SSR(높이 예약·첫 화면)', () => {
     expect(html).not.toContain("<use href=\"#i-undo\"")
     expect(html).not.toMatch(/>Undo</)
   })
-  it('오늘 카드·지층·벽이 SSR에 자리를 잡는다(마운트 뒤 밀림 없음)', () => {
+  it('오늘 카드·벽이 SSR에 자리를 잡는다(마운트 뒤 밀림 없음), 지층은 기록이 생긴 뒤에만(#414 빈 상태 0)', () => {
     expect(html).toContain('sl-today')
-    expect(html).toContain('sl-strata')
+    expect(html).not.toContain('sl-strata')
+    expect(html).not.toContain('Solve a daily puzzle to lay your first layer')
     expect(html.match(/class="sl-wall-frame"/g)).toHaveLength(2)
+  })
+  it('#414 모바일 첫 화면 퍼즐 진입점: 헤드라인 줄의 Puzzles 링크(/play, 44px 칸)', () => {
+    expect(html).toMatch(new RegExp(`<a href="${PUZZLES_HREF}" class="sl-hit sl-home-puzzles"`))
+    expect(html).toContain('>Puzzles<')
+  })
+})
+
+describe('#414 첫 장면(빈 유리 0)', () => {
+  it('해시에 장면 키가 없을 때만 — 형식이 틀린 링크도 빈 홈 그대로(골든셋 blank)', () => {
+    expect(wantsStart('')).toBe(true)
+    expect(wantsStart('#about')).toBe(true)
+    expect(wantsStart('#s=AbC123')).toBe(false)
+    expect(wantsStart('#ref=x&s=AbC123')).toBe(false)
+    expect(wantsStart('#g=AAAA')).toBe(false)
+    expect(wantsStart('#x=1&g=AAAA')).toBe(false)
+    expect(wantsStart('#s=abc12')).toBe(false)
+    expect(wantsStart('#g=!!!!')).toBe(false)
+  })
+  const W = 1200
+  const H = 600
+  const index = (slug: string) => PRESETS.findIndex((m) => m.slug === slug)
+  const cells = startCells(W, H, index)
+  const at = (x: number, y: number) => PRESETS[cells[y * W + x]].slug
+  it('유리의 10% 넘게 차 있고, 기본 관(물)이 장면 속 재료와 반응한다(랙 첫 화면 6칸 안)', () => {
+    expect(cells).toHaveLength(W * H)
+    const slugs = new Set<string>()
+    let filled = 0
+    for (const c of cells) {
+      const s = PRESETS[c].slug
+      if (s !== 'empty') {
+        filled++
+        slugs.add(s)
+      }
+    }
+    expect(filled / (W * H)).toBeGreaterThan(0.1)
+    expect([...slugs].sort()).toEqual(['lava', 'stone', 'water'])
+    const tube = PRESETS.find((m) => m.slug === HOME_START.tube)!
+    expect(tube.reactions.some((x) => slugs.has(x.with))).toBe(true)
+    expect(rackOrder(PRESETS).slice(0, 6).map((m) => m.slug)).toContain(HOME_START.tube)
+  })
+  it('공유 링크 예산: 장면만으로 예산의 5% 이하(그 위에 붓는 몫을 남긴다 — 갤러리 pick은 예산의 80%를 썼다)', async () => {
+    const data = await encodeScene(cells, W, H)
+    expect(data.length).toBeLessThanOrEqual(URL_BUDGET * 0.05)
+  })
+  it('데모 붓 자리 바로 아래(60칸 안)에 용암이 있다 — 첫 1초 안에 증기·돌', () => {
+    for (let t = 0; t < DEMO_MS; t += 100) {
+      const b = demoBrush(t, W, H, HOME_START.demo)!
+      let y = b.y
+      while (y < H && at(b.x, y) === 'empty') y++
+      expect(at(b.x, y), `x=${b.x}`).toBe('lava')
+      expect(y - b.y).toBeLessThanOrEqual(60)
+    }
+  })
+})
+
+describe('#414 무GPU 홈과 벽 대체', () => {
+  it('시작 카드: 첫 레벨로 가는 주 CTA(Start the puzzles)', () => {
+    const html = renderToStaticMarkup(<StartCard />)
+    expect(html).toContain(`href="/play/${FIRST_LEVEL_ID}"`)
+    expect(html).toContain('Start the puzzles')
+    expect(html).toMatch(/class="sl-cta"/)
+  })
+  it('오늘 카드 quiet = 같은 링크, 보조 모양(주 CTA와 경쟁하지 않게)', () => {
+    expect(renderToStaticMarkup(<TodayCard />)).toMatch(/<a href="\/daily" class="sl-cta">/)
+    expect(renderToStaticMarkup(<TodayCard quiet />)).toMatch(/<a href="\/daily" class="sl-cta sl-cta-quiet">/)
+  })
+  it('벽 대체 = 큐레이션 앞 4점, 썸네일 파일이 있다', () => {
+    const f = wallFallback(PICKS)
+    expect(f).toHaveLength(WALL_FALLBACK_N)
+    for (const p of f) expect(statSync(`public${pickThumb(p.id)}`).size).toBeGreaterThan(0)
   })
 })
 

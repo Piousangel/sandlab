@@ -292,23 +292,24 @@ if (want('loop')) {
     await open(page, '/')
     const before = await page.evaluate(() => document.querySelectorAll('.sl-tube-pour').length)
     // 스트립을 미리 받아 둔 뒤(hover·focus 미리 받기와 같은 경로) 누른다 — 300ms 안 디코드 못 하면 건너뛰는 규칙이 있어서
-    await page.evaluate(() => fetch('/ui-next/posters/rack/water.webp').then((r) => r.blob()))
-    await page.locator('.sl-tube-btn', { hasText: 'water' }).first().hover()
+    // #414: 홈은 첫 장면과 함께 물을 골라 둔다(고른 관을 다시 누르면 붓지 않음) → 고르지 않은 관(lava)을 누른다
+    await page.evaluate(() => fetch('/ui-next/posters/rack/lava.webp').then((r) => r.blob()))
+    await page.locator('.sl-tube-btn', { hasText: 'lava' }).first().hover()
     await page.waitForTimeout(300)
-    await page.locator('.sl-tube-btn', { hasText: 'water' }).first().click()
+    await page.locator('.sl-tube-btn', { hasText: 'lava' }).first().click()
     await page.waitForTimeout(120)
     const r = await page.evaluate(() => {
       const p = [...document.querySelectorAll('.sl-tube-pour')]
       return { n: p.length, slug: p[0]?.dataset.slPour ?? null, anim: p[0] ? getComputedStyle(p[0]).animationName : null, src: p[0]?.style.backgroundImage ?? '' }
     })
     await ctx.close()
-    console.log(`  ${label.padEnd(16)} 첫 화면 붓기 ${before}개, water 누른 직후 ${r.n}개(${r.slug}, ${r.anim}) ${r.src}`)
+    console.log(`  ${label.padEnd(16)} 첫 화면 붓기 ${before}개, lava 누른 직후 ${r.n}개(${r.slug}, ${r.anim}) ${r.src}`)
     return { before, ...r }
   }
   const on = await probe('기본', {})
   const reduced = await probe('reduced-motion', { reducedMotion: 'reduce' })
   if (on.before !== 0) fail('loop', `첫 화면에 붓기 ${on.before}개(0이어야 함 — 누를 때만)`)
-  if (on.n !== 1 || on.slug !== 'water' || on.anim !== 'sl-tube-pour' || !on.src.includes('/posters/rack/')) fail('loop', `기본: ${JSON.stringify(on)}`)
+  if (on.n !== 1 || on.slug !== 'lava' || on.anim !== 'sl-tube-pour' || !on.src.includes('/posters/rack/')) fail('loop', `기본: ${JSON.stringify(on)}`)
   if (reduced.n !== 0 && reduced.anim !== 'none') fail('loop', `reduced-motion인데 붓기 ${JSON.stringify(reduced)}`)
   report.loop = { on, reduced, strips: strips.map((f) => [f, statSync(join(rackDir, f)).size]) }
 }
@@ -422,8 +423,8 @@ if (FPS) {
     await page.waitForTimeout(1000)
     const cdp = await ctx.newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
-    // 관을 바꿔 스트립 붓기를 틀고(720ms) 바로 붓기 시작 — 둘이 겹치는 구간의 프레임을 잰다
-    await page.locator('.sl-tube-btn', { hasText: 'water' }).first().click()
+    // 관을 바꿔 스트립 붓기를 틀고(720ms) 바로 붓기 시작 — 둘이 겹치는 구간의 프레임을 잰다(#414: 물은 첫 장면이 이미 골라 둠 → lava)
+    await page.locator('.sl-tube-btn', { hasText: 'lava' }).first().click()
     await page.evaluate(() => {
       window.__f = []
       const f = (t) => {
