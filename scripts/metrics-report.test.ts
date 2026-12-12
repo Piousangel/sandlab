@@ -450,6 +450,12 @@ describe('#312 QA 기기 — 제외 집합', () => {
     ])
     expect([...qaDevices(rs)].sort()).toEqual(['p', 'q'])
   })
+  it('tag-itch는 외부 유입 — QA 태그가 아니고, 그 기기는 퍼널 방문에 남는다(#427, D-1213-01)', () => {
+    expect(QA_LANDING_REFS).not.toContain('tag-itch')
+    const rs = parseRows([ev('landing', 'i', '2026-12-08T01:00:00Z', { ref: 'tag-itch', v: 1 })])
+    expect(qaDevices(rs).size).toBe(0)
+    expect(withoutDevices(rs, qaDevices(rs)).map((r) => r.d)).toEqual(['i'])
+  })
   it('코호트 시작 경계: 11-19 23:59:59Z는 밖, 11-20 00:00:00Z는 안', () => {
     const rs = parseRows([
       ev('landing', 'before', '2026-11-19T23:59:59Z', { ref: 'tag-qa', v: 1 }),
