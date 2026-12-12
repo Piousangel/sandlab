@@ -403,6 +403,21 @@
 .sl-spill[data-desk] .sl-sp-stars {
   margin: 0;
 }
+/* 헤더 칩 모드(#288): 목표가 4개 이상인 판(1-8)은 헤더(= 창 − 사이드바 320)가 800 미만이면 항아리 칩 숫자를 접근 이름에만(보석 칸 숫자는 그대로) — 항아리 게이지(채움·링)가 말한다.
+   play-header-sweep 실측: 1-8 숫자 칩은 창 1080부터 들어간다(여유 40). 레벨 카드 안 게이지·390은 그대로 */
+@media (min-width: 900px) and (max-width: 1119px) {
+  .sl-spill[data-desk] .sl-sp-hdr .sl-sp-goals:is([data-n='4'], [data-n='5'], [data-n='6']) .sl-sp-goal > .sl-sp-goal-v {
+    display: none;
+  }
+}
+/* 헤더 칩 모드(#288): 별 묶음은 진행 줄(24) 오른쪽 — 같은 별 3개, 테 없이 줄 높이 안에(보드·크롬 예산 그대로) */
+.sl-sp-line > .sl-sp-stars {
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  margin-left: auto;
+}
 .sl-sp-star {
   display: inline-flex;
 }

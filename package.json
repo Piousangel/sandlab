@@ -24,7 +24,7 @@
     "check:contrast": "node scripts/check-contrast.mjs",
     "qa:gallery": "node scripts/qa/gallery-e2e.cjs",
     "qa:preview": "node scripts/qa/preview.mjs",
-    "qa:ui": "node scripts/qa/board-size-e2e.mjs && npx tsx scripts/qa/message-line-e2e.mts && npx tsx scripts/qa/fail-line-e2e.mts",
+    "qa:ui": "node scripts/qa/board-size-e2e.mjs && npx tsx scripts/qa/play-header-sweep.mts --quick && npx tsx scripts/qa/message-line-e2e.mts && npx tsx scripts/qa/fail-line-e2e.mts",
     "qa:blind:selftest": "npx tsx scripts/qa/blind/selftest.mts",
     "qa:blind:check": "npx tsx scripts/qa/blind/check.mts"
   },
