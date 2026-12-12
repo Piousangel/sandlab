@@ -1,0 +1,16 @@
+{
+  "posts": [
+    {
+      "channel": "bluesky",
+      "lang": "en",
+      "text": "In Sandlab, gunpowder turns to fire 85% of the time per check when fire or lava touches it, so a thin trail works as a fuse. Wood catches only 12% per check, which is why the block keeps burning after the trail is gone. #fallingsand",
+      "url": "https://sandlab.app/materials/gunpowder",
+      "images": [
+        {
+          "path": "docs/marketing/images/2026-12/gunpowder-fuse-wood.jpg",
+          "alt": "A block of wood on a stone floor in the Sandlab sandbox, with flames rising from its top after a gunpowder trail burned across it."
+        }
+      ]
+    }
+  ]
+}

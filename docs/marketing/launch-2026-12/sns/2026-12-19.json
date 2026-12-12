@@ -1,0 +1,16 @@
+{
+  "posts": [
+    {
+      "channel": "bluesky",
+      "lang": "en",
+      "text": "Sandlab has a daily falling-sand puzzle: the same level for everyone on each UTC date. You get one tool and a few moves, press Run, and the water or sand does the rest. It runs on the CPU, so phones work, no install. #puzzle",
+      "url": "https://sandlab.app/daily",
+      "images": [
+        {
+          "path": "docs/marketing/images/2026-12/puzzle-1-1-run.jpg",
+          "alt": "A Sandlab puzzle mid-run (level 1-1): water falls from a dug gap in a tank into a pot below."
+        }
+      ]
+    }
+  ]
+}
