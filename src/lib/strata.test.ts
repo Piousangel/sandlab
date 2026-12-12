@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { saveDaily as legacySaveDaily } from './challenge/daily/share'
 import { STRATA_CYCLE, LEGACY_DAILY_KEY, dateUTCFor, readStrata, strataMaterial } from './strata'
-import { DAILY_KEY, DAILY_POOL_IDS, LAUNCH_UTC, dailyIdFor, dayNumber } from './spill/client/daily'
+import { DAILY_KEY, DAILY_POOL_V1, DAILY_POOL_V2, DAILY_V2_START, LAUNCH_UTC, dailyIdFor, dayNumber } from './spill/client/daily'
 import { LAUNCH_UTC as LEGACY_LAUNCH_UTC, dayNumber as legacyDayNumber } from './challenge/daily'
 import { PRESETS } from './sand/materials'
 
@@ -33,12 +33,17 @@ describe('STRATA_CYCLE(S3)', () => {
     expect(strataMaterial(11)).toBe('sand')
     expect(strataMaterial(42)).toBe(STRATA_CYCLE[41 % 10])
   })
-  it('9일 데일리 주기에서도 띠 색은 10종을 순환한다(그날 레벨과 무관)', () => {
-    expect(DAILY_POOL_IDS).toHaveLength(9)
-    // 레벨이 같은 날(9일 간격)끼리도 색이 다르다
-    for (let n = 1; n <= 90; n++) {
+  it('데일리 주기(v1 9일·v2 16일)와 무관하게 띠 색은 10종을 순환한다(그날 레벨과 무관)', () => {
+    expect(DAILY_POOL_V1).toHaveLength(9)
+    expect(DAILY_POOL_V2).toHaveLength(16)
+    // 레벨이 같은 날(v1 9일·v2 16일 간격)끼리도 색이 다르다
+    for (let n = 1; n + 9 < DAILY_V2_START; n++) {
       expect(dailyIdFor(n)).toBe(dailyIdFor(n + 9))
       expect(strataMaterial(n)).not.toBe(strataMaterial(n + 9))
+    }
+    for (let n = DAILY_V2_START; n <= DAILY_V2_START + 90; n++) {
+      expect(dailyIdFor(n)).toBe(dailyIdFor(n + 16))
+      expect(strataMaterial(n)).not.toBe(strataMaterial(n + 16))
     }
     // 연속 10일이면 10종이 한 번씩
     const s = readStrata(store(), 30, 10)

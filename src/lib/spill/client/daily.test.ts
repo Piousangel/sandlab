@@ -5,6 +5,9 @@ import {
   DAILY_MASK_GEM,
   DAILY_MASK_PAR,
   DAILY_POOL_IDS,
+  DAILY_POOL_V1,
+  DAILY_POOL_V2,
+  DAILY_V2_START,
   LAUNCH_UTC,
   dailyIdFor,
   dayNumber,
@@ -27,15 +30,31 @@ describe('Spill 데일리', () => {
   it('풀의 모든 id가 실제 레벨이다', () => {
     for (const id of DAILY_POOL_IDS) expect(LEVELS.some((l) => l.id === id), id).toBe(true)
   })
-  it('연속한 날은 다른 레벨이고 한 바퀴에 풀 전체를 돈다', () => {
-    const len = DAILY_POOL_IDS.length
+  it('v1 구간(No.1~시작-1): 연속한 날은 다른 레벨이고 9일에 v1 풀 전체를 돈다', () => {
+    const len = DAILY_POOL_V1.length
     const seen = new Set<string>()
     for (let n = 1; n <= len; n++) {
       seen.add(dailyIdFor(n))
       expect(dailyIdFor(n)).not.toBe(dailyIdFor(n + 1))
     }
-    expect(seen.size).toBe(len)
+    expect(seen).toEqual(new Set(DAILY_POOL_V1))
     expect(dailyIdFor(1)).toBe(dailyIdFor(1 + len))
+  })
+  it('v2 구간(No.시작~): 연속한 날은 다른 레벨이고 16일에 v2 풀 전체를 돈다(반복 주기 ≥16)', () => {
+    const len = DAILY_POOL_V2.length
+    expect(len).toBeGreaterThanOrEqual(16)
+    const seen = new Set<string>()
+    for (let n = DAILY_V2_START; n < DAILY_V2_START + len; n++) {
+      seen.add(dailyIdFor(n))
+      expect(dailyIdFor(n)).not.toBe(dailyIdFor(n + 1))
+    }
+    expect(seen).toEqual(new Set(DAILY_POOL_V2))
+    expect(dailyIdFor(DAILY_V2_START)).toBe(dailyIdFor(DAILY_V2_START + len))
+  })
+  it('v2 풀 = v1 풀 그대로 + 끝에 2-1~2-7(v1 순서·내용 불변), 데일리 판 목록은 v2 풀', () => {
+    expect(DAILY_POOL_V2.slice(0, DAILY_POOL_V1.length)).toEqual([...DAILY_POOL_V1])
+    expect(DAILY_POOL_V2.slice(DAILY_POOL_V1.length)).toEqual(['2-1', '2-2', '2-3', '2-4', '2-5', '2-6', '2-7'])
+    expect([...DAILY_POOL_IDS]).toEqual([...DAILY_POOL_V2])
   })
   it('같은 번호는 항상 같은 레벨', () => {
     expect(dailyIdFor(39)).toBe(dailyIdFor(39))
@@ -153,8 +172,8 @@ describe('DailyRec 저장(S4)', () => {
 
 // ── P2: 공유 텍스트 v2 — 레벨 id 없음, 이모지 대신 유리알 문자 ●(찬 알)·○(빈 알) ──
 describe('shareTextV2', () => {
-  it('레벨 id를 넣지 않는다(9일 주기 노출 방지)', () => {
-    for (let n = 1; n <= DAILY_POOL_IDS.length; n++) {
+  it('레벨 id를 넣지 않는다(반복 주기 노출 방지)', () => {
+    for (let n = DAILY_V2_START - 9; n < DAILY_V2_START + DAILY_POOL_IDS.length; n++) {
       const t = shareTextV2({ stars: 2, moves: 1, ticks: 100, mask: 3 }, n)
       expect(t.includes(dailyIdFor(n)), `#${n}`).toBe(false)
       expect(t.includes('(')).toBe(false)
