@@ -9,3 +9,9 @@ export function goalLine(goals: string[]): string {
     .map(([g, k]) => (k === 1 ? g : g.startsWith('Fill the pot ') ? g.replace('Fill the pot ', `Fill each of the ${k} pots `) : `${g} (${k} times)`))
     .join('. ') + '.'
 }
+
+/** 피해야 할 목표 한 줄 — describeLevel이 goals에서 빼 둔 warnings(이미 "Keep X out of the skull pot" 문장)를 플레이 화면과 같은 문장으로 보여 준다(#311). 'Avoid:' 접두는 'Keep'과 겹쳐 뜻이 뒤집혀 읽히므로 쓰지 않는다. 없으면 빈 문자열. */
+export function avoidLine(warnings: string[]): string {
+  if (!warnings.length) return ''
+  return [...new Set(warnings)].join('. ') + '.'
+}

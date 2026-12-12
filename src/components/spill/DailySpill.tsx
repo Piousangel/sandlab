@@ -22,7 +22,7 @@ const a = { color: '#A04F00', fontWeight: 700 } as const
 
 export const DAILY_TITLE = 'Sandlab Daily: one falling-sand puzzle a day'
 export const DAILY_LEDE =
-  'Each day at midnight UTC a new Spill puzzle opens, and every player gets the same one. Read the goal, plan a few moves on the frozen board, then press Run and see whether the physics carries the material where it needs to go.'
+  'Each day at midnight UTC a daily Spill puzzle opens, and every player gets the same one. Read the goal, plan a few moves on the frozen board, then press Run and see whether the physics carries the material where it needs to go.'
 
 export default function DailySpill({ children }: { children?: ReactNode }) {
   const [today, setToday] = useState<{ n: number; level: LevelDef } | null>(null)

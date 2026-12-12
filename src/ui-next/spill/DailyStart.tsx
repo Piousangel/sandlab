@@ -3,12 +3,11 @@
 /**
  * 데일리 시작 화면(리디자인 P4). 프리뷰 빌드에서만 shell/next.ts를 거쳐 들어온다.
  *
- * 채도 낮춘 보드 미리보기(실루엣) + 이름판 + 전폭 "Solve today" + S4 한 줄("첫 클리어가 공식 기록").
+ * 보드 미리보기(/play 썸네일과 같은 정적 PNG — 플레이 렌더로 구운 시작 보드, #311) + 이름판 + 전폭 "Solve today" + S4 한 줄("첫 클리어가 공식 기록").
  * S5: PAR·별·보석 개수 같은 스포일러는 보이지 않는다(목표 문장 한 줄만). 이미 풀었으면 "Practice"(연습 — 기록 안 덮음).
  */
-import { useEffect, useRef, useState } from 'react'
-import { SpillController } from '@/lib/spill/play/controller'
-import { SpillRenderer, computeScale } from '@/lib/spill/render/canvas'
+import { useEffect, useState } from 'react'
+import { computeScale } from '@/lib/spill/render/canvas'
 import { loadSoundPref, saveSoundPref } from '@/lib/spill/render/audio'
 import { describeLevel } from '@/lib/spill/client/describe'
 import { LAUNCH_UTC } from '@/lib/spill/client/daily'
@@ -17,7 +16,8 @@ import { msUntilUtcMidnight } from '../shell/dailyPill'
 import type { DailyStartProps } from '../shell/spillTypes'
 import { SpillHeader } from './SpillHud'
 import { StrataJar } from '../daily/StrataJar'
-import { goalLine } from './goalLine'
+import { avoidLine, goalLine } from './goalLine'
+import { thumbSrc } from '../play/thumbSrc'
 import { preloadSpillPlayer } from '../daily/LazySpillPlayer'
 import { afterLoad } from '../afterLoad'
 
@@ -38,7 +38,6 @@ function previewScale() {
 }
 
 export function DailyStart({ dayNumber, level, solved, onStart, children }: DailyStartProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ cssW: 240, cssH: 360 })
   const [sound, setSound] = useState(true)
   const [until, setUntil] = useState('')
@@ -66,20 +65,6 @@ export function DailyStart({ dayNumber, level, solved, onStart, children }: Dail
     }
   }, [])
 
-  useEffect(() => {
-    const c = canvasRef.current
-    if (!c) return
-    try {
-      // 시작 전 판(틱 0) 한 장만 그린다 — 시뮬은 돌리지 않는다
-      const ctl = new SpillController(level)
-      const r = new SpillRenderer(c)
-      r.setBackdrop(ctl.level.targets)
-      r.draw(ctl.sim.grid, 0)
-    } catch {
-      /* 2d 컨텍스트가 없으면 빈 유리만 보인다 */
-    }
-  }, [level])
-
   const toggleSound = () => {
     const on = !sound
     setSound(on)
@@ -101,17 +86,20 @@ export function DailyStart({ dayNumber, level, solved, onStart, children }: Dail
               <span className="sl-ds-title">{level.name}</span>
             </h1>
             {d.goals.length > 0 && <p className="sl-ds-goal">{goalLine(d.goals)}</p>}
+            {d.warnings.length > 0 && <p className="sl-ds-goal sl-ds-avoid">{avoidLine(d.warnings)}</p>}
           </div>
           <figure className="sl-ds-preview" style={{ margin: 0 }}>
             <div className="sl-ds-glass">
-              <canvas
-                ref={canvasRef}
+              {/* #311: 옛 단일 캔버스 렌더(검정 배경·회색 돌)는 플레이 보드와 다른 판처럼 보였다 — /play 전시실과 같은 썸네일(gen-level-thumbs, 보드 렌더 v2) */}
+              <img
+                src={thumbSrc(level.id)}
                 width={160}
                 height={240}
                 className="sl-ds-canvas"
                 style={{ width: size.cssW, height: size.cssH }}
-                aria-label={`Today's puzzle board, ${level.name}`}
-                role="img"
+                alt={`Today's puzzle board, ${level.name}`}
+                decoding="async"
+                draggable={false}
               />
             </div>
             <figcaption className="sl-ds-plate">
@@ -132,7 +120,7 @@ export function DailyStart({ dayNumber, level, solved, onStart, children }: Dail
           </button>
           <p className="sl-ds-note">{solved ? "Today's official record is saved. Replays are practice." : "Your first clear is today's official record."}</p>
           <div className="sl-ds-foot">
-            <span>{until ? `New puzzle in ${until}` : 'New puzzle at midnight UTC'}</span>
+            <span>{until ? `Next daily in ${until}` : 'Next daily at midnight UTC'}</span>
             <a href="/play">
               All levels
               <Icon name="next" size={16} />
