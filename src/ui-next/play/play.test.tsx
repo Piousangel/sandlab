@@ -32,16 +32,26 @@ describe('전시실 모델', () => {
     expect(ws[0].soon).toBe(0)
     expect(ws.flatMap((w) => w.cells.map((c) => c.id))).toEqual(levels.map((l) => l.id))
   })
-  it('잠금은 prod 규칙 그대로: 월드 첫 칸은 늘 열림, 나머지는 앞 월드 레벨당 2별', () => {
+  it('잠금 = catalog 규칙(#413): 월드 첫 칸은 늘 열림, 나머지는 앞 월드 5판 클리어, 이미 깬 칸은 열림', () => {
     // W2 둘째 칸(2-2 Fuse, 11-26 출시)이 실제로 있으니 가짜 레벨 없이 실제 목록으로 본다
     const extra: PlayGalleryLevel[] = levels
     expect(extra.filter((l) => l.world === 2).length).toBeGreaterThanOrEqual(2)
     const locked = galleryWorlds(extra, starsMap({}))
     const w2 = locked.find((w) => w.world === 2)!
     expect(w2.cells.map((c) => c.open)).toEqual(w2.cells.map((_, i) => i === 0))
-    expect(w2.lock).toBe(`Earn ${levels.filter((l) => l.world === 1).length * 2} stars in World 1 to open this room.`)
+    expect(w2.lock).toBe('Clear 5 rooms in World 1 to open this room.')
     const opened = galleryWorlds(extra, starsMap(all(2)))
     expect(opened.find((w) => w.world === 2)!.cells.every((c) => c.open)).toBe(true)
+    // 경계: W1 4판(3별씩 12별) = 잠김, 5판(1별씩 5별) = 열림 — 별 수가 아니라 클리어 수
+    const w1 = levels.filter((l) => l.world === 1).map((l) => l.id)
+    const clears = (n: number, stars: number) => Object.fromEntries(w1.slice(0, n).map((id) => [id, stars]))
+    expect(galleryWorlds(extra, starsMap(clears(4, 3)))[1].cells.slice(1).some((c) => c.open)).toBe(false)
+    expect(galleryWorlds(extra, starsMap(clears(5, 1)))[1].cells.every((c) => c.open)).toBe(true)
+    // 데일리로 먼저 깬 W2 칸은 월드가 잠겨 있어도 열린 칸(clear)
+    const pre = galleryWorlds(extra, starsMap({ '2-4': 1 }))[1]
+    expect(pre.sealed).not.toBeNull()
+    expect(pre.cells.find((c) => c.id === '2-4')).toMatchObject({ open: true, state: 'clear' })
+    expect(pre.cells.find((c) => c.id === '2-3')?.state).toBe('locked')
   })
   it('별 합계·범위 고정(0~3)', () => {
     const ws = galleryWorlds(levels, starsMap({ '1-1': 3, '1-2': 9, '1-3': -1 }))
@@ -52,9 +62,11 @@ describe('전시실 모델', () => {
     expect(primaryAction(galleryWorlds(levels, starsMap({})))).toEqual({ href: '/play/1-1', label: 'Start with 1-1 First Drop' })
     // v3(#161): '다음 방' = 열린 칸 중 아직 안 깬 첫 방(앞쪽 1~2별 방은 별 더 따기 — 진행 방향이 아니다)
     expect(primaryAction(galleryWorlds(levels, starsMap({ '1-1': 3, '1-2': 1 }))).href).toBe('/play/1-3')
-    // 열린 칸을 다 깼으면(별 < 3 남음) 그 첫 칸
+    // W1 전부 1별(10판 클리어) → W2가 열려 다음 방은 안 깬 첫 W2 방
     const w1 = Object.fromEntries(levels.filter((l) => l.world === 1).map((l) => [l.id, 1]))
-    expect(primaryAction(galleryWorlds(levels, starsMap({ ...w1, '2-1': 1 }))).href).toBe('/play/1-1')
+    expect(primaryAction(galleryWorlds(levels, starsMap({ ...w1, '2-1': 1 }))).href).toBe('/play/2-2')
+    // 열린 칸을 다 깼으면(별 < 3 남음) 그 첫 칸
+    expect(primaryAction(galleryWorlds(levels, starsMap(all(1)))).href).toBe('/play/1-1')
     expect(primaryAction(galleryWorlds(levels, starsMap(all(3)))).href).toBe('/daily')
   })
 })
@@ -176,19 +188,19 @@ describe('LevelAside(/play/[id] 새 셸 패널)', () => {
 })
 
 // ---------- 오답 검사(#161 v3 레벨 선택): 상태 4단이 색이 아니라 DOM 구조·aria로 갈린다 ----------
-describe('v3 레벨 선택 — 상태 4단(17/30 진행)', () => {
-  // 1-1~1-3·1-5 = 3별, 1-4 = 2, 1-6 = 1, 1-7 = 2 -> 17/30
-  const PROG = { '1-1': 3, '1-2': 3, '1-3': 3, '1-4': 2, '1-5': 3, '1-6': 1, '1-7': 2 }
+describe('v3 레벨 선택 — 상태 4단(W1 4판 클리어, W2 봉인)', () => {
+  // 1-1·1-2 = 3별, 1-3 = 2, 1-4 = 1 -> 9/30, 클리어 4판(W2 해금 5판에 하나 모자람, #413)
+  const PROG = { '1-1': 3, '1-2': 3, '1-3': 2, '1-4': 1 }
   const ws = galleryWorlds(levels, starsMap(PROG))
   const cells = ws.flatMap((w) => w.cells)
   const st = (id: string) => cells.find((c) => c.id === id)!.state
-  it('모델: next는 정확히 1개(1-8), 1-9·1-10 = open, 1-1~1-7 = clear, 2-1 = open, 2-2~ = locked', () => {
-    expect(cells.filter((c) => c.state === 'next').map((c) => c.id)).toEqual(['1-8'])
-    for (const id of ['1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7']) expect(st(id)).toBe('clear')
-    expect([st('1-9'), st('1-10'), st('2-1')]).toEqual(['open', 'open', 'open'])
+  it('모델: next는 정확히 1개(1-5), 1-6~1-10 = open, 1-1~1-4 = clear, 2-1 = open, 2-2~ = locked', () => {
+    expect(cells.filter((c) => c.state === 'next').map((c) => c.id)).toEqual(['1-5'])
+    for (const id of ['1-1', '1-2', '1-3', '1-4']) expect(st(id)).toBe('clear')
+    expect(['1-6', '1-7', '1-8', '1-9', '1-10', '2-1'].map(st)).toEqual(['open', 'open', 'open', 'open', 'open', 'open'])
     for (const c of cells.filter((x) => x.id.startsWith('2-') && x.id !== '2-1')) expect(c.state).toBe('locked')
-    expect(primaryAction(ws).href).toBe('/play/1-8')
-    expect(ws[1].sealed).toEqual({ need: 20, have: 17, from: ['1-4', '1-6', '1-7'] })
+    expect(primaryAction(ws).href).toBe('/play/1-5')
+    expect(ws[1].sealed).toEqual({ need: 5, have: 4, from: ['1-5', '1-6', '1-7'] })
   })
   it('모델: 기록 없음 -> next = 1-1 하나, 전부 3별 -> next 없음', () => {
     expect(galleryWorlds(levels, () => 0).flatMap((w) => w.cells).filter((c) => c.state === 'next').map((c) => c.id)).toEqual(['1-1'])
@@ -203,12 +215,12 @@ describe('v3 레벨 선택 — 상태 4단(17/30 진행)', () => {
     const j = html.indexOf('data-id="', i + 10)
     return html.slice(i, j === -1 ? undefined : j)
   }
-  it('지금 방(1-8)만 깃발·aria-current, 1-9·1-10은 깃발 없음 + 음각 빈 별 3개', () => {
+  it('지금 방(1-5)만 깃발·aria-current, 1-9·1-10은 깃발 없음 + 음각 빈 별 3개', () => {
     expect(html.match(/sl-pg-flag/g)?.length).toBe(1)
     expect(html.match(/aria-current="step"/g)?.length).toBe(1)
-    expect(cellHtml('1-8')).toContain('sl-pg-flag')
-    expect(cellHtml('1-8')).toContain('aria-current="step"')
-    expect(cellHtml('1-8')).toMatch(/aria-label="1-8 Cascade, next room/)
+    expect(cellHtml('1-5')).toContain('sl-pg-flag')
+    expect(cellHtml('1-5')).toContain('aria-current="step"')
+    expect(cellHtml('1-5')).toMatch(/aria-label="1-5 Gatekeeper, next room/)
     for (const id of ['1-9', '1-10']) {
       expect(cellHtml(id)).not.toContain('sl-pg-flag')
       expect(cellHtml(id).match(/sl-pg-star is-empty/g)?.length).toBe(3)
@@ -217,8 +229,8 @@ describe('v3 레벨 선택 — 상태 4단(17/30 진행)', () => {
   })
   it('클리어 칸은 채운 별 수 = 기록, 3별만 금빛 액자(data-stars=3)', () => {
     expect(cellHtml('1-1').match(/sl-pg-star is-full/g)?.length).toBe(3)
-    expect(cellHtml('1-6').match(/sl-pg-star is-full/g)?.length).toBe(1)
-    expect(cellHtml('1-6')).toMatch(/aria-label="1-6 [^"]*, cleared, 1 of 3 stars/)
+    expect(cellHtml('1-4').match(/sl-pg-star is-full/g)?.length).toBe(1)
+    expect(cellHtml('1-4')).toMatch(/aria-label="1-4 [^"]*, cleared, 1 of 3 stars/)
   })
   it('잠긴 칸(2-2~)은 링크 없는 버튼 + 놋쇠 걸쇠 + locked aria, 별 없음', () => {
     for (const c of cells.filter((x) => x.state === 'locked')) {
@@ -232,7 +244,7 @@ describe('v3 레벨 선택 — 상태 4단(17/30 진행)', () => {
   it('네 상태의 마크업 지문이 서로 다르다(색 클래스 제외: 요소 구성만 비교)', () => {
     const shape = (id: string) =>
       [/sl-pg-flag/, /sl-pg-latch/, /sl-pg-star is-full/, /sl-pg-star is-empty/, /<button/, /aria-current/].map((r) => (r.test(cellHtml(id)) ? 1 : 0)).join('')
-    const shapes = new Set(['1-1', '1-8', '1-9', '2-2'].map(shape))
+    const shapes = new Set(['1-1', '1-5', '1-9', '2-2'].map(shape))
     expect(shapes.size).toBe(4)
   })
   it('열린 칸 링크 = /play/<id> 그대로, 칸 수 = 레벨 수, 이모지 0', () => {
@@ -272,24 +284,25 @@ describe('v3 다음 방 카드(첫 화면)', () => {
 })
 
 // ---------- 오답 검사(#162 월드 간판·다 깬 월드 접기): 간판 숫자 = 실제 합계, 잠김 조건 = catalog.worldUnlocked ----------
-describe('v3 월드 간판 — 별 0 / 17 / 20 / 30', () => {
+describe('v3 월드 간판 — W1 클리어 0 / 4(12별) / 5(5별) / 10(30별)', () => {
   const w1ids = levels.filter((l) => l.world === 1).map((l) => l.id)
   const w2ids = levels.filter((l) => l.world === 2).map((l) => l.id)
-  // 17 = 1-1~1-3·1-5 3별, 1-4 2, 1-6 1, 1-7 2 / 20 = 1-1~1-6 3별 + 1-7 2 / 30 = W1 전부 3별
+  // c4 = 1-1~1-4 3별(12별, 4판) / c5 = 1-1~1-5 1별(5별, 5판) — 해금은 별 수가 아니라 클리어 수(#413) / s30 = W1 전부 3별
   const STATES: Record<string, Record<string, number>> = {
     s0: {},
-    s17: { '1-1': 3, '1-2': 3, '1-3': 3, '1-4': 2, '1-5': 3, '1-6': 1, '1-7': 2 },
-    s20: { '1-1': 3, '1-2': 3, '1-3': 3, '1-4': 3, '1-5': 3, '1-6': 3, '1-7': 2 },
+    c4: { '1-1': 3, '1-2': 3, '1-3': 3, '1-4': 3 },
+    c5: { '1-1': 1, '1-2': 1, '1-3': 1, '1-4': 1, '1-5': 1 },
     s30: Object.fromEntries(w1ids.map((id) => [id, 3])),
   }
   it.each(Object.entries(STATES))('%s: W2 봉인 여부·해금 관 값 = worldUnlocked, 간판 별 = 실제 합계', (_, m) => {
     const of = starsMap(m)
     const ws = galleryWorlds(levels, of)
     const sum1 = w1ids.reduce((n, id) => n + of(id), 0)
+    const clears1 = w1ids.filter((id) => of(id) > 0).length
     const open2 = worldUnlocked(2, levels, of)
     const w2 = ws.find((w) => w.world === 2)!
     expect(w2.sealed === null).toBe(open2)
-    if (w2.sealed) expect(w2.sealed).toMatchObject({ need: w1ids.length * 2, have: sum1 })
+    if (w2.sealed) expect(w2.sealed).toMatchObject({ need: 5, have: clears1 })
     const html = renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} />)
     const sign = (w: number) => html.slice(html.indexOf(`id="sl-pg-sign-${w}"`), html.indexOf('</header>', html.indexOf(`id="sl-pg-sign-${w}"`)))
     expect(sign(1)).toContain(`${sum1} / ${w1ids.length * 3}`)
@@ -298,25 +311,28 @@ describe('v3 월드 간판 — 별 0 / 17 / 20 / 30', () => {
       expect(sign(2)).not.toContain('sl-pg-latch')
     } else {
       expect(sign(2)).toContain('sl-pg-latch')
-      expect(sign(2)).toContain(`${sum1} / ${w1ids.length * 2}`)
+      expect(sign(2)).toContain(`${clears1} / 5`)
+      expect(sign(2)).toContain('rooms cleared in World 1')
     }
   })
-  it('20별이면 W2가 펼쳐진다(봉인 아님, 2-2 링크)', () => {
-    const ws = galleryWorlds(levels, starsMap(STATES.s20))
+  it('W1 5판 클리어(1별씩)면 W2가 펼쳐진다(봉인 아님, 2-2 링크), 4판(12별)이면 봉인', () => {
+    const ws = galleryWorlds(levels, starsMap(STATES.c5))
     expect(ws[1].sealed).toBeNull()
     expect(renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} />)).toContain('href="/play/2-2"')
+    expect(galleryWorlds(levels, starsMap(STATES.c4))[1].sealed).toEqual({ need: 5, have: 4, from: ['1-5', '1-6', '1-7'] })
   })
-  it('잠김 문장: 모자란 별 수와 별을 더 딸 수 있는 방(3별 아닌 W1 방)을 말한다', () => {
-    expect(sealText(galleryWorlds(levels, starsMap(STATES.s17))[1])).toBe(
-      'Opens at 20 stars in World 1. You have 17: 3 more from 1-4, 1-6 or 1-7.',
+  it('잠김 문장: 모자란 클리어 수와 깰 방(안 깬 W1 방, 앞에서 3개)을 말한다', () => {
+    expect(sealText(galleryWorlds(levels, starsMap({ '1-1': 3, '1-2': 1, '1-4': 2 }))[1])).toBe(
+      'Opens after 5 cleared rooms in World 1. You have 3: 2 more from 1-3, 1-5 or 1-6.',
     )
-    // 별 0이면 방 목록 대신 '세계 1을 깨라'
-    expect(sealText(galleryWorlds(levels, starsMap({}))[1])).toBe('Opens at 20 stars in World 1. You have 0.')
+    expect(sealText(galleryWorlds(levels, starsMap(STATES.c4))[1])).toBe('Opens after 5 cleared rooms in World 1. You have 4: 1 more from 1-5, 1-6 or 1-7.')
+    // 클리어 0이면 방 목록 대신 '세계 1을 깨라'
+    expect(sealText(galleryWorlds(levels, starsMap({}))[1])).toBe('Opens after 5 cleared rooms in World 1. You have 0.')
   })
   it('다 깬 월드(전부 3별)만 접힘: 간판 + 요약 한 줄 + 펼치기 버튼, 방 링크는 DOM에 그대로', () => {
     const ws = galleryWorlds(levels, starsMap(STATES.s30))
     expect(ws.map((w) => w.done)).toEqual([true, false])
-    expect(galleryWorlds(levels, starsMap(STATES.s17)).some((w) => w.done)).toBe(false)
+    expect(galleryWorlds(levels, starsMap(STATES.c4)).some((w) => w.done)).toBe(false)
     const html = renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} />)
     expect(html.match(/sl-pg-world is-folded/g)?.length).toBe(1)
     expect(html).toContain('aria-expanded="false"')
@@ -350,8 +366,8 @@ describe('v3 월드 간판 — 별 0 / 17 / 20 / 30', () => {
 })
 
 // ---------- #170·#175 다듬기: 잠긴 월드 문법·모순 문구·걸쇠 띠 ----------
-describe('잠긴 월드(17/30) — 맛보기 방 -> 잠긴 방, 모순 문구 없음', () => {
-  const PROG = { '1-1': 3, '1-2': 3, '1-3': 3, '1-4': 2, '1-5': 3, '1-6': 1, '1-7': 2 }
+describe('잠긴 월드(W1 4판 클리어) — 맛보기 방 -> 잠긴 방, 모순 문구 없음', () => {
+  const PROG = { '1-1': 3, '1-2': 3, '1-3': 2, '1-4': 1 }
   const ws = galleryWorlds(levels, starsMap(PROG))
   const html = renderToStaticMarkup(<WorldsView worlds={ws} msg={null} onLocked={() => {}} />)
   const w2 = html.slice(html.indexOf('id="sl-pg-sign-2"'))

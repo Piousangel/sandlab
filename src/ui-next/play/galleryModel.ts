@@ -1,9 +1,9 @@
 /**
  * /play 전시실(리디자인 P8) 순수 계산 — 월드 카드·잠금·'곧 공개' 칸·주 행동 하나.
- * 잠금 규칙은 prod 목록(LevelList)과 같은 catalog 함수(worldUnlocked·levelOpen)를 그대로 쓴다.
- * 안내 문구만 새로: prod lockMessage는 별 기호 글리프를 쓰므로 새 셸 규칙(기호 아이콘 금지)에 걸린다 → 같은 조건을 말로.
+ * 잠금 규칙은 목록(LevelIndex)·직접 URL 띠(LockBand)와 같은 catalog 함수 하나(levelUnlocked·worldLock)를 그대로 쓴다(#413).
+ * 안내 문구만 여기서 말로 만든다(새 셸 규칙: 기호 아이콘 금지).
  */
-import { groupByWorld, levelOpen, worldUnlocked } from '@/lib/spill/client/catalog'
+import { clearsNeeded, groupByWorld, levelUnlocked, worldLock, worldUnlocked } from '@/lib/spill/client/catalog'
 import type { PlayGalleryLevel } from '../shell/playTypes'
 
 /** 마지막 월드가 이 수보다 적으면 '곧 공개' 칸을 붙인다(월드 1 = 10칸 기준). */
@@ -46,27 +46,26 @@ export interface GalleryWorld {
   lock: string
   /**
    * 월드가 잠겼으면(첫 칸만 맛보기로 열림) 해금 조건 — 화면은 걸쇠 간판 + 접힌 한 줄로 그린다.
-   * from = 앞 월드에서 아직 3별이 아닌 방(별을 더 딸 수 있는 곳, 앞에서부터). 잠김 여부 자체는 catalog.worldUnlocked가 정한다.
+   * need·have = 앞 월드 클리어 수(필요·지금), from = 앞 월드에서 아직 안 깬 방(앞에서부터 3개). 값은 catalog.worldLock 그대로.
    */
   sealed: { need: number; have: number; from: string[] } | null
   /** 방이 다 3별(더 할 일 없음) — 화면은 간판 + 요약 한 줄로 접는다(펼치기 가능, 접힘 상태는 저장하지 않는다) */
   done: boolean
 }
 
-/** 잠긴 칸 안내 — 조건은 catalog.worldUnlocked와 같다(앞 월드 레벨당 2별). */
-export function lockText(world: number, levels: readonly { world: number }[]): string {
-  const need = levels.filter((l) => l.world === world - 1).length * 2
-  return `Earn ${need} stars in World ${world - 1} to open this room.`
+/** 잠긴 칸 안내 — 조건은 catalog.worldUnlocked와 같다(앞 월드 클리어 수, #413). */
+export function lockText(world: number, levels: readonly { id: string; world: number }[]): string {
+  return `Clear ${clearsNeeded(world, levels)} rooms in World ${world - 1} to open this room.`
 }
 
 /**
- * 잠긴 월드 간판 문장(lockText 확장, #162) — 몇 별에서 열리는지 + 지금 몇 별인지 + 어느 방에서 더 딸 수 있는지.
- * 조건 수치는 galleryWorlds가 worldUnlocked와 같은 규칙(앞 월드 레벨당 2별)으로 채운 sealed에서만 읽는다.
+ * 잠긴 월드 간판 문장(lockText 확장, #162) — 몇 방을 깨면 열리는지 + 지금 몇 방인지 + 어느 방을 깨면 되는지.
+ * 수치는 galleryWorlds가 catalog.worldLock으로 채운 sealed에서만 읽는다. 직접 URL 띠(LockBand)도 같은 문장을 쓴다.
  */
 export function sealText(w: Pick<GalleryWorld, 'world' | 'sealed'>): string {
   if (!w.sealed) return ''
   const { need, have, from } = w.sealed
-  const head = `Opens at ${need} stars in World ${w.world - 1}. You have ${have}`
+  const head = `Opens after ${need} cleared rooms in World ${w.world - 1}. You have ${have}`
   if (have >= need) return `${head}. Open World ${w.world - 1} first.`
   if (have === 0 || from.length === 0) return `${head}.`
   const rooms = from.length === 1 ? from[0] : `${from.slice(0, -1).join(', ')} or ${from[from.length - 1]}`
@@ -82,8 +81,8 @@ export function galleryWorlds(levels: readonly PlayGalleryLevel[], starsOf: (id:
   const groups = groupByWorld(levels)
   const worlds = groups.map((g, gi) => {
     const open = worldUnlocked(g.world, levels, of)
+    const lock = open ? null : worldLock(g.world, levels, of)
     const last = gi === groups.length - 1
-    const prev = levels.filter((l) => l.world === g.world - 1)
     return {
       world: g.world,
       name: g.name,
@@ -91,20 +90,13 @@ export function galleryWorlds(levels: readonly PlayGalleryLevel[], starsOf: (id:
       got: g.levels.reduce((n, l) => n + of(l.id), 0),
       total: g.levels.length * 3,
       cells: g.levels.map((l, i): GalleryCell => {
-        const o = levelOpen(open, i)
+        const o = levelUnlocked(l.id, levels, of)
         const stars = of(l.id)
         return { id: l.id, name: l.name, n: i + 1, stars, open: o, guide: l.guide, state: !o ? 'locked' : stars > 0 ? 'clear' : 'open' }
       }),
       soon: last && g.world > 1 ? Math.min(SOON_MAX, Math.max(0, WORLD_SIZE - g.levels.length)) : 0,
       lock: lockText(g.world, levels),
-      sealed: open
-        ? null
-        : {
-            need: prev.length * 2,
-            have: prev.reduce((n, l) => n + of(l.id), 0),
-            // 별을 더 딸 수 있는 방: 깬 방 중 3별 아닌 것 먼저(이미 아는 방), 없으면 안 깬 방 — 문장에는 앞 3개만
-            from: [...prev.filter((l) => of(l.id) > 0 && of(l.id) < 3), ...prev.filter((l) => of(l.id) === 0)].slice(0, 3).map((l) => l.id),
-          },
+      sealed: lock && { need: lock.need, have: lock.have, from: lock.from },
       done: g.levels.length > 0 && g.levels.every((l) => of(l.id) === 3),
     }
   })

@@ -52,6 +52,8 @@ interface Props {
    */
   onCleared?: (info: { stars: number; moves: number; ticks: number; mask: number }) => DailyClear | void
   children?: ReactNode
+  /** 설명 패널 맨 위 안내(/play/[id]의 잠긴 판 띠, #413). 보드·트레이 밖이라 판 크기·메시지 줄을 밀지 않는다. 데일리는 넘기지 않는다. */
+  notice?: ReactNode
   /** 새 HUD(프리뷰) 전용: 제목 옆 표식(기본 레벨 id — 데일리는 No.N)과 뒤로 가기 링크. */
   badge?: string
   back?: { href: string; label: string }
@@ -134,7 +136,7 @@ function measure(probe: HTMLElement | null): Layout {
 
 const cellCenter = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
 
-export default function SpillPlayer({ level, nextId, nextName, onCleared, children, badge, back }: Props) {
+export default function SpillPlayer({ level, nextId, nextName, onCleared, children, notice, badge, back }: Props) {
   const [ctl] = useState(() => new SpillController(level))
   const [audio] = useState(() => new SpillAudio())
   const fx = useRef(new Fx(level.salt || 1))
@@ -778,6 +780,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           }
           aside={
             <>
+              {notice}
               <h2 style={{ marginTop: 0 }}>How to win</h2>
               <ul>
                 {sameGoalsOnce(desc.goals).map((g, k) => (
@@ -894,6 +897,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
         )}
       </div>
       <aside className="spill-panel">
+        {notice}
         <h2 style={{ marginTop: 0 }}>Goal</h2>
         <ul>
           {desc.goals.map((g, k) => {

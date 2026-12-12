@@ -206,7 +206,7 @@ export function WorldsView({
 
 /**
  * 월드 간판(#162, 시안 A2): 사암 판 + 지층 띠(SVG 4층, 월드 재료 모티프) + 부조 번호 + 이름·한 줄 소개 + 진행 관 하나.
- * 열린 월드 = 별 '모래 관'(유리관에 모래, 별 합계). 잠긴 월드 = 걸쇠 + 해금 '열쇠 관'(놋쇠 눈금 홈, 앞 월드 별/필요 별) + 어느 방에서 별을 더 딸지.
+ * 열린 월드 = 별 '모래 관'(유리관에 모래, 별 합계). 잠긴 월드 = 걸쇠 + 해금 '열쇠 관'(놋쇠 눈금 홈, 앞 월드 클리어 수/필요 수, #413) + 어느 방을 깨면 되는지.
  * 숫자만 마운트 뒤 바뀐다 — 줄 수·높이는 상태와 무관(관 폭은 transform이라 레이아웃 불변, CLS 0).
  */
 function WorldSign({ w, folded, mapId, onToggle }: { w: GalleryWorld; folded: boolean; mapId: string; onToggle(): void }) {
@@ -236,7 +236,7 @@ function WorldSign({ w, folded, mapId, onToggle }: { w: GalleryWorld; folded: bo
         </span>
         <b className="sl-pg-sign-count">
           {have} / {of}
-          <span className="sl-pg-vh">{s ? ` stars in World ${w.world - 1}` : ' stars'}</span>
+          <span className="sl-pg-vh">{s ? ` rooms cleared in World ${w.world - 1}` : ' stars'}</span>
         </b>
       </div>
       {s && (
