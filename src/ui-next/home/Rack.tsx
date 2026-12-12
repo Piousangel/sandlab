@@ -78,12 +78,15 @@ export function Rack({
   sel,
   erasing,
   onPick,
+  onTab,
   warm = false,
 }: {
   materials: readonly Material[]
   sel: string
   erasing: boolean
   onPick: (slug: string) => void
+  /** 사람이 탭을 바꿨다(#414: 그 뒤로는 첫 장면이 관을 바꾸지 않는다 — 보이지 않는 탭의 관이 골리지 않게). */
+  onTab?: () => void
   /** 첫 획 뒤 true → 유휴 시간에 앞쪽 관 스트립을 미리 받는다(구경만 하는 방문자는 받지 않음). */
   warm?: boolean
 }) {
@@ -101,6 +104,7 @@ export function Rack({
     pourN.current++
     setPour(null)
     setTab(id)
+    onTab?.()
   }
 
   // 탭 목록 키보드(WAI-ARIA tabs): 선택된 탭만 Tab 정지점, 좌우 화살표·Home·End로 이동하며 바로 선택
