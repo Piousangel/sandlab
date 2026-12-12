@@ -1,14 +1,29 @@
 /**
  * Spill 데일리 — UTC 날짜 → 번호 → 레벨. 순수 함수라 전 세계가 같은 날 같은 퍼즐을 받는다.
- * 번호 체계는 옛 데일리와 같다(#1 = 2026-10-09). 풀은 고정 id 목록이라 레벨을 추가해도 오늘 퍼즐이 바뀌지 않는다.
+ * 번호 체계는 옛 데일리와 같다(#1 = 2026-10-09).
+ * 매핑은 번호 구간마다 풀 하나를 쓴다(#413). 풀 길이·순서가 바뀌면 `(k*보폭) % 길이`가 통째로 달라져 지난 번호의 판도 바뀐다.
+ * 그래서 이미 나간 구간의 풀은 손대지 않고, 새 풀은 아직 오지 않은 시작 번호부터만 쓴다(골든 표: scripts/checks/daily-map.test.ts).
  */
 import { STAR_CLEAR, STAR_GEMS, STAR_PAR } from '../play/score'
 
 export const LAUNCH_UTC = Date.UTC(2026, 9, 9)
 const DAY_MS = 86_400_000
 
-/** 1-1은 튜토리얼이라 제외. 목록을 바꾸면 이후 날짜의 퍼즐이 바뀌니 추가는 허용, 순서 변경은 금지. */
-export const DAILY_POOL_IDS = ['1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8', '1-9', '1-10'] as const
+/** v1 풀(No.1~72). 1-1은 튜토리얼이라 제외. 지난 번호가 이 목록으로 정해지므로 길이·순서·내용을 바꾸지 않는다. */
+export const DAILY_POOL_V1 = ['1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8', '1-9', '1-10'] as const
+/**
+ * v2 시작 번호: No.73 = 2026-12-20 UTC. v1 9판 주기의 경계라 No.64~72(v1 마지막 한 바퀴)가 온전히 끝난다.
+ * 이 번호의 날이 오기 전에 배포돼야 한다. 늦으면 다음 경계(82, 91…)로 옮긴다. 이미 나간 번호로 당기지 않는다.
+ */
+export const DAILY_V2_START = 73
+/**
+ * v2 풀 = v1 끝에 2-1~2-7을 붙인 16판(D-1212-01). 보폭 9(16과 서로소): 16일에 한 바퀴, 이웃한 날은 W1·W2가 번갈아 온다.
+ * 경계를 넘어도 같은 판이 다시 나오는 간격이 9일 이상이다(v1과 같음, 보폭 3이면 1-5가 4일 만에 다시 나온다).
+ */
+export const DAILY_POOL_V2 = [...DAILY_POOL_V1, '2-1', '2-2', '2-3', '2-4', '2-5', '2-6', '2-7'] as const
+const V2_STEP = 9
+/** 데일리에 나올 수 있는 판 전부(v1 ⊂ v2). */
+export const DAILY_POOL_IDS: readonly string[] = DAILY_POOL_V2
 
 export function dayNumber(nowMs: number): number {
   return Math.max(1, Math.floor((nowMs - LAUNCH_UTC) / DAY_MS) + 1)
@@ -22,9 +37,12 @@ function stepFor(len: number): number {
   return 1
 }
 
+const pick = (pool: readonly string[], k: number, step: number): string => pool[(k * step) % pool.length]
+
 export function dailyIdFor(n: number): string {
-  const len = DAILY_POOL_IDS.length
-  return DAILY_POOL_IDS[((Math.max(1, n) - 1) * stepFor(len)) % len]
+  const d = Math.max(1, n)
+  if (d < DAILY_V2_START) return pick(DAILY_POOL_V1, d - 1, stepFor(DAILY_POOL_V1.length))
+  return pick(DAILY_POOL_V2, d - DAILY_V2_START, V2_STEP)
 }
 
 export const DAILY_KEY = 'sandlab.spill-daily.v1'
