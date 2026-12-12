@@ -6,6 +6,8 @@
  * 화면(위에서 아래): 셸 헤더(P3) → 헤드라인 두 줄(빈 홈 / #s= 장면 제목·작성자·리믹스 수 / #g= 공유 장면)
  * → 유리 우물(엔진 캔버스, 1200×600 그대로, 화면 폭 가득 2:1) → 재료 줄(또는 리믹스 배너) → 시험관 랙(S7) → 엄지 도크
  * (Erase · 붓 크기 점 3개 · Share — 첫 획 전 Share는 흐림 + aria-disabled) → 오늘 카드 → 지층 띠 → 벽 미리보기 → 셸 푸터.
+ * #426(#414 첫 장면 분리): 해시에 장면이 없으면 빈 유리 대신 용암 계단 장면(model START_RECTS — 링크 예산 안, #s= 복원과 같은 upload 길)으로 시작하고
+ * 관은 그 장면과 반응하는 물로 고른다. 첫 방문 데모 붓기도 그 장면의 용암 위에서 물을 붓는다.
  *
  * 엔진은 옛 홈과 같은 공개 API만 쓴다(init·upload·start·brush·readback·clear·destroy) — 엔진 코드 변경 0.
  * 링크 규칙(#s= 정규식·parent·발행 후 링크)은 urlState.ts의 sceneIdFromHash 등 순수 함수(옛 홈과 공유, 골든셋 테스트).
@@ -43,7 +45,9 @@ import { HomeAbout } from './HomeAbout'
 import {
   BRUSH_SIZES,
   DEFAULT_BRUSH,
+  DEMO_AT_BLANK,
   DEMO_KEY,
+  HOME_START,
   NO_BRUSH,
   NO_GPU_HEADLINE,
   demoBrush,
@@ -51,7 +55,9 @@ import {
   hashNeedsReload,
   rovingNext,
   shouldDemo,
+  startCells,
   tabOf,
+  wantsStart,
   type Entry,
 } from './model'
 
@@ -84,6 +90,10 @@ export function HomePour() {
   const interacted = useRef(false)
   // 링크로 연 장면을 복원했는가(엔진 준비 시점) — 그 위로는 데모를 붓지 않는다
   const restoredRef = useRef(false)
+  // 첫 장면(#426)을 올렸는가 — 데모 붓 자리·재료가 그 장면에 맞춰진다
+  const startOnRef = useRef(false)
+  // 사람이 랙을 만졌는가(관 고르기·탭 바꾸기 — 엔진 준비 전에도 눌린다) — 그러면 첫 장면이 올라와도 관을 바꾸지 않는다
+  const userPickedRef = useRef(false)
   const loadedSceneId = useRef<string | null>(null)
   const triedRef = useRef<Set<string>>(new Set())
   const pouredRef = useRef(0)
@@ -126,14 +136,25 @@ export function HomePour() {
           } else {
             restored = await readShareUrl()
             if (restored) next = { kind: 'link' }
+            else if (wantsStart(location.hash)) {
+              // #426: 해시에 장면이 없으면 빈 유리 대신 첫 장면(직사각형 몇 장 — 받을 것 없이 바로 만든다)
+              restored = { cells: startCells(W, H, (slug) => idx.current.get(slug) ?? 0), w: W, h: H }
+              next = { kind: 'start' }
+            }
           }
           if (disposed) return
           if (restored && restored.w === W && restored.h === H) {
             eng.upload(restored.cells)
             if (sid) loadedSceneId.current = sid // 이 장면을 리믹스하면 계보 원본이 된다
-            restoredRef.current = true
-            setHasDrawn(true)
-            setBanner(true)
+            if (next.kind === 'start') {
+              // 시작 소품이라 계보·리믹스 배너·Share 활성은 없다 — 첫 획 전까지 'Drag to pour' 힌트가 떠 있다
+              startOnRef.current = true
+              if (!userPickedRef.current) setSel(HOME_START.tube)
+            } else {
+              restoredRef.current = true
+              setHasDrawn(true)
+              setBanner(true)
+            }
           } else next = { kind: 'blank' }
         } catch {
           next = { kind: 'blank' }
@@ -177,7 +198,8 @@ export function HomePour() {
     if (eng && demo !== 'running') eng.brush.r = radius
   }, [radius, ready, demo])
 
-  // 첫 방문 붓기 데모(1.5초): 위쪽 가운데에서 모래 한 줄기. 첫 터치에 즉시 멈춘다. reduced-motion·재방문·링크 장면은 없음.
+  // 첫 방문 붓기 데모(1.5초): 빈 유리면 위쪽 가운데에서 모래 한 줄기, 첫 장면(#426)이면 그 장면의 용암 바로 위에서 물(증기·돌 — 'It reacts').
+  // 첫 터치에 즉시 멈춘다. reduced-motion·재방문·링크 장면은 없음.
   useEffect(() => {
     if (!ready) return
     const eng = engineRef.current
@@ -196,12 +218,14 @@ export function HomePour() {
       return
     }
     setDemo('running')
-    const sand = idx.current.get('sand') ?? 0
+    const onStart = startOnRef.current
+    const demoMat = idx.current.get(onStart ? HOME_START.tube : 'sand') ?? 0
+    const at = onStart ? HOME_START.demo : DEMO_AT_BLANK
     const t0 = performance.now()
     let raf = 0
     const tick = () => {
       if (interacted.current) return // onDown이 붓을 넘겨받았다
-      const b = demoBrush(performance.now() - t0, W, H)
+      const b = demoBrush(performance.now() - t0, W, H, at)
       if (!b) {
         eng.brush.mat = NO_BRUSH
         eng.brush.r = radiusRef.current
@@ -211,7 +235,7 @@ export function HomePour() {
       eng.brush.x = b.x
       eng.brush.y = b.y
       eng.brush.r = b.r
-      eng.brush.mat = sand
+      eng.brush.mat = demoMat
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -288,7 +312,11 @@ export function HomePour() {
     flash('Pick a tube and drag on the scene.')
   }
 
+  const markRackTouched = useCallback(() => {
+    userPickedRef.current = true
+  }, [])
   const pick = (slug: string) => {
+    userPickedRef.current = true
     setSel(slug)
     setErasing(false)
   }
@@ -581,7 +609,7 @@ export function HomePour() {
                   </span>
                 </div>
               )}
-              <Rack materials={PAINTABLE} sel={sel} erasing={erasing} onPick={pick} warm={hasDrawn} />
+              <Rack materials={PAINTABLE} sel={sel} erasing={erasing} onPick={pick} onTab={markRackTouched} warm={hasDrawn} />
               <div className="sl-dock" role="toolbar" aria-label="Brush" onKeyDown={onDockKey}>
                 <button
                   type="button"

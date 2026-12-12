@@ -49,15 +49,86 @@ export const DEMO_KEY = 'sl.pourdemo.v1'
 export const DEMO_MS = 1500
 export const NO_BRUSH = 0xffffffff
 
+/** 데모 붓 자리(격자 비율, sway = 좌우로 흔드는 폭). 기본 = 빈 유리의 위쪽 가운데, 폭 ±6%. */
+export type DemoAt = { x: number; y: number; sway?: number }
+export const DEMO_AT_BLANK: DemoAt = { x: 0.5, y: 0.06 }
+
 /**
- * 데모 붓의 시간표: 0~1.5초 동안 위쪽 가운데에서 모래를 한 줄기 붓는다(살짝 좌우로 흔들림).
+ * 데모 붓의 시간표: 0~1.5초 동안 `at`(기본 위쪽 가운데)에서 한 줄기 붓는다(살짝 좌우로 흔들림).
  * 엔진의 기존 붓 API(brush.x/y/r/mat)를 사람 손 대신 세팅할 뿐 — 엔진 코드는 바꾸지 않는다.
  * 반환 null = 데모 끝(붓을 뗀다).
  */
-export function demoBrush(elapsedMs: number, W: number, H: number): { x: number; y: number; r: number } | null {
+export function demoBrush(elapsedMs: number, W: number, H: number, at: DemoAt = DEMO_AT_BLANK): { x: number; y: number; r: number } | null {
   if (elapsedMs < 0 || elapsedMs >= DEMO_MS) return null
   const f = elapsedMs / DEMO_MS
-  return { x: Math.round(W * (0.5 + 0.06 * Math.sin(f * Math.PI * 2))), y: Math.round(H * 0.06), r: 9 }
+  return { x: Math.round(W * (at.x + (at.sway ?? 0.06) * Math.sin(f * Math.PI * 2))), y: Math.round(H * at.y), r: 9 }
+}
+
+/* ---------- 첫 장면(#414 → #426 분리): 빈 유리 대신 용암 계단 ---------- */
+
+/**
+ * 해시에 장면이 없는 홈은 빈 검은 유리 대신 이 장면으로 시작한다(첫 5초 안에 'It reacts'가 보이게). #423(fb66f8e)의 첫 장면 부분만 옮긴 것 —
+ * 랙 순서·Puzzles 칩·지층·무GPU 시작 카드는 #423 몫(#426 카드 범위 밖).
+ *
+ * 왜 갤러리 pick 그대로가 아닌가: 'molten cascade'(picks.ts 첫 점)를 그대로 올리면 그 위에 붓고 Share할 때
+ * #g= 링크가 URL 예산(6000자)을 넘는다(#423 실측 붓고 0.5~5초에 1.1~1.6배). 그래서 그 돌 선반 4장 구도에 턱 있는 용암 웅덩이를 얹고,
+ * 턱 틈으로 아래 선반에 가는 용암 줄기가 떨어지게, 바닥엔 물 웅덩이를 둔 장면을 직사각형으로 만든다(정지 상태 약 170자).
+ * 파일·네트워크 없이 마운트 때 만들고 `#s=` 복원과 같은 `restored → eng.upload` 길로 올린다. 시작 소품이라 리믹스 계보(parent)는 달지 않는다.
+ *
+ * - tube = 장면이 올라오면 고를 관(사람이 먼저 고른 관이 있으면 그대로): 물은 용암에 닿으면 증기·돌이 된다. 모래(옛 기본값)는 반응하지 않는다.
+ * - demo = 첫 방문 데모 붓 자리: 맨 위 선반 용암 바로 위, 선반 폭을 훑어 새 용암에 계속 닿게 한다.
+ * 깨진 링크(없는 #s= id·디코드 실패 #g=)는 이 장면을 쓰지 않고 빈 홈 그대로다(골든셋 shareLinks.golden.test.ts).
+ */
+export const HOME_START = {
+  tube: 'water',
+  demo: { x: 0.74, y: 0.16, sway: 0.1 } as DemoAt,
+} as const
+
+/** 선반: 돌판 x0~x1(끝 포함), 윗면 y, 넘침 틈(L·R = 그쪽 턱 아래쪽이 뚫려 아래 선반으로 줄기가 떨어진다). */
+const START_SHELVES: readonly { x0: number; x1: number; y: number; gap?: 'L' | 'R' }[] = [
+  { x0: 720, x1: 1069, y: 151, gap: 'L' }, // → 둘째 선반 오른쪽
+  { x0: 391, x1: 760, y: 271, gap: 'L' }, // → 셋째 선반 오른쪽
+  { x0: 120, x1: 547, y: 401, gap: 'R' }, // → 넷째 선반 왼쪽
+  { x0: 300, x1: 1040, y: 511 },
+]
+const SLAB = 18 // 돌판 두께
+const POOL = 26 // 용암 깊이
+const LIP = { w: 6, h: POOL + 6 } // 양 끝 턱
+const GAP = 7 // 넘침 틈 높이
+
+export type StartRect = readonly [slug: string, x0: number, y0: number, x1: number, y1: number]
+/** 첫 장면 직사각형 표(격자 좌표, 끝 포함, 뒤가 앞을 덮는다). */
+export const START_RECTS: readonly StartRect[] = [
+  ...START_SHELVES.flatMap((s): StartRect[] => [
+    ['stone', s.x0, s.y, s.x1, s.y + SLAB - 1],
+    ['stone', s.x0, s.y - LIP.h, s.x0 + LIP.w - 1, s.y - 1],
+    ['stone', s.x1 - LIP.w + 1, s.y - LIP.h, s.x1, s.y - 1],
+    ['lava', s.x0 + LIP.w, s.y - POOL, s.x1 - LIP.w, s.y - 1],
+    ...(s.gap === 'L' ? [['lava', s.x0, s.y - GAP, s.x0 + LIP.w - 1, s.y - 1] as StartRect] : []),
+    ...(s.gap === 'R' ? [['lava', s.x1 - LIP.w + 1, s.y - GAP, s.x1, s.y - 1] as StartRect] : []),
+  ]),
+  ['stone', 120, 560, 1080, 577],
+  ['stone', 120, 530, 125, 559],
+  ['stone', 1075, 530, 1080, 559],
+  ['water', 126, 540, 1074, 559],
+]
+
+/** 첫 장면 격자(셀 = 재료 번호, 수명 비트 0 — 링크 복원과 같은 모양). index는 slug → 엔진 재료 번호. */
+export function startCells(W: number, H: number, index: (slug: string) => number): Uint32Array<ArrayBuffer> {
+  const cells = new Uint32Array(W * H)
+  for (const [slug, x0, y0, x1, y1] of START_RECTS) {
+    const m = index(slug)
+    for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) cells.fill(m, y * W + Math.max(0, x0), y * W + Math.min(W - 1, x1) + 1)
+  }
+  return cells
+}
+
+/**
+ * 첫 장면을 올릴까: 해시에 장면 키(s=·g=)가 아예 없을 때만. 형식이 틀린 링크(5자 #s=·깨진 #g=)도 장면을 기대하고 온 것이라
+ * 빈 홈 그대로 둔다(골든셋의 'blank' 기대값 유지).
+ */
+export function wantsStart(hash: string): boolean {
+  return !/[#&][sg]=/.test(hash)
 }
 
 /** 데모를 돌릴까: 첫 방문(키 없음) + reduced-motion 아님 + 빈 캔버스(링크로 연 장면이 아님). */
@@ -69,6 +140,7 @@ export function shouldDemo(o: { seen: boolean; reducedMotion: boolean; restored:
 
 export type Entry =
   | { kind: 'blank' }
+  | { kind: 'start' } // 해시 없음 → 첫 장면(START_RECTS)을 올렸다. 헤드라인은 빈 홈과 같다
   | { kind: 'opening' } // 해시에 장면 링크가 있고 아직 불러오는 중
   | { kind: 'scene'; id: string; title: string; creatorName: string | null; remixCount: number }
   | { kind: 'link' }

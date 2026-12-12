@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PRESETS } from '@/lib/sand/materials'
-import { sceneIdFromHash } from '@/lib/sand/urlState'
+import { URL_BUDGET, encodeScene, sceneIdFromHash } from '@/lib/sand/urlState'
 import type { Stratum } from '@/lib/strata'
 import atlas from '../../../public/ui-next/posters/atlas.json'
 import { HomePour } from './HomePour'
@@ -12,6 +12,7 @@ import {
   DEFAULT_BRUSH,
   DEMO_MS,
   HEADLINE,
+  HOME_START,
   PALE,
   STRIP_FRAMES,
   STRIP_MS,
@@ -25,7 +26,9 @@ import {
   rovingStop,
   shouldDemo,
   shouldPour,
+  startCells,
   strataBand,
+  wantsStart,
   warmList,
   tabOf,
 } from './model'
@@ -197,5 +200,74 @@ describe('P11 재료·도크 툴바 키보드(로빙)', () => {
     expect(btns).toHaveLength(5)
     expect(btns.filter((b) => b.includes('tabindex="0"'))).toHaveLength(1)
     expect(btns[0]).toContain('tabindex="0"')
+  })
+})
+
+describe('#426 첫 장면(빈 유리 0) — #423에서 첫 장면만 분리', () => {
+  it('해시에 장면 키가 없을 때만 — 공유 링크·형식이 틀린 링크는 첫 장면을 올리지 않는다(골든셋 blank·링크 장면 그대로)', () => {
+    expect(wantsStart('')).toBe(true)
+    expect(wantsStart('#about')).toBe(true)
+    expect(wantsStart('#s=AbC123')).toBe(false)
+    expect(wantsStart('#ref=x&s=AbC123')).toBe(false)
+    expect(wantsStart('#g=AAAA')).toBe(false)
+    expect(wantsStart('#x=1&g=AAAA')).toBe(false)
+    expect(wantsStart('#s=abc12')).toBe(false)
+    expect(wantsStart('#g=!!!!')).toBe(false)
+  })
+  it('헤드라인은 빈 홈과 같다(시작 소품이라 공유 장면 문구 0)', () => {
+    expect(entryHeadline({ kind: 'start' })).toEqual(entryHeadline({ kind: 'blank' }))
+  })
+  const W = 1200
+  const H = 600
+  const index = (slug: string) => PRESETS.findIndex((m) => m.slug === slug)
+  const cells = startCells(W, H, index)
+  const at = (c: Uint32Array, x: number, y: number) => PRESETS[c[y * W + x]].slug
+  it('유리의 10% 넘게 차 있고, 고르는 관(물)이 장면 속 재료와 반응한다', () => {
+    expect(cells).toHaveLength(W * H)
+    const slugs = new Set<string>()
+    let filled = 0
+    for (const c of cells) {
+      const s = PRESETS[c].slug
+      if (s !== 'empty') {
+        filled++
+        slugs.add(s)
+      }
+    }
+    expect(filled / (W * H)).toBeGreaterThan(0.1)
+    expect([...slugs].sort()).toEqual(['lava', 'stone', 'water'])
+    const tube = PRESETS.find((m) => m.slug === HOME_START.tube)!
+    expect(tube.reactions.some((x) => slugs.has(x.with))).toBe(true)
+  })
+  it('공유 링크 예산: 장면만으로 예산의 5% 이하', async () => {
+    const data = await encodeScene(cells, W, H)
+    expect(data.length).toBeLessThanOrEqual(URL_BUDGET * 0.05)
+  })
+  it('첫 장면 위에 한 획(물, 큰 붓 r=18, 유리를 가로지르는 지그재그) 그린 뒤 #g= 링크 ≤ 6000자', async () => {
+    const c = cells.slice()
+    const water = index('water')
+    const r = 18
+    for (let i = 0; i <= 400; i++) {
+      const x = Math.round(80 + (1040 * i) / 400)
+      const y = Math.round(300 + 220 * Math.sin(i / 25))
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          const px = x + dx
+          const py = y + dy
+          if (dx * dx + dy * dy <= r * r && px >= 0 && px < W && py >= 0 && py < H && at(c, px, py) === 'empty') c[py * W + px] = water
+        }
+    }
+    const url = `https://sandlab.app/#g=${await encodeScene(c, W, H)}`
+    expect(url.length).toBeLessThanOrEqual(URL_BUDGET)
+  })
+  it('데모 붓 자리(HOME_START.demo)는 격자 안이고, 바로 아래(60칸 안)에 용암이 있다 — 첫 1초 안에 증기·돌', () => {
+    for (let t = 0; t < DEMO_MS; t += 50) {
+      const b = demoBrush(t, W, H, HOME_START.demo)!
+      expect(b.x - b.r).toBeGreaterThanOrEqual(0)
+      expect(b.x + b.r).toBeLessThan(W)
+      let y = b.y
+      while (y < H && at(cells, b.x, y) === 'empty') y++
+      expect(at(cells, b.x, y), `x=${b.x}`).toBe('lava')
+      expect(y - b.y).toBeLessThanOrEqual(60)
+    }
   })
 })
