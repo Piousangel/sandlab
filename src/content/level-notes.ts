@@ -230,17 +230,17 @@ export const LEVEL_NOTES: Record<string, LevelNote> = {
     },
   },
   '2-8': {
-    setup: 'A tall tank fills under the spout. Two drains leave its floor and meet in a short shaft, a corridor runs right to a well, and the well is shut by a thick stone plug with a gated pool of acid beside it. A skull pot waits at the end of the corridor for any water that backs up.',
-    principle: 'This room combines two earlier lessons: ice blocks water, and acid only eats stone while no water touches it. The acid needs several seconds on the plug, and water reaches the well in about two. One block of ice can turn the whole tank into a clock, but only where everything that drains the tank passes through. In our solver runs, random two-move plans cleared 0.5% of the time, a set of first-guess plans written by a tester who had not seen the solution cleared 1 in 15, and no single move ever clears.',
+    setup: 'A tall tank fills under the spout, and water draining from its floor runs along a corridor to a well on the right. The well is shut by a thick stone plug with a gated pool of acid beside it. A skull pot waits at the end of the corridor for any water that backs up.',
+    principle: 'This room combines two earlier lessons: ice blocks water, and acid only eats stone while no water touches it. The acid needs several seconds on the plug, and water from the tank reaches the well in about two. Watching the water during the first seconds of a run shows how it gets there. In our solver runs, random two-move plans cleared 0.5% of the time, a set of first-guess plans written by a tester who had not seen the solution cleared 1 in 15, and no single move ever clears.',
     stuck: [
       'You tapped the gate at once and the acid turned to steam halfway through the plug: water from the tank arrived first. Watch the corridor in the first two seconds of the run to see where it comes from.',
-      'You sealed the well mouth to protect the acid: the acid finishes, but the water has nowhere to go, backs up the corridor and reaches the skull pot. Keep the well open and slow the water higher up.',
+      'You sealed the well mouth to protect the acid: the water has nowhere to go, backs up the corridor and reaches the skull pot in about four seconds, before the acid is through the plug. Keep the well open and slow the water higher up.',
       'You plugged the big hole under the tank and the acid still washed away: the tank has a second, narrow drain on the left. Follow both drains down to where they join.',
     ],
     design: {
-      trap: 'The big hole under the tank is the obvious drain, and a single block of ice looks made for it, so most first plans plug that hole. Sealing the well mouth to keep the acid dry feels just as safe.',
+      trap: 'The big hole under the tank is the obvious drain, and a single block of ice looks made for it, so most first plans plug that hole. Sealing the well mouth to keep the acid dry feels just as safe. Both treat the ice as a cork, but here it works as a timer: one block can hold back the whole tank only at a point that every drain passes through, so the acid gets its seconds on dry stone while the water waits upstairs.',
       failSite: 'Watch the skull pot at the end of the corridor. A wrong seal either lets water reach the acid before the plug gives way or backs the water up the corridor, and the run ends as soon as water pools in the skull pot, less than nine seconds after Run.',
-      rule: 'Ice here is a timer rather than a cork. The question is whether you can hold back the whole tank at a point that every drain passes through, so the acid gets its seconds on dry stone while the water waits upstairs.',
+      rule: 'Rain Check puts the questions from Cold Plug and Dry Well into one room: which way the water goes, and when it gets there. It checks whether you can follow the water from the tank to the acid and judge its timing before you spend your one block of ice.',
       numbers: [
         { stat: 'random', text: 'Random two-move plans almost never work here: 1 of the 195 the solver tried cleared.' },
         { stat: 'shorter', text: 'Par is two moves. The solver tried all 450 one-move plans and 0 cleared, so neither the ice nor the gate does the job alone.' },

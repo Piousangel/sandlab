@@ -298,14 +298,14 @@ export const W2_GUIDES: LevelGuide[] = [
         heading: 'Answer first',
         paragraphs: [
           'The spout pours into a tall tank. Its floor has two ways out: a wide hole in the middle and a narrow gap on the left, and the two meet in one short shaft before a corridor carries the water right to the well. The well is shut by a thick stone plug, and a small pool of acid waits behind a gate beside it. Put your ice in that shared shaft, below the point where the narrow gap joins, and tap the gate within the first three seconds. The tank then has to fill to the top before water spills over the right-hand side and falls into the well. By then the acid has eaten through the plug and the water drops straight into the pot. Our run finished in 11.37 seconds.',
-          'Rain Check closes out the second world as its first room marked Think. It asks you to combine two lessons you already have: ice blocks water (Cold Plug) and water kills acid (Dry Well).',
+          'Rain Check is the first room in the second world that keeps its hint locked until you have failed twice. It asks you to combine two lessons you already have: ice blocks water (Cold Plug) and water kills acid (Dry Well).',
         ],
       },
       {
         heading: 'Why the first ideas fail',
         paragraphs: [
           'Tapping the gate straight away looks right, because acid needs a head start. Without ice, water reaches the well 2.1 to 2.3 seconds after Run, while the acid needs 4.5 to 6.1 seconds to get through the plug. Across sixteen random seeds the acid never made it; the leftover water then backs up the corridor into the skull pot.',
-          'Sealing the mouth of the well to protect the acid does protect it, and the plug melts, but the water now has no way down. It backs up and reaches the skull pot in under four seconds. Plugging only the wide hole under the tank is the most common near miss: the narrow gap on the left still drains the tank, so water arrives almost as early and the acid turns to steam. Blocking the overflow on the right does nothing for the acid at all.',
+          'Sealing the mouth of the well keeps the water off the acid, but the water now has no way down. It backs up the corridor and reaches the skull pot in about four seconds on every seed we tried, while part of the stone plug is still standing. Plugging only the wide hole under the tank is the most common near miss: the narrow gap on the left still drains the tank, so water arrives almost as early and the acid turns to steam. Blocking the overflow on the right does nothing for the acid at all.',
         ],
       },
       {
