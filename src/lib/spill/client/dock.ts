@@ -25,6 +25,11 @@ export interface DockRow {
    * 예전에는 progress > 0이면 'hit'이라 2-8 정답 클리어 중에도 해골이 맞은 것처럼 보였다.
    */
   skull?: SkullState
+  /**
+   * 칩에 보이는 수치(#227 PR2, D-1203-09) — 해골 칩도 낱말('safe'·'hit') 대신 '32/32'처럼 수치로. value(접근 이름·하네스 계약)는 그대로.
+   * 없으면 value를 보인다(옛 호출).
+   */
+  num?: string
 }
 
 export type SkullState = 'safe' | 'warn' | 'hit'
@@ -92,7 +97,7 @@ export function dockRows(s: PlayState, def: LevelDef): DockRow[] {
     const x = goalX(t)
     if (t.kind === 'bad') {
       const skull = skullState(progress, need, v?.latched)
-      return { kind: 'bad', label: names[k], value: skull === 'warn' ? `${progress}/${need}` : skull, frac, done: false, x, skull }
+      return { kind: 'bad', label: names[k], value: skull === 'warn' ? `${progress}/${need}` : skull, num: `${Math.min(progress, need)}/${need}`, frac, done: false, x, skull }
     }
     const value = t.kind === 'protect' ? `${(Math.min(progress, need) / 60).toFixed(1)}/${(need / 60).toFixed(1)}s` : `${Math.min(progress, need)}/${need}`
     const label = t.kind === 'fill' ? `${names[k]} · ${t.mat ?? ''}` : names[k]

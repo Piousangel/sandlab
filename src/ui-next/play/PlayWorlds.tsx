@@ -358,6 +358,7 @@ function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolea
             width={160}
             height={240}
             alt=""
+            aria-hidden="true"
             loading={eager ? 'eager' : 'lazy'}
             decoding="async"
             draggable={false}

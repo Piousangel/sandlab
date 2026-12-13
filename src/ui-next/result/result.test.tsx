@@ -11,6 +11,8 @@ import {
   MIN_STANDING_SAMPLE, PNG_BUDGET, SHARE_FORMATS, caption, officialNote, practiceLabel, shareFileName, shareLayout, shareRoute, standingLine,
   type ShareFormat,
   revealPlan,
+  REWARD_MAX_MS,
+  STAR_GAP_MAX,
 } from './model'
 import { SpillResult, recordStat } from './SpillResult'
 import type { SpillResultProps } from '../shell/spillTypes'
@@ -218,17 +220,21 @@ describe('금지 규칙 린트', () => {
 vi.mock('@/lib/sand/gallery', () => ({ trackEvent: () => {} }))
 
 describe('결과 시트 등장 순서 (카드 #155)', () => {
-  it('별 글자(3 of 3 stars)는 세 번째 별이 튄 뒤에, 첫 별은 캡션 카드가 올라온 뒤에', () => {
-    const r = revealPlan(250)
+  it('별은 하나씩 찍히고(간격 > 0), 판 등장부터 마지막 별이 자리 잡을 때까지 ≤ 900ms(#227 PR3, D-1203-09)', () => {
+    const r = revealPlan(250) // fx.ts starGapMs(렌더 동결) — 여기서 상한 200으로 줄인다
     expect(r.starAt).toHaveLength(3)
     expect(r.starAt[0]).toBeGreaterThanOrEqual(r.sideAt + r.sideMs)
-    expect(r.starAt[1] - r.starAt[0]).toBe(250)
+    expect(r.starAt[1] - r.starAt[0]).toBe(STAR_GAP_MAX)
+    expect(r.starAt[2] - r.starAt[1]).toBeGreaterThan(0)
     expect(r.labelAt).toBeGreaterThanOrEqual(r.starAt[2] + r.popMs)
+    expect(r.labelAt).toBeLessThanOrEqual(REWARD_MAX_MS)
+    expect(revealPlan(120).starAt[1] - revealPlan(120).starAt[0]).toBe(120)
   })
-  it('순차 공개 중이면 첫 그림에 별 글자가 숨어 있고(data-on 없음), 즉시 공개면 보인다', () => {
+  it("'N of 3 stars' 줄 없음 · 별 3개 알갱이는 마지막 별 뒤에(순차) / 즉시 공개면 처음부터", () => {
     const seq = renderToStaticMarkup(<SpillResult {...base} starGapMs={250} />)
-    expect(seq).toMatch(/class="sl-rs-starsl"(?![^>]*data-on)/)
+    expect(seq).not.toContain('sl-rs-starsl')
+    expect(seq).toMatch(/class="sl-rs-plate"(?![^>]*data-done)/)
     const now = renderToStaticMarkup(<SpillResult {...base} />)
-    expect(now).toMatch(/class="sl-rs-starsl"[^>]*data-on="1"/)
+    expect(now).toMatch(/class="sl-rs-plate"[^>]*data-done="1"/)
   })
 })

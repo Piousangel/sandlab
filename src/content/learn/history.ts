@@ -9,7 +9,7 @@ export const history: Article = {
     'Traces the genre from a Java applet on a Japanese blog in 2005 through Powder Game, The Powder Toy, Sandspiel and Noita, with dates and quotes taken from the original posts and archives. It ends with what Sandlab copied from each of them, like the voted gallery and sharing without accounts, and where it chose differently.',
   cover: { src: '/ui-next/wall/rIxeixvTdzg.webp', alt: 'A brown tree of branching wood lines grown from a single root, a scene from the Sandlab gallery', width: 640, height: 320 },
   published: '2026-10-09',
-  updated: '2026-10-09',
+  updated: '2026-12-04',
   sections: [
     {
       heading: 'A Java applet on a Japanese blog (2005–2006)',
@@ -18,6 +18,17 @@ export const history: Article = {
         'The applet spread through link sites. An archived overview on fallingsandgame.com describes "Falling Sand Game", also called "Hell of Sand", as an applet "first found on the Dofi Blog, later enlarged and rehosted by Chirag Mehta and then again by Falling Sand Game", with sand, water, salt and oil as its four main particles and the slug (namekuji) kept as an option. Wikipedia credits this rehosted version with turning the applet into a trend and giving the genre its name.',
         'By February 2006 there was a desktop version. Joystiq reported that Owen Piette had written wxSand from scratch as a standalone program, with a larger sandbox and without the fire tool, which he felt broke the calm of the thing. Wikipedia lists it as the first standalone falling-sand game.',
         'The core mechanism has barely changed since. The screen is a grid; each cell holds one material; on every step each cell follows a short local rule. Petri Purho, years later, summarised it for Noita: liquid pixels "first check if they can go down. If not, they check left and right." Compare densities before swapping and oil floats on water.',
+        'The timeline below collects the dates used in this article. The first five milestones on it, from the applet to The Powder Toy, fall within about three years.',
+      ],
+      figures: [
+        {
+          src: '/learn/history-of-falling-sand-games/timeline.svg',
+          alt: 'Timeline from 2005 to 2025: World of Sand, wxSand, Powder Game and its upload board, The Powder Toy, Sandspiel, Noita, Sandboxels, Sandspiel Studio, a WebGPU engine and two Steam releases.',
+          caption:
+            'Dates from the sources listed at the end of this article. Orange entries are ways to share scenes with other players; blue entries are releases or platform changes.',
+          width: 640,
+          height: 470,
+        },
       ],
     },
     {
@@ -56,6 +67,17 @@ export const history: Article = {
       paragraphs: [
         'The browser is again where most falling-sand games are played. Powder Game runs in HTML5. Sandboxels, by the R74n collective, was first released on 15 December 2021 and is written in plain HTML5 and JavaScript with no engine; its press kit says it has over 500 materials and that its YouTube and TikTok clips have drawn millions of views. It came to Steam on 16 May 2025 for under a dollar, while staying free in the browser.',
         'The newer change is where the simulation runs. The classic update loop scans the grid in order, and each cell may depend on what the previous cell just did, which is fine on a CPU and awkward on a GPU, where thousands of cells must be decided at once. WebGPU, which gives web pages general-purpose compute shaders, has led to several experiments; one, "A falling sand engine using WebGPU", was posted to Show HN in May 2023. To run in parallel, these engines need rules where each cell or small group of cells can be resolved independently in the same step.',
+        'The figure compares the three approaches that appear in this history: a single scan, chunks updated in four checkered passes, and small blocks that are all resolved at once.',
+      ],
+      figures: [
+        {
+          src: '/learn/history-of-falling-sand-games/update-orders.svg',
+          alt: 'Three small grids: cells numbered one by one from the bottom row, chunks labelled 1 to 4 in a checker pattern, and 2 by 2 blocks with a second set offset by one cell.',
+          caption:
+            'Schematic only. Left: a classic CPU loop, where each cell sees the moves made before it. Middle: Noita\'s four checkered passes over 64 × 64 chunks. Right: Sandlab\'s Margolus blocks, whose grid alternates between two positions.',
+          width: 640,
+          height: 344,
+        },
       ],
     },
     {

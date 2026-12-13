@@ -16,6 +16,7 @@ import { LEVEL_NOTES, levelNoteFor } from '@/content/level-notes'
 import { CoachGateContext } from '@/lib/spill/client/coachGate'
 import { PlayWorlds } from './PlayWorlds'
 import type { LevelAsideProps, PlayGalleryLevel } from '../shell/playTypes'
+import { imgsWithoutAlt } from '../../../scripts/check-live.mjs'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const levels: PlayGalleryLevel[] = ordered(LEVELS).map((l) => ({ id: l.id, world: l.world, name: l.name, line: 'x', guide: true }))
@@ -94,6 +95,15 @@ describe('PlayWorlds 정적 HTML(기록 없음 상태)', () => {
     expect(html.match(/<img /g)?.length).toBe(levels.length + 1)
     expect(html).toContain('width="160"')
     expect(html).not.toContain('<canvas')
+  })
+  it('썸네일 img는 장식(빈 alt + aria-hidden) — check:live 빈 alt 0, 이름은 부모 링크·버튼 aria-label이 준다(#286 조건 4)', () => {
+    // 라이브 /play 서버 HTML과 같은 판정 함수로 센다(장식 = 자기·조상 aria-hidden="true" 또는 role presentation/none)
+    expect(imgsWithoutAlt(html)).toEqual([])
+    const imgs = html.match(/<img [^>]*>/g) ?? []
+    expect(imgs.length).toBe(levels.length + 1)
+    for (const t of imgs) expect(t).toContain('alt=""') // 서술형 alt를 넣지 않는다(aria-label과 중복 낭독)
+    const cells = galleryWorlds(levels, () => 0).flatMap((w) => w.cells)
+    for (const c of cells) expect(html).toContain(`aria-label="${c.id} ${c.name}, `)
   })
   it('곧 공개 칸은 링크·이미지 없이 lock + Soon', () => {
     expect(html).toContain('coming soon')

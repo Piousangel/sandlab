@@ -1,5 +1,6 @@
 /**
  * 첫 프레임 시각 경고(#263, D-1203-14) — PASS/FAIL이 아니라 경고만(판정·exit 불변). 렌더는 동결이지만 판 구성은 아니다.
+ * 예외(#339, D-1210-02): 새 후보 전용 `--fail-visual`이면 빈 흙 덩어리 >25%만 FAIL(exit 1). 플래그가 없으면 위와 같다.
  *  - 어두운 면적: 썸네일 PNG(`public/ui-next/levels/<id>.png`, 시작 보드 160×240) 픽셀 중 CIE L* < 20 비율 ≤ 55%
  *  - 빈 흙 덩어리: 시작 격자에서 빈 칸(empty — v2 렌더에서 갈색 흙빛 배경 #382823→#261A19로 칠해지는 면)의 가장 큰
  *    4-연결 덩어리 ≤ 보드 25%. 썸네일 픽셀 = 격자 셀 1:1이라 덩어리는 색 분류 대신 같은 지도(parseLevel)에서 센다
@@ -105,11 +106,27 @@ export function largestBlob(mask: Uint8Array, w: number, h: number): number {
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`
 
+export interface Grid {
+  mat: ArrayLike<number>
+  w: number
+  h: number
+  empty: number
+  dirt: number
+}
+
+/** 빈 칸 최대 4-연결 덩어리와 25% 기준(경계 25%는 통과) — 시각 행과 후보 기록(tally)이 같은 판정을 쓴다 */
+export function gridCheck(grid: Grid): { cells: number; total: number; pass: boolean } {
+  const cells = largestBlob(Uint8Array.from(grid.mat, (m) => (m === grid.empty ? 1 : 0)), grid.w, grid.h)
+  const total = grid.w * grid.h
+  return { cells, total, pass: !(cells / total > DIRT_BLOB_MAX + 1e-12) }
+}
+
 /**
- * 시각 경고 행 — 넘으면 WARN, 아니면 INFO. FAIL은 내지 않는다(overall·exit 불변).
+ * 시각 경고 행 — 넘으면 WARN, 아니면 INFO. 플래그 없이는 FAIL을 내지 않는다(overall·exit 불변).
  * img: 썸네일 PNG(없으면 null), grid: 시작 격자 재료(w×h, 썸네일과 같은 크기), empty·dirt: 재료 번호.
+ * failVisual(#339, D-1210-02 — 새 후보 전용 `--fail-visual`): 빈 칸 덩어리 행만 >25%면 FAIL, 아니면 PASS. L*<20 행은 그대로 경고만.
  */
-export function visualRows(img: Rgb | null, grid: { mat: ArrayLike<number>; w: number; h: number; empty: number; dirt: number } | null, src: string): GateRow[] {
+export function visualRows(img: Rgb | null, grid: Grid | null, src: string, opts: { failVisual?: boolean } = {}): GateRow[] {
   const L = '첫 프레임 시각(경고)'
   const need = `≤${Math.round(DARK_MAX * 100)}% (D-1203-14, 경고만)`
   const rows: GateRow[] = []
@@ -120,10 +137,16 @@ export function visualRows(img: Rgb | null, grid: { mat: ArrayLike<number>; w: n
   }
   if (grid) {
     const blob = (id: number) => largestBlob(Uint8Array.from(grid.mat, (m) => (m === id ? 1 : 0)), grid.w, grid.h)
-    const n = grid.w * grid.h
-    const b = blob(grid.empty)
+    const { cells: b, total: n, pass } = gridCheck(grid)
     const share = b / n
-    rows.push({ layer: L, item: '빈 흙 최대 덩어리', need: `≤ 보드 ${Math.round(DIRT_BLOB_MAX * 100)}% (빈 칸 4-연결, 경고만)`, got: `${pct(share)} = ${b}/${n}셀 (참고: 흙 재료 최대 ${pct(blob(grid.dirt) / n)})`, verdict: share > DIRT_BLOB_MAX + 1e-12 ? 'WARN' : 'INFO' })
+    const fv = !!opts.failVisual
+    rows.push({
+      layer: fv ? '첫 프레임 시각(새 후보)' : L,
+      item: '빈 흙 최대 덩어리',
+      need: `≤ 보드 ${Math.round(DIRT_BLOB_MAX * 100)}% (빈 칸 4-연결, ${fv ? '새 후보 탈락 --fail-visual, D-1210-02' : '경고만'})`,
+      got: `${pct(share)} = ${b}/${n}셀 (참고: 흙 재료 최대 ${pct(blob(grid.dirt) / n)})`,
+      verdict: pass ? (fv ? 'PASS' : 'INFO') : fv ? 'FAIL' : 'WARN',
+    })
   }
   return rows
 }

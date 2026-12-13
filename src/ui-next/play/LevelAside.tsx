@@ -43,7 +43,8 @@ export function LevelAside(p: LevelAsideProps & { readOnly?: boolean }) {
       {p.notes && (
         <>
           <h2>Notes on {p.id} {p.name}</h2>
-          <p>{p.notes.setup}</p>
+          {/* 데스크톱 사이드바 맨 위에 보이는 그 판 Notes 첫 문단(D-1203-11 ③ — 화면 순서만 CSS order, DOM 그대로) */}
+          <p className="sl-la-lead">{p.notes.setup}</p>
           <p>{p.notes.principle}</p>
           {p.notes.design && (
             <>

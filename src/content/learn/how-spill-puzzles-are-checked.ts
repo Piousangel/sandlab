@@ -9,7 +9,7 @@ export const howSpillPuzzlesAreChecked: Article = {
     'Explains the thirteen checks a Spill level must pass before it ships: the designer\'s solution under sixteen seeds, moves nudged by one tile, taps shifted in time, and a search for any shorter answer. It also says plainly what the solver cannot judge, such as whether a level is interesting.',
   cover: { src: '/ui-next/levels/2-6.png', alt: 'The starting board of Spill level 2-6 Acid Test: a dark basin over a row of narrow sealed holes', width: 160, height: 240 },
   published: '2026-12-02',
-  updated: '2026-12-02',
+  updated: '2026-12-04',
   sections: [
     {
       heading: 'Why a physics puzzle needs a proof',
@@ -29,7 +29,18 @@ export const howSpillPuzzlesAreChecked: Article = {
     {
       heading: 'The thirteen checks',
       paragraphs: [
-        'These are the check names and thresholds, exactly as they appear in src/lib/spill/verify/verify.ts:',
+        'The thirteen checks answer four questions: does the designer\'s plan work, is there a shorter answer, can an imprecise hand still clear it, and is the Par time honest. The figure groups them that way.',
+        'Below the figure are the check names and thresholds, exactly as they appear in src/lib/spill/verify/verify.ts:',
+      ],
+      figures: [
+        {
+          src: '/learn/how-spill-puzzles-are-checked/check-groups.svg',
+          alt: 'The 13 verifier checks in four groups: designer plan works, no shorter answer, tolerant of clumsy hands, and an honest Par time, each with its threshold.',
+          caption:
+            'Check names and thresholds are imported from src/lib/spill/verify/verify.ts when the figure is drawn. A single failing check fails the build.',
+          width: 640,
+          height: 530,
+        },
       ],
       code: `export const CHECK_IDS = [
   'dev-clears', 'dev-12s', 'par', 'idle-fails', 'salts-16', 'trigger-jitter', 'neighbor-60', 'timing-window', 'human-pace', 'gate-window', 'solver', 'par1-slow', 'gem-bypass',
@@ -58,6 +69,17 @@ export const SOLVER_LIMIT = 5000`,
         'A puzzle that needs a pixel-perfect drag is unfair on a phone. neighbor-60 takes every placed move in the dev solution and shifts it one tile, four cells, in each of eight directions. At least 60 percent of the shifted plans that are still legal must clear. Most levels clear all of them: 1-1 clears 8 of 8 and 1-4 clears 16 of 16. 1-3 Two Pots clears 11 of 13. The tightest today is 2-3 Plank Bridge at 2 of 3, which is 67 percent and still passes.',
         'Gate taps get the same treatment in time. trigger-jitter moves each tap ten ticks earlier and later, one tick at a time, and every one of those 21 runs must clear. timing-window then widens the scan up to 90 ticks either way and measures the continuous window in which the tap still works. It must be at least 42 ticks, 0.7 seconds. In 1-5 Gatekeeper the tap works anywhere from tick 89 to beyond tick 190. In 1-7 Two Taps, the first gate is the tight one at 0.93 seconds.',
         'human-pace adds reaction time. The first tap must come at least 30 ticks after Run and later taps at least 20 ticks apart. The script also delays every tap by 45 ticks, about three quarters of a second, and the level must still clear. A designer can also declare the window in which a gate is meant to be tapped, and gate-window samples about 40 points across it to check that every one of them clears.',
+        'The sketch below puts the space and time checks side by side. It is generic on purpose: it shows the rule applied to any move and any tap, not where a real level wants them.',
+      ],
+      figures: [
+        {
+          src: '/learn/how-spill-puzzles-are-checked/hand-tolerance.svg',
+          alt: 'Sketch of the hand checks: a placed move shifted one tile in eight directions, and a gate tap with a ten-tick jitter band, a ninety-tick scan with a 42-tick window and a 45-tick delay.',
+          caption:
+            'Thresholds from verify.ts: 60 percent of legal one-tile shifts, every tick within ±10, a continuous window of at least 42 ticks inside a ±90 scan, and taps delayed by 45 ticks. Not drawn from any real level.',
+          width: 640,
+          height: 318,
+        },
       ],
     },
     {

@@ -27,6 +27,7 @@ import { describeLevel, goalBrief, verbBrief } from '@/lib/spill/client/describe
 import { plateView } from '@/lib/spill/client/plate'
 import { trackEvent } from '@/lib/sand/gallery'
 import { failEvent, firstCluster, stuckEventFor } from '@/lib/spill/client/stuck'
+import { clearEvent, hintShownEvent, watchStartEvent } from '@/lib/spill/client/exposure'
 import { CAUSE_CODES, observeFail, type CauseLine } from '@/lib/spill/client/cause'
 import { coachView, hintStages } from '@/lib/spill/client/coach'
 import { CoachGateContext } from '@/lib/spill/client/coachGate'
@@ -179,6 +180,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   // 관찰 이벤트 play_first_move(#215): 착지(puzzle_land) 시각 → 이 페이지의 첫 수까지 ms. 페이지당 1회(관문 아님, 경보 분모 = puzzle_land)
   const landAtRef = useRef<number | null>(null)
   const firstMoveRef = useRef(false)
+  // #301: intro 자동 힌트 노출(hint_shown) 페이지당 1회
+  const hintShownRef = useRef(false)
   modeRef.current = mode
   selectedRef.current = selected
   layoutRef.current = layout
@@ -288,7 +291,9 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
             outcome = o
             setBest(starCount(o.record.stars))
             void postClear(level.id, { pid: getPid(), moves: r.moves, ticks: r.ticks, lh: ctl.lh })
-            trackEvent('challenge_clear', level.id, r.ticks)
+            // #301: x = [moves, par 수] — Par 달성(수)의 분모. value(ticks)는 그대로
+            const ce = clearEvent(level, r)
+            trackEvent(ce.event, ce.ref, ce.value, ce.x)
             if (modeRef.current === 'play') daily = onCleared?.({ stars: starCount(starMask(st)), moves: r.moves, ticks: r.ticks, mask: starMask(st) }) ?? null
           }
           if (modeRef.current === 'autoplay') document.body.dataset.autoplay = autoplayMark(r, level)
@@ -627,6 +632,10 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   }
 
   const watch = () => {
+    if (modeRef.current === 'play') {
+      const w = watchStartEvent(level, ctl.getState().fails)
+      trackEvent(w.event, w.ref, w.value)
+    }
     setMode('watch')
     modeRef.current = 'watch'
     startWatch(ctl)
@@ -646,6 +655,12 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const hintText = coach.hintText
   const message = toastText ?? failText ?? hintText ?? (mode === 'autoplay' || mode === 'watch' ? 'Solution replay' : null)
   const canWatch = coach.canWatch
+  // #301: intro 판 자동 힌트가 처음 보일 때 hint_shown 1회(관찰만 — 화면·문구 그대로). pull 판은 hint_open이 센다
+  useEffect(() => {
+    if (mode !== 'play') return
+    const h = hintShownEvent(level, coach, s.fails, hintShownRef)
+    if (h) trackEvent(h.event, h.ref, h.value)
+  }, [mode, level, coach.pull, hintText, s.fails])
   // Hint 버튼(#216): 준비 화면·실패 화면 모두(coach.ts setup || failed) — 토스트가 잠깐 뜰 때만 숨긴다
   const hintBtn = coach.hintButton && !toastText && mode === 'play' ? coach.hintButton : null
   // 보드 아래 종이 판 두 줄(#215·#216, D-1203-03 상태 표): 실패 = 원인 사실 + 관찰 지시, Retry 뒤 = 'Last run:' + 힌트/동사
@@ -737,7 +752,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           goals={dockRows(s, level).map((r, k) => (dryRows.includes(k) ? { ...r, dry: true } : r))}
           gems={{ got: gemGot, total: gemTotal }}
           stars={{ phase: s.phase, gemsGot: gemGot, gemTotal, moves: s.moves, ticks: s.tick, par: s.par ?? null }}
-          progress={showMovesFor(level.id) ? { moves: s.moves, par: s.par, over: parts.movesOver || parts.timeOver } : null}
+          // Par 숫자는 진행 줄 한 곳(#227 PR2 — HUD Par 칩 삭제). 수를 숨기는 판(1-1·1-2)도 Par는 보인다(moves만 null)
+          progress={{ moves: showMovesFor(level.id) ? s.moves : null, par: s.par, over: parts.movesOver || parts.timeOver }}
           message={message ? { text: message, tone: failText && message === failText ? 'fail' : 'info' } : null}
           plate={plate}
           // 헤더 Solution(#187 ①): 문 수치는 그대로(coach.ts) — 토스트가 잠깐 뜰 때 헤더 버튼이 깜박이지 않게 hintText 기준
@@ -790,7 +806,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
               <ul>
                 <li>Clear the level</li>
                 <li>{gemTotal ? `Collect ${gemTotal === 1 ? 'the gem' : `all ${gemTotal} gems`}` : 'Gems (none in this level)'}</li>
-                <li>{desc.par ?? 'No par for this level'}</li>
+                {/* Par 숫자는 진행 줄·레벨 카드 한 곳(#227 PR3, D-1203-07 '사이드바 Stars의 Par 숫자는 지운다') */}
+                <li>{desc.par ? `Beat par on ${level.name} for the third star` : 'No par for this level'}</li>
               </ul>
               {/* 자리 예약(#224 ui-e2e 단언 7): 첫 클리어 때 이 줄이 생기며 아래 노트 전체가 33px 밀렸다(1366·1440 layout-shift 0.003) */}
               <p style={{ margin: '10px 0 0', minHeight: '1.6em' }} aria-hidden={best > 0 ? undefined : true}>
