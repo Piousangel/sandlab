@@ -338,13 +338,13 @@ export const W2_GUIDES: LevelGuide[] = [
         heading: 'Answer first',
         paragraphs: [
           'A wide tub sits under the tap at the top of the room. Only when the tub is full does water spill over its upper left lip and fall down a long shaft onto a stone plug. On the right, a tank of acid sits behind a gate, and the corridor out of that gate has two holes in its floor: a shallow notch next to the gate and a deep, blind pit nearer the shaft. Put your ice in the deep pit, a little below its mouth, and open the gate early. The acid now runs past the sealed pit and down onto the plug, eats through it in about two to three seconds, and the water that comes later drops through the open hole to fill the pot. The fastest clean run we recorded took 11.3 seconds.',
-          'Low Door is the second room in this world marked Think. It reuses things you already know: acid eats stone (Acid Test), water kills acid (Dry Well), and ice stops a liquid (Cold Plug). What is new is turning the last rule around and asking where the acid itself will flow.',
+          'Low Door is the second room in this world that holds back its first hint until your second failed attempt. It reuses things you already know: acid eats stone (Acid Test), water kills acid (Dry Well), and ice stops a liquid (Cold Plug). What is new is turning the last rule around and asking where the acid itself will flow.',
         ],
       },
       {
         heading: 'Why the first ideas fail',
         paragraphs: [
-          'After the last two rooms the natural move is to guard the acid from the water: lay the ice over the plug, or across the shaft. The acid never gets there to need guarding. With the gate open and no ice in the pit, the whole tank drains into that pit, the plug stays whole, and the falling water piles up and spills into the small skull pot beside the shaft. Across sixteen random seeds this ended the run between 7.0 and 8.5 seconds after Run.',
+          'After the last two rooms the natural move is to guard the acid from the water: lay the ice over the plug, or across the shaft. The acid never gets there to need guarding. With the gate open and no ice in the pit, more than half of the tank drains into that pit, the plug stays whole, and the falling water piles up and spills into the small skull pot beside the shaft. Across sixteen random seeds this ended the run between 7.0 and 8.5 seconds after Run.',
           'If you already suspect the acid will drain, the closest hole is the tempting one: the notch right at the gate. It holds only a thin layer of the tank. The rest of the acid carries on to the deep pit and disappears there just the same. Opening the gate with no ice at all fails for the same reason, at every tap time we tried.',
         ],
       },
@@ -358,7 +358,7 @@ export const W2_GUIDES: LevelGuide[] = [
       {
         heading: 'Numbers from the simulator',
         paragraphs: [
-          'No single move clears: all 358 one-move plans fail, so the gate alone and the ice alone are both dead ends. Two random moves cleared 1 time in 354. Fifteen opening plans from a fresh player, someone shown only the start screen and the rules, produced one clear.',
+          'No single move clears: all 358 one-move plans fail, so the gate alone and the ice alone are both dead ends. Two random moves cleared 1 time in 354. Thirty-four opening plans, written in two fresh test sessions that saw only a phone-sized capture of the start screen, produced three clears.',
           'The three traps we registered lose fast whether you never tap or tap right away. Ice over the plug, ice in the notch by the gate, and ice where the corridor meets the shaft each send water into the skull pot before nine seconds pass.',
         ],
       },
