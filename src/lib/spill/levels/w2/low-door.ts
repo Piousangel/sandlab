@@ -41,8 +41,8 @@ export default defineLevel({
   par: { moves: 2, secs: 12.7 },
   dev: [[0, 'drop', 21, 32, 21, 32, 'ice'], [40, 'trigger', 0, 0, 0, 0, 'g1']],
   // 힌트 1단은 원리만, 2단은 구역만 — 동작·정답 칸·함정 이름은 말하지 않는다(D-1203-09)
-  hint: 'Acid pours like water. Follow it before you open the gate.',
-  hintZone: 'Compare the two holes past the gate with the size of the tank.',
+  hint: 'Acid pours like water. Trace its path first.',
+  hintZone: 'Compare both holes past the gate to the tank.',
   // 계획 표본: 설계자가 아닌 새 세션 2개가 시작 화면 캡처(390×844 DPR2)만 보고 작성(12-03) — 2-8과 같은 조건(D-1203-14), 34개.
   // 세션 B 20개 중 수 없는 계획 1개(knower는 1..par수)를 뺀 19개 + 세션 A 15개. 이미지 픽셀 → 타일(캔버스 상자 35,120,320×480), 초 → 틱(60/s).
   // 놓을 수 없는 칸을 고른 계획(B 4·A 9)도 그대로 둔다(M3에서 실패로 센다). 이전 표본(15개, 4배 확대 + 타일 좌표 지도 +
