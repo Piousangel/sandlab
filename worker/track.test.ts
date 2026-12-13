@@ -82,6 +82,8 @@ describe('parseTrack — landing(유입 분류)', () => {
   it('임의 호스트·태그·ref 없음은 거부(카디널리티 보호)', () => {
     expect(parseTrack({ event: 'landing', ref: 'evil.example.com' })).toBeNull()
     expect(parseTrack({ event: 'landing', ref: 'tag-whatever' })).toBeNull()
+    // #312: 사람 QA 태그는 허용 목록 안(지표 스크립트가 기기째 뺀다)
+    expect(parseTrack({ event: 'landing', ref: 'tag-qa', value: 1 })).toEqual({ event: 'landing', ref: 'tag-qa', value: 1 })
     expect(parseTrack({ event: 'landing' })).toBeNull()
   })
 })
