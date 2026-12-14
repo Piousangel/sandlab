@@ -59,7 +59,7 @@ export function TodayCard({ quiet = false }: { quiet?: boolean }) {
         <div className="sl-today-txt">
           <p className="sl-today-kicker">{today ? `Daily No.${today.n}` : 'Daily puzzle'}</p>
           <p className="sl-today-title">{today ? today.level.name : 'Today’s puzzle'}</p>
-          <p className="sl-today-goal">{goal.length ? goalLine(goal) : 'A daily puzzle.'}</p>
+          <p className="sl-today-goal">{goal.length ? goalLine(goal) : 'A daily puzzle, the same for everyone.'}</p>
           {avoid && <p className="sl-today-avoid">{avoid}</p>}
         </div>
       </div>
