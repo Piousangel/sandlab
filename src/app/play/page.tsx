@@ -8,15 +8,13 @@ import { describeLevel } from '@/lib/spill/client/describe'
 import { guideFor } from '@/lib/spill/guide/guides'
 // 리디자인 P8: 새 셸(프리뷰 빌드)은 전시실(PlayGallery), classic(prod)은 null → 아래 지금 화면 그대로
 import { PlayGallery } from '@ui-shell'
+import { seoMetadata } from '@/lib/seo-meta'
 
 const DESCRIPTION =
   'Dig a channel, open a gate, and let water and sand do the rest. Short physics puzzles on a falling-sand simulation, scored by moves and time.'
 
-export const metadata = {
-  title: 'Sandlab Spill — falling-sand physics puzzles',
-  description: DESCRIPTION,
-  alternates: { canonical: '/play' },
-}
+// 검색 제목·설명·canonical·공유 미리보기 = src/lib/seo-meta.ts 표(#409). DESCRIPTION은 구조화 데이터(<main> 안)용 — 그대로 둔다
+export const metadata = seoMetadata('/play')
 
 // Spill 엔진(CPU) — WebGPU 불필요.
 const JSON_LD = gameJsonLd('puzzle', { name: 'Sandlab Spill', path: '/play', description: DESCRIPTION })

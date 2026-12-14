@@ -9,6 +9,7 @@ import { levelNoteFor } from '@/content/level-notes'
 // 리디자인 P8: 새 셸(프리뷰 빌드)은 설명 패널을 LevelAside로(인라인 색 없음, 목표 → 방법 순), classic(prod)은 null → 아래 지금 패널 그대로
 import { LevelAside } from '@ui-shell'
 import { HintDetails } from '@/components/spill/AsideGate'
+import { seoMetadata } from '@/lib/seo-meta'
 
 export const dynamicParams = false
 
@@ -23,11 +24,9 @@ export async function generateMetadata({ params }: Props) {
   const l = levelById(LEVELS, id)
   if (!l) return {}
   const d = describeLevel(l)
-  return {
-    title: `${l.id} ${l.name} — Sandlab Spill`,
-    description: d.summary.slice(0, 155).replace(/\s\S*$/, '') + '…',
-    alternates: { canonical: `/play/${l.id}` },
-  }
+  const description = d.summary.slice(0, 155).replace(/\s\S*$/, '') + '…'
+  // 검색 제목·설명은 src/lib/seo-meta.ts 표(#409, 레벨마다 고유 문장). 표에 없는 새 레벨만 아래 값 — og:title은 ' — Sandlab' 꼬리를 뺀다
+  return seoMetadata(`/play/${l.id}`, { title: `${l.id} ${l.name}: a falling sand puzzle — Sandlab`, description })
 }
 
 const guidePages = new Set(materialStaticParams().map((p) => p.slug))

@@ -7,8 +7,10 @@ import { describe, expect, it } from 'vitest'
 import { LIMITS, checkBudget, findModelNames, run } from './docs-budget.mjs'
 import { parseOwnerReply, validateOpenDecisions } from './decisions.mjs'
 import {
-  classifyHighRisk, findOverlaps, gateDecision, overlapComment, OVERLAP_MARKER,
+  classifyHighRisk, findOverlaps, gateDecision, overlapSummary,
   FREEZE_FILE, changedPaths, parseFreeze, previewLockDecision, renderDecision, renderExceptions,
+  BLIND_STATUS_CONTEXT, blindPathsDecision, releaseWhitelist, treeDiffPaths,
+  RELEASE_SHARE, releaseTestExempt, mergeCommit,
 } from './pr-guard.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -159,7 +161,10 @@ describe('pr-guard: 고위험 분류·관문·겹침', () => {
       'src/lib/spill/levels/w1/index.ts — 레벨 id 목록(기존 id 변경·삭제)',
     ])
     expect(classifyHighRisk([{ filename: 'scripts/checks/pr-guard.mjs' }, { filename: '.github/workflows/pr-guard.yml' }])).toHaveLength(2)
+    // 가드 워크플로를 여러 파일로 나눠도(overlap 분리) 전부 머지 관문 자체로 센다
+    expect(classifyHighRisk([{ filename: '.github/workflows/pr-guard-overlap.yml' }])).toHaveLength(1)
     expect(classifyHighRisk([{ filename: '.github/workflows/render-guard.yml' }])).toHaveLength(1)
+    expect(classifyHighRisk([{ filename: '.github/workflows/render-guard-sync.yml' }])).toHaveLength(1)
     expect(classifyHighRisk([{ filename: '.github/blind-freeze' }])[0]).toMatch(/블라인드 동결 표식/)
     expect(classifyHighRisk([{ filename: 'docs/x.md', previous_filename: '.claude/team/charter.md' }])[0]).toMatch(/^\.claude\/team\/charter\.md/)
   })
@@ -191,9 +196,12 @@ describe('pr-guard: 고위험 분류·관문·겹침', () => {
     ])
     expect(o).toEqual([{ number: 7, title: 'B', files: ['src/a.ts'] }])
     expect(findOverlaps(['HANDOFF.md'], [{ number: 3, title: 'A', files: ['HANDOFF.md'] }], { excludeDocs: false })).toHaveLength(1)
-    expect(overlapComment(o)).toContain(OVERLAP_MARKER)
-    expect(overlapComment(o)).toContain('#7 B: `src/a.ts`')
-    expect(overlapComment([])).toContain('✓')
+    // 겹침은 정보 표기(체크 요약) — 같은 정보를 남기되 ⚠️ 경고 표시는 없다
+    expect(overlapSummary(o)).toContain('#7 B: `src/a.ts`')
+    expect(overlapSummary(o)).toContain('열린 PR 1개')
+    expect(overlapSummary(o)).not.toMatch(/⚠|경고/)
+    expect(overlapSummary([])).toContain('같은 코드 파일을 바꾸지 않는다')
+    expect(overlapSummary([])).not.toMatch(/⚠|경고/)
   })
 })
 
@@ -291,6 +299,241 @@ describe('pr-guard: 렌더·크롬 동결(#231)', () => {
     expect(at('abcdef1')).toBe(true)
     expect(at('abcdef2')).toBe(false)
     expect(at('abc')).toBe(false) // 7자 미만 SHA는 SHA로 보지 않는다
+  })
+})
+
+describe('pr-guard: blind-paths(#321 1부, D-1209-14·15)', () => {
+  // 가상 PR로 판정한다. 파일 이름은 지어낸 것이다(실제 레벨 이름을 쓰지 않는다).
+  const LOCK = { renderFreeze: false, previewLock: '1a8c00ba01d89f83739d11cb3490493914097a1d' }
+  const WL = ['src/lib/spill/levels/w2/index.ts', 'src/lib/spill/levels/w2/sample-next.ts', 'src/lib/spill/levels/difficulty.json']
+  const bp = (files, { freeze = LOCK, lockDiff, whitelist = WL } = {}) => blindPathsDecision({ files, freeze, lockDiff, whitelist })
+
+  it('① D-1208-03 경로(src/lib/spill·src/ui-next·src/components)를 바꾼 PR은 실패(테스트 파일·이전 이름 포함)', () => {
+    expect(BLIND_STATUS_CONTEXT).toBe('pr-guard/blind-paths')
+    for (const f of ['src/ui-next/spill/SpillHud.tsx', 'src/components/spill/DailySpill.tsx', 'src/lib/spill/play/controller.ts', 'src/lib/spill/play/controller.test.ts', 'src/ui-next/home/home.css']) {
+      const d = bp([f], { lockDiff: [f] })
+      expect(d.ok, f).toBe(false)
+      expect(d.hits, f).toEqual([f])
+    }
+    // 이름을 바꿔 경로 밖으로 빼도 이전 이름으로 잡는다
+    expect(bp([{ filename: 'src/lib/moved.ts', previous_filename: 'src/ui-next/spill/goalLine.ts' }], { lockDiff: ['src/ui-next/spill/goalLine.ts'] }).ok).toBe(false)
+    // 열린 대기 PR 모양(SpillHud·spill.css / DailySpill·DailyStart / controller) — LOCK 대비 diff가 화이트리스트 밖이다
+    const pr314 = ['package.json', 'src/ui-next/spill/SpillHud.tsx', 'src/ui-next/spill/spill.css']
+    expect(bp(pr314, { lockDiff: ['src/ui-next/spill/SpillHud.tsx', 'src/ui-next/spill/spill.css', ...WL] }).ok).toBe(false)
+    // LOCK 대비 diff를 못 구했으면(undefined) 통과시키지 않는다(fail-closed)
+    expect(bp(['src/ui-next/spill/a.ts']).ok).toBe(false)
+  })
+
+  it('② 경로 밖 PR은 통과, src/app·public은 막지 않고 보고만 한다', () => {
+    const d = bp(['scripts/checks/pr-guard.mjs', 'docs/x.md', 'src/app/play/[id]/page.tsx', 'public/ui-next/levels/levels.json', 'src/content/level-notes.ts'])
+    expect(d.ok).toBe(true)
+    expect(d.hits).toEqual([])
+    expect(d.report).toEqual(['public/ui-next/levels/levels.json', 'src/app/play/[id]/page.tsx'])
+    expect(d.why).toMatch(/보고/)
+    // 비슷한 이름은 경로가 아니다(접두 일치는 폴더 경계까지)
+    expect(bp(['src/lib/spillover/a.ts', 'src/ui-nextgen/a.ts', 'src/componentsx/a.ts', 'src/lib/games/registry.ts']).ok).toBe(true)
+  })
+
+  it('③ 출시 PR: LOCK 대비 병합 diff가 #262 몫 레벨 데이터 화이트리스트 안이면 통과', () => {
+    const files = ['src/lib/spill/levels/w2/index.ts', 'src/lib/spill/client/cause.ts', 'public/ui-next/levels/2-x.png']
+    const d = bp(files, { lockDiff: ['src/lib/spill/levels/difficulty.json', 'src/lib/spill/levels/w2/sample-next.ts'] })
+    expect(d.ok).toBe(true)
+    expect(d.why).toMatch(/출시/)
+    expect(bp(files, { lockDiff: [] }).ok).toBe(true) // LOCK과 경로가 같으면 diff 0
+  })
+
+  it('④ 화이트리스트 밖 1파일이라도 있으면 실패하고, 그 파일을 이유에 적는다', () => {
+    const d = bp(['src/lib/spill/levels/w2/index.ts'], { lockDiff: [...WL, 'src/lib/spill/client/cause.ts'] })
+    expect(d.ok).toBe(false)
+    expect(d.outside).toEqual(['src/lib/spill/client/cause.ts'])
+    // 상태 설명(description)에는 파일 이름을 적지 않고 개수만 적는다(#331 리뷰 제안) — 파일은 outside·로그로 본다
+    expect(d.why).toMatch(/화이트리스트 밖 1개/)
+    expect(d.why).not.toMatch(/cause|src\//)
+    // 화이트리스트가 비어 있으면(못 구함) diff 0인 PR만 통과
+    expect(bp(['src/ui-next/a.ts'], { lockDiff: ['src/ui-next/a.ts'], whitelist: [] }).ok).toBe(false)
+  })
+
+  it('PREVIEW_LOCK이 SHA가 아니면(0·1·브랜치·빈 값) blind-paths는 꺼짐(통과)', () => {
+    for (const previewLock of ['', '0', '1', 'card/186-level-2-8', 'abc']) {
+      expect(bp(['src/ui-next/spill/spill.css'], { freeze: { renderFreeze: false, previewLock } }).ok, previewLock).toBe(true)
+    }
+    expect(bp(['src/ui-next/spill/spill.css'], { freeze: { renderFreeze: false, previewLock: 'ABCDEF1' }, lockDiff: ['src/ui-next/spill/spill.css'] }).ok).toBe(false)
+  })
+
+  it('트리 diff: git diff <A> <B> --name-only와 같다(추가·삭제·내용·모드), 경로 밖은 뺀다', () => {
+    const t = (o) => Object.entries(o).map(([p, sha]) => ({ path: p, sha, mode: '100644', type: 'blob' }))
+    const A = t({ 'src/ui-next/a.ts': '1', 'src/ui-next/b.ts': '2', 'src/lib/spill/c.ts': '3', 'src/app/x.tsx': '9', 'src/ui-next/d': 'tree' })
+    const B = t({ 'src/ui-next/a.ts': '1', 'src/lib/spill/c.ts': '4', 'src/components/new.tsx': '5', 'src/app/x.tsx': '8' })
+    B.push({ path: 'src/ui-next/e', sha: 'x', mode: '040000', type: 'tree' })
+    expect(treeDiffPaths(A, B)).toEqual(['src/components/new.tsx', 'src/lib/spill/c.ts', 'src/ui-next/b.ts', 'src/ui-next/d'])
+    const M = [{ path: 'src/ui-next/a.ts', sha: '1', mode: '100755', type: 'blob' }]
+    expect(treeDiffPaths(t({ 'src/ui-next/a.ts': '1' }), M)).toEqual(['src/ui-next/a.ts'])
+    expect(treeDiffPaths(A, A)).toEqual([])
+  })
+
+  it('화이트리스트 = #262 몫 파일 중 src/lib/spill/levels/ 아래만(비레벨 cause 3파일·경로 밖은 뺀다)', () => {
+    const share = ['public/ui-next/levels/levels.json', 'src/content/level-notes.ts', 'src/lib/spill/client/cause.ts', 'src/lib/spill/client/cause.test.ts',
+      'src/lib/spill/play/cause.test.ts', 'src/lib/spill/levels/difficulty.json', 'src/lib/spill/levels/w2/sample-next.ts', 'src/lib/spill/levels/levels.test.ts']
+    expect(releaseWhitelist(share)).toEqual(['src/lib/spill/levels/difficulty.json', 'src/lib/spill/levels/levels.test.ts', 'src/lib/spill/levels/w2/sample-next.ts'])
+  })
+})
+
+describe('pr-guard: 출시 PR 테스트 되돌림 좁은 예외·병합 커밋 parents[0]=base(#333, D-1209-16)', () => {
+  // 가상 이름이다(실제 레벨·파일 이름을 쓰지 않는다). share = '#262 몫'(그 PR이 바꾼 파일 전부), BASE = RELEASE_SHARE.base 트리.
+  const LOCK = { renderFreeze: false, previewLock: '1a8c00ba01d89f83739d11cb3490493914097a1d' }
+  const LV = ['src/lib/spill/levels/w2/a.ts', 'src/lib/spill/levels/w2/b.ts', 'src/lib/spill/levels/difficulty.json']
+  const REVERT = 'src/lib/spill/play/k.test.ts' // #262가 바꾼 테스트 — 출시 트리에서는 base판으로 되돌린다
+  const SHARE = [...LV, REVERT, 'src/lib/spill/client/c.ts', 'src/lib/spill/client/c.test.ts', 'src/lib/spill/play/k.test.data.ts', 'src/content/notes.ts']
+  const t = (o, mode = '100644') => Object.entries(o).map(([p, sha]) => ({ path: p, sha, mode, type: 'blob' }))
+  const BASE = t({ [REVERT]: 'b0', 'src/lib/spill/client/c.ts': 'c0', 'src/lib/spill/client/c.test.ts': 'ct0', 'src/lib/spill/play/k.test.data.ts': 'kd0', 'src/lib/spill/play/other.test.ts': 'o0', 'src/ui-next/spill/x.test.tsx': 'x0' })
+  const ex = (lockDiff, merge, { share = SHARE, baseTree = BASE, mode } = {}) => releaseTestExempt(lockDiff, { share, mergeTree: t(merge, mode), baseTree })
+  /** 출시 PR 모양: 레벨 데이터(화이트리스트) + 되돌린 테스트 1개. merge = 출시 병합 트리의 해당 파일 blob */
+  const decide = (lockDiff, merge, opts) => blindPathsDecision({
+    files: ['src/lib/spill/levels/w2/a.ts', 'src/lib/spill/client/c.ts'], freeze: LOCK, lockDiff,
+    whitelist: releaseWhitelist(SHARE), testExempt: ex(lockDiff, merge, opts),
+  })
+  const release = [...LV, REVERT]
+
+  it('고정값: 예외의 기준 blob은 #218 head(891b236)판이다', () => {
+    expect(RELEASE_SHARE.base).toBe('891b236eb7da5b3df6c6963c5985792fffe760dd')
+  })
+
+  it('정상 출시 묶음(레벨 데이터 + #262 몫 테스트가 891b236판 blob)은 통과, 설명은 개수만', () => {
+    expect(ex(release, { [REVERT]: 'b0' })).toEqual([REVERT])
+    const d = decide(release, { [REVERT]: 'b0' })
+    expect(d.ok).toBe(true)
+    expect(d.outside).toEqual([])
+    expect(d.why).toMatch(/출시 PR 예외/)
+    expect(d.why).toMatch(/레벨 데이터 3개/)
+    expect(d.why).toMatch(/891b236판 테스트 1개/)
+    expect(d.why).not.toMatch(/src\/|k\.test/)
+  })
+
+  it('① 같은 테스트 파일이 다른 blob(또는 다른 mode·삭제)이면 실패', () => {
+    for (const merge of [{ [REVERT]: 'b1' }, {}]) {
+      const d = decide(release, merge)
+      expect(d.ok, JSON.stringify(merge)).toBe(false)
+      expect(d.outside).toEqual([REVERT])
+    }
+    expect(decide(release, { [REVERT]: 'b0' }, { mode: '100755' }).ok).toBe(false)
+    // 기준 트리에 그 파일이 없으면(둘 다 없음 = 같음으로 보지 않는다) 실패
+    expect(decide(release, {}, { baseTree: [] }).ok).toBe(false)
+  })
+
+  it('② #262 몫이지만 테스트 파일이 아니면 blob이 891b236판과 같아도 실패(비테스트·x.test.data.ts)', () => {
+    for (const f of ['src/lib/spill/client/c.ts', 'src/lib/spill/play/k.test.data.ts']) {
+      const merge = { [f]: f.endsWith('c.ts') ? 'c0' : 'kd0' }
+      expect(ex([...LV, f], merge), f).toEqual([])
+      const d = decide([...LV, f], merge)
+      expect(d.ok, f).toBe(false)
+      expect(d.outside, f).toEqual([f])
+    }
+  })
+
+  it('③ #262 몫이 아닌 테스트 파일은 blob이 891b236판과 같아도 실패', () => {
+    for (const f of ['src/lib/spill/play/other.test.ts', 'src/ui-next/spill/x.test.tsx']) {
+      const merge = { [f]: f.includes('other') ? 'o0' : 'x0' }
+      const d = decide([...LV, f], merge)
+      expect(d.ok, f).toBe(false)
+      expect(d.outside, f).toEqual([f])
+    }
+  })
+
+  it('세 조건을 다 만족하는 파일만 뺀다 — 한 파일이라도 어긋나면 전체 실패', () => {
+    const d = decide([...release, 'src/lib/spill/client/c.test.ts'], { [REVERT]: 'b0', 'src/lib/spill/client/c.test.ts': 'ct1' })
+    expect(d.ok).toBe(false)
+    expect(d.outside).toEqual(['src/lib/spill/client/c.test.ts'])
+  })
+
+  it('레벨 폴더 안이지만 #262 몫이 아닌 파일이 LOCK과 다르면 실패(#331 리뷰 제안, 단독 #218 모양) — 설명에는 이름 대신 개수', () => {
+    const stray = 'src/lib/spill/levels/w2/zz.ts'
+    const d = decide([...release, stray], { [REVERT]: 'b0' })
+    expect(d.ok).toBe(false)
+    expect(d.outside).toEqual([stray])
+    expect(d.why).toMatch(/화이트리스트 밖 1개\(레벨 데이터 1개\)/)
+    expect(d.why).not.toMatch(/levels\/|zz/)
+  })
+
+  it('기존 대기 PR(#314·#315·#278 모양)은 여전히 실패 — 그 PR의 테스트 파일은 #262 몫이 아니다', () => {
+    const shapes = {
+      314: ['src/ui-next/spill/SpillHud.tsx', 'src/ui-next/spill/headerChips.test.tsx', 'src/ui-next/spill/spill.css'],
+      315: ['src/components/spill/DailySpill.tsx', 'src/ui-next/spill/DailyStart.tsx', 'src/ui-next/spill/goalLine.ts', 'src/ui-next/spill/spill.test.tsx'],
+      278: ['src/lib/spill/play/controller.test.ts', 'src/lib/spill/play/controller.ts'],
+    }
+    for (const [n, files] of Object.entries(shapes)) {
+      const lockDiff = [...files, ...LV]
+      // 테스트 파일 blob이 기준 트리와 같다고 해도(최악) #262 몫이 아니라 빠지지 않는다
+      const baseTree = t(Object.fromEntries(files.map((f) => [f, 's'])))
+      const testExempt = releaseTestExempt(lockDiff, { share: SHARE, mergeTree: baseTree, baseTree })
+      expect(testExempt, n).toEqual([])
+      const d = blindPathsDecision({ files, freeze: LOCK, lockDiff, whitelist: releaseWhitelist(SHARE), testExempt })
+      expect(d.ok, n).toBe(false)
+      expect(d.outside, n).toEqual([...files].sort())
+    }
+  })
+
+  it('예외 목록은 LOCK 대비 diff 안의 파일만 뺀다(diff 밖 경로를 넘겨도 통과시키지 않는다)', () => {
+    const d = blindPathsDecision({ files: ['src/ui-next/a.ts'], freeze: LOCK, lockDiff: ['src/ui-next/a.ts'], whitelist: [], testExempt: [REVERT] })
+    expect(d.ok).toBe(false)
+  })
+
+  describe('mergeCommit: 병합 커밋이 최신 head·최신 base 기준일 때만 판정한다', () => {
+    const HEAD = 'h'.repeat(40)
+    const MAIN = 'a'.repeat(40)
+    const OLD = 'o'.repeat(40)
+    /** 가짜 GitHub API. steps[i] = i번째 읽기의 {merge, parents, baseHead, mergeable} */
+    const fake = (steps) => {
+      let i = -1
+      const calls = []
+      const cur = () => steps[Math.min(i, steps.length - 1)]
+      const api = (p) => {
+        calls.push(p)
+        if (p === 'pulls/7') { i++; return { merge_commit_sha: cur().merge, mergeable: cur().mergeable ?? true, head: { sha: HEAD }, base: { ref: 'main' } } }
+        if (p === 'git/ref/heads/main') return { object: { sha: cur().baseHead ?? MAIN } }
+        if (p.startsWith('git/commits/')) return { parents: cur().parents.map((sha) => ({ sha })) }
+        throw new Error(`unexpected ${p}`)
+      }
+      let slept = 0
+      return { api, calls, sleep: () => { slept++ }, slept: () => slept }
+    }
+    const run = (steps, head = HEAD) => {
+      const f = fake(steps)
+      let out
+      let err
+      try { out = mergeCommit(7, head, { api: f.api, sleep: f.sleep, tries: 3 }) } catch (e) { err = e }
+      return { out, err, slept: f.slept(), calls: f.calls }
+    }
+
+    it('parents = [현재 base head, PR head]이면 그 병합 커밋', () => {
+      const r = run([{ merge: 'm1', parents: [MAIN, HEAD] }])
+      expect(r.err).toBeUndefined()
+      expect(r.out).toBe('m1')
+      expect(r.slept).toBe(0)
+    })
+
+    it('④ parents[0]이 현재 main head가 아니면(옛 병합 커밋) 기다렸다 다시 읽고, 끝까지 다르면 판정하지 않는다(던짐)', () => {
+      const r = run([{ merge: 'm0', parents: [OLD, HEAD] }])
+      expect(r.out).toBeUndefined()
+      expect(r.err?.message).toMatch(/base main/)
+      expect(r.err?.message).toMatch(/다시 판정/)
+      expect(r.slept).toBe(2)
+    })
+
+    it('재시도 중 GitHub가 병합 커밋을 다시 계산하면 새 커밋으로 판정한다', () => {
+      const r = run([{ merge: 'm0', parents: [OLD, HEAD] }, { merge: 'm1', parents: [MAIN, HEAD] }])
+      expect(r.out).toBe('m1')
+      expect(r.slept).toBe(1)
+    })
+
+    it('parents[1]이 head가 아니거나, 충돌(mergeable=false)·병합 커밋 없음이면 던진다', () => {
+      expect(run([{ merge: 'm1', parents: [MAIN, OLD] }]).err?.message).toMatch(/head/)
+      expect(run([{ merge: 'm1', parents: [MAIN, HEAD], mergeable: false }]).err?.message).toMatch(/충돌/)
+      expect(run([{ merge: null, parents: [] }]).err?.message).toMatch(/병합 커밋이 없다/)
+    })
+
+    it('base가 판정 도중 움직이면(같은 parents인데 main head가 바뀜) 통과시키지 않는다', () => {
+      expect(run([{ merge: 'm1', parents: [MAIN, HEAD], baseHead: OLD }]).err).toBeDefined()
+    })
   })
 })
 

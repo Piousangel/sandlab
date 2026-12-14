@@ -77,7 +77,7 @@ function track(env: Env, event: string, req: Request, sceneId = '', value = 0, d
     const country = typeof cf?.country === 'string' ? cf.country : ''
     env.AE.writeDataPoint({
       blobs: [event, ref, country, sceneId, device], // blob5 = 익명 기기 id(/api/track만, worker/track.ts)
-      doubles: [1, value, ...extra], // value = 챌린지 클리어 잉크 등(없으면 0). extra = challenge_fail 덧붙임(double3~5, worker/track.ts)
+      doubles: [1, value, ...extra], // value = 챌린지 클리어 잉크 등(없으면 0). extra = challenge_fail(double3~5)·challenge_clear(double3~4) 덧붙임(worker/track.ts)
       indexes: [event], // 저카디널리티 샘플링 키
     })
   } catch {

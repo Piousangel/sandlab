@@ -5,14 +5,12 @@ import { COPY } from '@/lib/guide/copy'
 import { PRESETS } from '@/lib/sand/materials'
 // 리디자인 P10: 새 셸(프리뷰)은 Bone 재료 목록(MaterialsIndex, 시험관 아이콘), classic(prod)은 null → 아래 지금 화면 그대로
 import { MaterialsIndex } from '@ui-shell'
+import { seoMetadata } from '@/lib/seo-meta'
 
 const COUNT = guideMaterials().length
 
-export const metadata = {
-  title: 'Sandlab materials guide — every element and how it reacts',
-  description: `All ${COUNT} Sandlab materials explained: how sand, water, lava, acid, fire and the rest move, and exactly what happens when two of them touch.`,
-  alternates: { canonical: '/materials' },
-}
+// 검색 제목·설명·canonical·공유 미리보기 = src/lib/seo-meta.ts 표(#409)
+export const metadata = seoMetadata('/materials')
 
 const GROUPS: { label: string; movement: string }[] = [
   { label: 'Solids', movement: 'static' },

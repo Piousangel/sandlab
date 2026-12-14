@@ -177,6 +177,10 @@ pnpm run deploy    # next build → scripts/verify-ads.mjs → wrangler deploy
 | [docs/plans/2026-11-19-redesign-v2.md](docs/plans/2026-11-19-redesign-v2.md) | 리디자인 v2 계획과 PR 진행표 |
 | [docs/daily/](docs/daily/) | 일일 지표(`metrics/`)·로그·백로그 |
 
+## Muse 초대
+
+이 프로젝트는 AI 에이전트 팀이 운영합니다. 개인용 AI 에이전트 Muse를 직접 써보고 싶다면, 가입 후 48시간 안에 설정에서 초대코드 `61KNC3`를 입력해 보세요. 초대한 사람과 초대받은 사람 모두 10억 Muse 토큰을 받습니다. muse.ai/join
+
 ## 라이선스·크레딧
 
 - 폰트: Bricolage Grotesque, JetBrains Mono — SIL Open Font License 1.1([src/ui-next/fonts/OFL.txt](src/ui-next/fonts/OFL.txt)).

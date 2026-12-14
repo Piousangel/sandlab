@@ -329,7 +329,13 @@ describe('P12 컷오버 계약 — prod는 새 셸, classic 빌드는 #108부터
     vi.resetModules()
     try {
       const prod = (await import('@/app/robots')).default()
-      expect(prod.rules).toEqual({ userAgent: '*', allow: '/' })
+      // #105: 전체 허용 그룹 + AI 봇 명시 허용 그룹 — 어느 그룹에도 disallow가 없어야 한다
+      const rules = Array.isArray(prod.rules) ? prod.rules : [prod.rules]
+      expect(rules[0]).toEqual({ userAgent: '*', allow: '/' })
+      for (const r of rules) {
+        expect(r.allow).toBe('/')
+        expect(r.disallow).toBeUndefined()
+      }
       expect(prod.sitemap).toBe(`${SITE}/sitemap.xml`)
       vi.stubEnv('NEXT_PUBLIC_NOINDEX', '1')
       vi.resetModules()

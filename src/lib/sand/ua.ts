@@ -16,6 +16,6 @@ export function currentUaClass(): UaClass {
   return typeof navigator === 'undefined' ? 'other' : uaClass(navigator.userAgent || '')
 }
 
-/** share_click이 허용하는 공유 지점 — 버튼마다 고정 문자열. */
-export const SHARE_SURFACES = ['sandbox-link', 'sandbox-copy', 'sandbox-share', 'daily'] as const
+/** share_click이 허용하는 공유 지점 — 버튼마다 고정 문자열. 'level' = 레벨 모드 결과 판 Share(#301 허용, 발화는 #305). */
+export const SHARE_SURFACES = ['sandbox-link', 'sandbox-copy', 'sandbox-share', 'daily', 'level'] as const
 export type ShareSurface = (typeof SHARE_SURFACES)[number]
