@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { computeLayout } from '@/lib/spill/render/layout'
@@ -8,7 +9,7 @@ import { levelShareText, shareTextV2 } from '@/lib/spill/client/share'
 import { findViolations } from '../../../scripts/lint-ui-rules.mjs'
 import { spillChrome } from '../spill/chrome'
 import {
-  MIN_STANDING_SAMPLE, PNG_BUDGET, SHARE_FORMATS, caption, officialNote, practiceLabel, shareFileName, shareLayout, shareRoute, standingLine,
+  MIN_STANDING_SAMPLE, PNG_BUDGET, SHARE_FORMATS, caption, officialNote, practiceLabel, shareFileName, shareLayout, shareRoute, standingLine, missedGemLine, shareSurface, savedStatus,
   type ShareFormat,
   revealPlan,
   REWARD_MAX_MS,
@@ -99,12 +100,34 @@ describe('공유 이미지 배치(shareLayout)', () => {
   })
 })
 
+describe('#305 L1 놓친 보석 문장', () => {
+  it('보석 1개 판은 단수 그대로, 2개 이상이면 남은 수에 맞춘 복수형', () => {
+    expect(missedGemLine({ got: 1, total: 1 })).toBe('')
+    expect(missedGemLine({ got: 0, total: 1 })).toBe('The gem is still in the room.')
+    expect(missedGemLine({ got: 0, total: 2 })).toBe('2 gems are still in the room.')
+    expect(missedGemLine({ got: 1, total: 3 })).toBe('2 gems are still in the room.')
+    expect(missedGemLine({ got: 2, total: 3 })).toBe('1 gem is still in the room.')
+    expect(missedGemLine({ got: 0, total: 0 })).toBe('')
+  })
+})
+
 describe('공유 경로(shareRoute)', () => {
   it('Web Share Level 2(files)면 파일 공유, 아니면 데스크톱 다운로드, 폰은 텍스트 복사', () => {
     expect(shareRoute({ canShareFiles: true, finePointer: true })).toBe('share-file')
     expect(shareRoute({ canShareFiles: true, finePointer: false })).toBe('share-file')
     expect(shareRoute({ canShareFiles: false, finePointer: true })).toBe('download')
     expect(shareRoute({ canShareFiles: false, finePointer: false })).toBe('copy-text')
+  })
+  it('#305 L2: 데스크톱 다운로드 뒤 결과 글자도 복사 — 상태 문구가 둘 다 말한다(복사 실패면 저장만)', () => {
+    expect(savedStatus('a.png', true)).toBe('Image saved as a.png. Result text copied too.')
+    expect(savedStatus('a.png', false)).toBe('Image saved as a.png.')
+  })
+  it('#305 레벨 모드 Share도 share_click — 공유 지점 daily | level(worker SHARE_SURFACES 안)', () => {
+    expect(shareSurface({ n: 3 })).toBe('daily')
+    expect(shareSurface(null)).toBe('level')
+    const src = readFileSync('src/ui-next/result/SpillResult.tsx', 'utf8')
+    expect(src).not.toMatch(/if \(daily\) trackEvent\('share_click'/)
+    expect(src).toMatch(/trackEvent\('share_click', shareSurface\(daily\)\)/)
   })
   it('파일 이름에 레벨 id가 없다', () => {
     expect(shareFileName({ n: 43 }, 'Two Pots', 'square')).toBe('sandlab-daily-43-square.png')

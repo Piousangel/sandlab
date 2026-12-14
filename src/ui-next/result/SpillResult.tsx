@@ -23,6 +23,7 @@ import { msUntilUtcMidnight } from '../shell/dailyPill'
 import type { SpillResultProps } from '../shell/spillTypes'
 import {
   SHARE_FORMATS, caption, keepRects, nextAction, officialNote, veilBoard, practiceLabel, revealPlan, shareFileName, sheetStars, shareRoute, standingLine, statCells, type ShareFormat,
+  missedGemLine, savedStatus, shareSurface,
 } from './model'
 import { loadShareFonts, renderSharePng, type ShareCard } from './shareImage'
 
@@ -110,7 +111,7 @@ export function SpillResult(p: SpillResultProps) {
   // 레벨 id는 데일리 화면에 넣지 않는다(풀 9개라 주기가 드러난다 — P2). 레벨 모드는 헤더에도 이미 있다
   // 놓친 별 이유 한 줄(D-1203-07 결과 판 구성) — 'par' 낱말 없이(별 이름 Par 한 곳)
   const missed = [
-    p.gems.total > 0 && p.gems.got < p.gems.total ? 'The gem is still in the room.' : '',
+    missedGemLine(p.gems),
     !p.stars.par && level.par ? 'Fewer moves and a faster run earn the third star.' : '',
   ].filter(Boolean)
   const kicker = p.solution ? 'Solution replay' : daily ? `Daily No.${daily.n} cleared` : `Room cleared · ${level.id}`
@@ -215,7 +216,7 @@ export function SpillResult(p: SpillResultProps) {
   }
 
   const shareImage = async () => {
-    if (daily) trackEvent('share_click', 'daily')
+    trackEvent('share_click', shareSurface(daily))
     const finePointer = !!window.matchMedia?.('(pointer: fine)').matches
     const route = shareRoute({
       canShareFiles:
@@ -254,7 +255,15 @@ export function SpillResult(p: SpillResultProps) {
     a.click()
     a.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
-    setStatus({ text: `Image saved as ${name}.` })
+    // #305 L2: 데스크톱은 이미지를 받은 뒤 결과 글자도 클립보드에 — 붙여 넣을 글이 같이 있게. 거절되면 저장만 알린다
+    let copied = false
+    try {
+      await navigator.clipboard.writeText(text)
+      copied = true
+    } catch {
+      /* 활성화 만료·권한 거절 — 저장만 */
+    }
+    setStatus({ text: savedStatus(name, copied) })
   }
 
   const skip = () => {
@@ -396,7 +405,7 @@ export function SpillResult(p: SpillResultProps) {
               <span>{go.label}</span>
               <Icon name="next" />
             </a>
-            {/* Copy는 Share에 합쳤다(#227 PR3, D-1203-07) — 이미지 공유가 안 되는 기기는 Share가 결과 글자를 복사한다 */}
+            {/* Copy는 Share에 합쳤다(#227 PR3, D-1203-07) — 파일 공유가 되면 이미지 공유, 데스크톱은 이미지 저장 + 결과 글자 복사, 파일 공유 없는 폰은 결과 글자 복사(#305 L2) */}
             <div className="sl-rs-sec">
               {replay}
               {share}
