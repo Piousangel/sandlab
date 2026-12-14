@@ -20,13 +20,23 @@ export function tabOf(m: Pick<Material, 'movement'>): Exclude<RackTab, 'all'> {
   return m.movement === 'static' ? 'solid' : m.movement
 }
 
-/** 랙 순서: 처음 붓기 좋은 것부터(가루 → 액체 → 고체 → 기체), 같은 탭 안은 materials.ts 순서. sand가 맨 앞(기본 선택). */
+/**
+ * 랙 맨 앞 6관(#414): 390폭 첫 화면에 보이는 칸 수 = 6. 붓자마자 반응이 보이는 재료만 — 물+용암(증기·돌), 불, 씨앗+물(풀), 산.
+ * 옛 순서(가루 5종 → water)에서는 lava·fire·acid가 가로 스크롤 뒤에 있었다(12-12 감사).
+ */
+export const RACK_FRONT = ['sand', 'water', 'lava', 'fire', 'seed', 'acid'] as const
+
+/** 랙 순서: RACK_FRONT 먼저, 나머지는 가루 → 액체 → 고체 → 기체(같은 탭 안은 materials.ts 순서). 탭(Powder 등)은 이 순서를 거른다. */
 const TAB_ORDER: Record<Exclude<RackTab, 'all'>, number> = { powder: 0, liquid: 1, solid: 2, gas: 3 }
 export function rackOrder<T extends Pick<Material, 'movement' | 'slug'>>(mats: readonly T[]): T[] {
+  const front = (s: string) => {
+    const i = (RACK_FRONT as readonly string[]).indexOf(s)
+    return i < 0 ? RACK_FRONT.length : i
+  }
   return mats
     .filter((m) => m.slug !== 'empty')
     .map((m, i) => ({ m, i }))
-    .sort((a, b) => TAB_ORDER[tabOf(a.m)] - TAB_ORDER[tabOf(b.m)] || a.i - b.i)
+    .sort((a, b) => front(a.m.slug) - front(b.m.slug) || TAB_ORDER[tabOf(a.m)] - TAB_ORDER[tabOf(b.m)] || a.i - b.i)
     .map((x) => x.m)
 }
 
@@ -49,15 +59,89 @@ export const DEMO_KEY = 'sl.pourdemo.v1'
 export const DEMO_MS = 1500
 export const NO_BRUSH = 0xffffffff
 
+/** 데모 붓 자리(격자 비율, sway = 좌우로 흔드는 폭). 기본 = 빈 유리의 위쪽 가운데, 폭 ±6%. */
+export type DemoAt = { x: number; y: number; sway?: number }
+export const DEMO_AT_BLANK: DemoAt = { x: 0.5, y: 0.06 }
+
 /**
- * 데모 붓의 시간표: 0~1.5초 동안 위쪽 가운데에서 모래를 한 줄기 붓는다(살짝 좌우로 흔들림).
+ * 데모 붓의 시간표: 0~1.5초 동안 `at`(기본 위쪽 가운데)에서 한 줄기 붓는다(살짝 좌우로 흔들림).
  * 엔진의 기존 붓 API(brush.x/y/r/mat)를 사람 손 대신 세팅할 뿐 — 엔진 코드는 바꾸지 않는다.
  * 반환 null = 데모 끝(붓을 뗀다).
  */
-export function demoBrush(elapsedMs: number, W: number, H: number): { x: number; y: number; r: number } | null {
+export function demoBrush(elapsedMs: number, W: number, H: number, at: DemoAt = DEMO_AT_BLANK): { x: number; y: number; r: number } | null {
   if (elapsedMs < 0 || elapsedMs >= DEMO_MS) return null
   const f = elapsedMs / DEMO_MS
-  return { x: Math.round(W * (0.5 + 0.06 * Math.sin(f * Math.PI * 2))), y: Math.round(H * 0.06), r: 9 }
+  return { x: Math.round(W * (at.x + (at.sway ?? 0.06) * Math.sin(f * Math.PI * 2))), y: Math.round(H * at.y), r: 9 }
+}
+
+/* ---------- 첫 장면(#414): 빈 유리 대신 용암 계단 ---------- */
+
+/**
+ * 해시에 장면이 없는 홈은 빈 검은 유리 대신 이 장면으로 시작한다(첫 5초 안에 'It reacts'가 보이게).
+ *
+ * 왜 갤러리 pick 그대로가 아닌가(카드 #414는 pick 1점이었다): 첫 후보 'molten cascade'(picks.ts 첫 점)를 그대로 올리면 그 위에 붓고 Share할 때
+ * #g= 링크가 URL 예산(6000자)을 넘는다 — 실측 붓고 0.5~5초에 1.1~1.6배, 화약·불을 뺀 판도 1.0~1.3배(장면만 4.9KB, 돌아가며 입자가 늘어난다).
+ * 그래서 molten cascade의 돌 선반 4장 구도(x·y 그대로)에 턱 있는 평평한 용암 웅덩이를 얹고, 턱 틈으로 아래 선반에 가는 용암 줄기가 떨어지게,
+ * 바닥 선반엔 물 웅덩이를 둔 장면을 코드로 만든다: 정지 상태 170자, 그 위에 용암·물을 부어도 링크 1.5~2.1KB(빈 유리에서 같은 획 0.9~1.4KB).
+ * 유리 칸 16~18%가 찬다. 직사각형뿐이라 파일·네트워크 없이 마운트 때 만들고 `#s=` 복원과 같은 `restored → eng.upload` 길로 올린다.
+ * 팀 큐레이션 작품이 아니라 시작 소품이라 리믹스 계보(parent)는 달지 않는다.
+ *
+ * - tube = 장면이 올라오면 고를 관(사람이 먼저 고른 관이 있으면 그대로): 물은 용암에 닿으면 증기·돌이 된다 → 첫 붓기가 바로 반응한다.
+ *   모래(옛 기본값)는 아무것과도 반응하지 않는다.
+ * - demo = 첫 방문 데모 붓 자리: 맨 위 선반 용암 바로 위(약 30칸 위 — 1칸/틱이라 1초 안에 닿는다), 선반 폭을 훑어
+ *   새 용암에 계속 닿게 한다(한 곳에 부으면 돌 껍질 위에 물이 고여 반응이 멈춘다).
+ * 깨진 링크(없는 #s= id·디코드 실패 #g=)는 이 장면을 쓰지 않고 빈 홈 그대로다(골든셋 shareLinks.golden.test.ts) — 공유받은 장면으로 오해하지 않게.
+ */
+export const HOME_START = {
+  tube: 'water',
+  demo: { x: 0.74, y: 0.16, sway: 0.1 } as DemoAt,
+} as const
+
+/** 선반: 돌판 x0~x1(끝 포함), 윗면 y, 넘침 틈(L·R = 그쪽 턱 아래쪽이 뚫려 아래 선반으로 줄기가 떨어진다). */
+const START_SHELVES: readonly { x0: number; x1: number; y: number; gap?: 'L' | 'R' }[] = [
+  { x0: 720, x1: 1069, y: 151, gap: 'L' }, // → 둘째 선반 오른쪽
+  { x0: 391, x1: 760, y: 271, gap: 'L' }, // → 셋째 선반 오른쪽
+  { x0: 120, x1: 547, y: 401, gap: 'R' }, // → 넷째 선반 왼쪽
+  { x0: 300, x1: 1040, y: 511 },
+]
+const SLAB = 18 // 돌판 두께
+const POOL = 26 // 용암 깊이
+const LIP = { w: 6, h: POOL + 6 } // 양 끝 턱
+const GAP = 7 // 넘침 틈 높이
+
+export type StartRect = readonly [slug: string, x0: number, y0: number, x1: number, y1: number]
+/** 첫 장면 직사각형 표(격자 좌표, 끝 포함, 뒤가 앞을 덮는다). */
+export const START_RECTS: readonly StartRect[] = [
+  ...START_SHELVES.flatMap((s): StartRect[] => [
+    ['stone', s.x0, s.y, s.x1, s.y + SLAB - 1],
+    ['stone', s.x0, s.y - LIP.h, s.x0 + LIP.w - 1, s.y - 1],
+    ['stone', s.x1 - LIP.w + 1, s.y - LIP.h, s.x1, s.y - 1],
+    ['lava', s.x0 + LIP.w, s.y - POOL, s.x1 - LIP.w, s.y - 1],
+    ...(s.gap === 'L' ? [['lava', s.x0, s.y - GAP, s.x0 + LIP.w - 1, s.y - 1] as StartRect] : []),
+    ...(s.gap === 'R' ? [['lava', s.x1 - LIP.w + 1, s.y - GAP, s.x1, s.y - 1] as StartRect] : []),
+  ]),
+  ['stone', 120, 560, 1080, 577],
+  ['stone', 120, 530, 125, 559],
+  ['stone', 1075, 530, 1080, 559],
+  ['water', 126, 540, 1074, 559],
+]
+
+/** 첫 장면 격자(셀 = 재료 번호, 수명 비트 0 — 링크 복원과 같은 모양). index는 slug → 엔진 재료 번호. */
+export function startCells(W: number, H: number, index: (slug: string) => number): Uint32Array<ArrayBuffer> {
+  const cells = new Uint32Array(W * H)
+  for (const [slug, x0, y0, x1, y1] of START_RECTS) {
+    const m = index(slug)
+    for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) cells.fill(m, y * W + Math.max(0, x0), y * W + Math.min(W - 1, x1) + 1)
+  }
+  return cells
+}
+
+/**
+ * 첫 장면을 올릴까: 해시에 장면 키(s=·g=)가 아예 없을 때만. 형식이 틀린 링크(5자 #s=·깨진 #g=)도 장면을 기대하고 온 것이라
+ * 빈 홈 그대로 둔다(골든셋의 'blank' 기대값 유지).
+ */
+export function wantsStart(hash: string): boolean {
+  return !/[#&][sg]=/.test(hash)
 }
 
 /** 데모를 돌릴까: 첫 방문(키 없음) + reduced-motion 아님 + 빈 캔버스(링크로 연 장면이 아님). */
@@ -69,13 +153,21 @@ export function shouldDemo(o: { seen: boolean; reducedMotion: boolean; restored:
 
 export type Entry =
   | { kind: 'blank' }
+  | { kind: 'start' } // 해시 없음 → 첫 장면(START_RECTS)을 올렸다. 헤드라인은 빈 홈과 같다
   | { kind: 'opening' } // 해시에 장면 링크가 있고 아직 불러오는 중
   | { kind: 'scene'; id: string; title: string; creatorName: string | null; remixCount: number }
   | { kind: 'link' }
 
 export const HEADLINE = 'Pour something. It reacts.'
-export const HEADLINE_SUB = 'Pick a tube, then drag on the glass.'
-export const NO_GPU_HEADLINE = 'Today’s puzzle works here.'
+// 390에서 오른쪽 Puzzles 칩(#414)과 한 줄에 들어가는 길이(360폭까지 말줄임 없음)
+export const HEADLINE_SUB = 'Pick a tube, drag on the glass.'
+/** 무GPU(B4 ③, #414): 데일리만이 아니라 퍼즐 전체가 된다 — 1-1부터 시작하는 길이 주 CTA. */
+export const NO_GPU_HEADLINE = 'The puzzles work here.'
+export const NO_GPU_SUB = 'The sandbox can’t start in this browser, but every puzzle can.'
+/** 모바일 첫 화면 퍼즐 진입점(#414) — 헤더 내비가 메뉴 시트에 숨는 폭(< 840px)에서만 보인다. */
+export const PUZZLES_HREF = '/play'
+/** 첫 레벨(무GPU 홈의 주 CTA). 레벨 id는 바꾸지 않는다. */
+export const FIRST_LEVEL_ID = '1-1'
 
 /** 헤드라인 두 줄(제목·부제). 높이는 항상 두 줄로 예약한다(CLS). */
 export function entryHeadline(e: Entry): { title: string; sub: string } {
@@ -90,7 +182,16 @@ export function entryHeadline(e: Entry): { title: string; sub: string } {
   return { title: HEADLINE, sub: HEADLINE_SUB }
 }
 
+/* ---------- 벽 미리보기 대체(#414) ---------- */
+
+/** 벽 목록이 실패하거나 비면 큐레이션 몇 점을 대신 건다(빈 상태 문구 0). picks.ts 순서(이웃 색조가 겹치지 않게 짠 순서) 앞에서. */
+export const WALL_FALLBACK_N = 4
+export function wallFallback<T>(picks: readonly T[], n = WALL_FALLBACK_N): T[] {
+  return picks.slice(0, n)
+}
+
 /* ---------- 지층 띠(P2 readStrata — 띠 + "N days"만) ---------- */
+// #414: 기록이 하나도 없으면(새 방문자) 띠를 그리지 않는다 — 'Your strata 0 days' 빈 상자는 '아무것도 없음'으로 읽혔다(12-12 감사).
 
 /** 첫 기록일부터 오늘까지의 층(빠진 날 포함). 기록이 하나도 없으면 빈 배열. */
 export function strataBand(strata: readonly Stratum[]): Stratum[] {

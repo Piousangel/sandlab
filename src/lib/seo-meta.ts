@@ -28,7 +28,7 @@ export const SEO: Readonly<Record<string, Seo>> = {
   '/daily': {
     q: 'daily puzzle game online · daily physics puzzle',
     title: 'Daily puzzle game: one free physics puzzle a day' + T,
-    description: 'A new sand-and-water physics puzzle every day at midnight UTC, the same for everyone. Plan your moves, press Run, then share your stars. Works on phones.',
+    description: 'A daily physics puzzle with sand and water, the same for everyone. It changes at midnight UTC. Plan your moves, press Run, share your stars. Works on phones.',
   },
   '/play': {
     q: 'physics puzzle games online · water puzzle game online',

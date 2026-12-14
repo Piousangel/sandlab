@@ -195,11 +195,15 @@ const H: Record<string, (q: Record<string, string>) => Promise<string>> = {
         box = nb
         if (still) break
       }
-      if (!box || box.width === 0 || box.y < 0 || box.x < 0 || box.y + box.height > VIEW.height || box.x + box.width > VIEW.width) continue
+      if (!box || box.width === 0) continue
+      // 화면에 보이는 부분이 90% 이상이면 사람도 누른다(390 실패 화면 Retry가 1.4px 넘침, D-1203-10 리허설) — 보이는 부분의 가운데를 누른다
+      const vx0 = Math.max(0, box.x), vy0 = Math.max(0, box.y), vx1 = Math.min(VIEW.width, box.x + box.width), vy1 = Math.min(VIEW.height, box.y + box.height)
+      if (vx1 <= vx0 || vy1 <= vy0 || (vx1 - vx0) * (vy1 - vy0) < 0.9 * box.width * box.height) continue
+      const cx = (vx0 + vx1) / 2, cy = (vy0 + vy1) / 2
       // 다른 것(결과 카드 등)에 덮인 버튼은 사람도 못 누른다 — 그 점의 맨 위 요소가 이 버튼이어야 한다
-      const top = await b.evaluate((el) => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && el.contains(t) })
+      const top = await b.evaluate((el, [x, y]) => { const t = document.elementFromPoint(x, y); return !!t && el.contains(t) }, [cx, cy] as const)
       if (!top) continue
-      await page!.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await page!.mouse.click(cx, cy)
       hit = true
       break
     }

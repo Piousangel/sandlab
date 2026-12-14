@@ -150,12 +150,12 @@ describe('LevelAside(/play/[id] 새 셸 패널)', () => {
     for (const t of note.stuck) expect(html).toContain(`<li>${t}</li>`)
     expect(renderToStaticMarkup(<LevelAside {...props} notes={null} />)).not.toContain('Notes on')
   })
-  it('판별 설계 노트(#204): 원리·솔버 수치는 노트 절에, 함정·실패 자리는 stuck 문 안(mid 이상은 실패 전 hidden)', () => {
+  it('판별 설계 노트(#204·#441): 솔버 수치는 노트 절에, 원리·함정·실패 자리는 stuck 문 안(mid 이상은 실패 전 hidden)', () => {
     const note = levelNoteFor('2-5')!
     const d = note.design!
     const open = renderToStaticMarkup(<LevelAside {...props} notes={note} />)
     for (const t of [d.rule, d.trap, d.failSite, ...d.numbers.map((x) => x.text)]) expect(open).toContain(t)
-    // mid 이상(pull) 실패 0회: 함정·실패 자리는 hidden 안(서버 HTML에는 남는다), 원리·수치는 보인다
+    // mid 이상(pull) 실패 0회: 원리·함정·실패 자리는 hidden 안(서버 HTML에는 남는다), 수치는 보인다(D-1214-01)
     const locked = renderToStaticMarkup(
       <CoachGateContext.Provider value={{ pull: true, fails: 0, opened: 0, openHint: () => {} }}>
         <LevelAside {...props} notes={note} />
@@ -164,8 +164,10 @@ describe('LevelAside(/play/[id] 새 셸 패널)', () => {
     const visible = locked.replace(/<div hidden=""[^>]*>[\s\S]*?<\/div>/g, '')
     expect(visible).not.toContain(d.trap)
     expect(visible).not.toContain(d.failSite)
-    expect(visible).toContain(d.rule)
+    expect(visible).not.toContain(d.rule)
+    for (const x of d.numbers) expect(visible).toContain(x.text)
     expect(locked).toContain(d.trap)
+    expect(locked).toContain(d.rule)
   })
   it('시작 보드 이미지: alt·크기·lazy(CLS 0)', () => {
     const html = renderToStaticMarkup(<LevelAside {...props} thumb={{ src: '/ui-next/levels/1-1.png', alt: 'The 1-1 First Drop board before Run.' }} />)

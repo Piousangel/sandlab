@@ -4,7 +4,7 @@
 - HN 가이드라인(2026-12-12 확인): "Don't post generated text or AI-edited text." dang의 Show HN 안내도 "Write your text by hand. Don't use an LLM to generate any of it (not even a tiny bit, including to edit or spruce it up)."라고 쓴다. 출처는 https://news.ycombinator.com/newsguidelines.html , https://news.ycombinator.com/item?id=22336638 이다.
 - 그래서 이 문서에는 붙여넣을 문장을 두지 않는다. 제목 후보, 착지 URL, 첫 댓글에 담을 사실 메모(ID는 [facts.md](facts.md))만 둔다. **오너가 자기 말로 쓴다.** 댓글 답글도 같다. [faq.md](faq.md)는 사실 확인용이고 붙여넣기용이 아니다.
 - showhn.html(12-12 확인)에는 "Off topic: blog posts, sign-up pages, newsletters, lists, and other reading material. Those can't be tried out, so can't be Show HNs."라고 되어 있다. 그래서 **착지 URL은 learn 글이 아니라 직접 해볼 수 있는 홈이다.** 카드 #410은 learn 글을 착지로 적었지만 규칙에 맞춰 바꿨다. learn 글은 첫 댓글에 링크한다.
-- 신규 계정 제한: https://news.ycombinator.com/showlim 이 12-12에도 열린다("temporarily restricting Show HNs ... by users who aren't yet familiar with the site"). 기준치는 공개되지 않았다. **오너 계정이 Show HN을 올릴 수 있는지 12-20까지 확인**해야 한다(제출 화면 안내문). 계정 이름이 프로젝트 이름과 같으면 안 된다는 안내도 있다.
+- 신규 계정 제한: https://news.ycombinator.com/showlim 이 12-12에도 열린다("temporarily restricting Show HNs ... by users who aren't yet familiar with the site"). 기준치는 공개되지 않았다. **오너 계정이 Show HN을 올릴 수 있는지 12-17까지 확인**해야 한다(제출 화면 안내문, [APPROVAL.md](APPROVAL.md) 사전 확인 시트 A2). 계정 이름이 프로젝트 이름과 같으면 안 된다는 안내도 있다.
 
 ## 제목 후보 (HN 80자 이내, 대문자·느낌표 금지)
 1. `Show HN: Sandlab – falling sand on WebGPU with 2x2 Margolus blocks` (권장. 기술 사실 하나, F3)
