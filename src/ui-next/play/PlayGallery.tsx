@@ -59,7 +59,7 @@ export function PlayGallery({ levels, intro, children }: PlayGalleryProps) {
         {/* 'All levels' — 정적 HTML은 그대로, 마운트 뒤 잠긴 판에 꼬리표(맵과 같은 잠김 판정, #413) */}
         {levels.length > 0 && <LevelIndex levels={levels} />}
         <p className="sl-pg-daily">
-          One new puzzle every day, the same for everyone. <a href="/daily">Play today&apos;s daily</a>
+          A daily puzzle, the same for everyone. <a href="/daily">Play today&apos;s daily</a>
         </p>
       </main>
       <ShellFooter />

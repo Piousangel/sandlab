@@ -85,7 +85,7 @@ export function TodayCard({ quiet = false }: { quiet?: boolean }) {
         <div className="sl-today-txt">
           <p className="sl-today-kicker">{today ? `Daily No.${today.n}` : 'Daily puzzle'}</p>
           <p className="sl-today-title">{today ? today.level.name : 'Today’s puzzle'}</p>
-          <p className="sl-today-goal">{goal.length ? goalLine(goal) : 'A new puzzle every day.'}</p>
+          <p className="sl-today-goal">{goal.length ? goalLine(goal) : 'A daily puzzle, the same for everyone.'}</p>
         </div>
       </div>
       <a href="/daily" className={quiet ? 'sl-cta sl-cta-quiet' : 'sl-cta'}>
