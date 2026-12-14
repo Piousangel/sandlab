@@ -1,11 +1,9 @@
 import ContentShell from '@/components/ContentShell'
 import { CONTACT_EMAIL } from '@/lib/site'
+import { seoMetadata } from '@/lib/seo-meta'
 
-export const metadata = {
-  title: 'Privacy — Sandlab',
-  description: 'What Sandlab stores, what it does not, and how advertising cookies work on this site.',
-  alternates: { canonical: '/privacy' },
-}
+// 검색 제목·설명·canonical·공유 미리보기 = src/lib/seo-meta.ts 표(#409)
+export const metadata = seoMetadata('/privacy')
 
 const h2 = { fontSize: 20, marginTop: 28 } as const
 

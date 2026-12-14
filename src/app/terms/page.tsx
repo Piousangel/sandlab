@@ -1,11 +1,9 @@
 import ContentShell from '@/components/ContentShell'
 import { CONTACT_EMAIL } from '@/lib/site'
+import { seoMetadata } from '@/lib/seo-meta'
 
-export const metadata = {
-  title: 'Terms of use — Sandlab',
-  description: 'The rules for using Sandlab and publishing scenes to its gallery.',
-  alternates: { canonical: '/terms' },
-}
+// 검색 제목·설명·canonical·공유 미리보기 = src/lib/seo-meta.ts 표(#409)
+export const metadata = seoMetadata('/terms')
 
 const h2 = { fontSize: 20, marginTop: 28 } as const
 const a = { color: '#eef1f6' } as const

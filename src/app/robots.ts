@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { SITE } from '@/lib/site'
 import { NOINDEX } from '@/ui-next/flag'
+import { AI_CRAWLERS } from '@/lib/llms-txt'
 
 // 정적 export에 필요 — 빌드 때 robots.txt 파일로 굽는다.
 export const dynamic = 'force-static'
@@ -11,7 +12,11 @@ export default function robots(): MetadataRoute.Robots {
   // 컷오버(P12) 뒤 prod도 NEXT_PUBLIC_UI=next라 UI 플래그로 가르면 prod가 통째로 색인 차단된다 — 별도 플래그.
   if (NOINDEX) return { rules: { userAgent: '*', disallow: '/' } }
   return {
-    rules: { userAgent: '*', allow: '/' },
+    // AI 검색·답변 봇은 명시적으로 허용한다(#105 정책 — 유입이 병목이라 막지 않는다). 사이트 구조는 /llms.txt.
+    rules: [
+      { userAgent: '*', allow: '/' },
+      { userAgent: AI_CRAWLERS, allow: '/' },
+    ],
     sitemap: `${SITE}/sitemap.xml`,
     host: SITE,
   }

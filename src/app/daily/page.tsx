@@ -5,15 +5,13 @@ import { LEVELS } from '@/lib/spill/levels'
 import { levelById } from '@/lib/spill/client/catalog'
 import { describeLevel } from '@/lib/spill/client/describe'
 import { ShellFooter } from '@/ui-next/shell/ShellFooter'
+import { seoMetadata } from '@/lib/seo-meta'
 
 const DESCRIPTION =
-  'A new physics puzzle every day, the same for everyone. Solve it in as few moves as you can and share your result. Works on phones.'
+  'A daily physics puzzle, the same for everyone. Solve it in as few moves as you can and share your result. Works on phones.'
 
-export const metadata = {
-  title: 'Sandlab Daily — one falling-sand puzzle a day',
-  description: DESCRIPTION,
-  alternates: { canonical: '/daily' },
-}
+// 검색 제목·설명·canonical·공유 미리보기 = src/lib/seo-meta.ts 표(#409). DESCRIPTION은 구조화 데이터(<main> 안)용 — 검색어 겨냥으로는 바꾸지 않는다(사실 정정만: 데일리는 9판 순환, facts.md F19·#427)
+export const metadata = seoMetadata('/daily')
 
 // Spill 엔진(CPU) — WebGPU 불필요. 구조화 데이터도 그렇게 말한다.
 // DailySpill은 날짜를 클라이언트에서 고르므로 정적 HTML에 children이 없다 — JSON-LD는 바깥에 둔다.

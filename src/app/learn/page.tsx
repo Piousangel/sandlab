@@ -1,13 +1,10 @@
 import Link from 'next/link'
 import ContentShell from '@/components/ContentShell'
 import { ARTICLES, wordCount } from '@/lib/learn/articles'
+import { seoMetadata } from '@/lib/seo-meta'
 
-export const metadata = {
-  title: 'Learn — how Sandlab and falling-sand games work',
-  description:
-    'Long-form articles on how Sandlab simulates falling sand on the GPU, how its materials are defined, and where the genre came from.',
-  alternates: { canonical: '/learn' },
-}
+// 검색 제목·설명·canonical·공유 미리보기 = src/lib/seo-meta.ts 표(#409)
+export const metadata = seoMetadata('/learn')
 
 const fmt = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })

@@ -3,7 +3,8 @@
  * 마케팅 게시 링크의 `?ref=<채널>` 태그가 우선이고, 없으면 document.referrer 호스트를 몇 개 묶음으로 분류한다.
  * 원시 호스트·쿼리는 AE로 보내지 않는다(카디널리티·개인정보): 아래 고정 값만 나간다.
  */
-export const LANDING_TAGS = ['bluesky', 'x', 'reddit', 'hn', 'discord', 'mastodon', 'threads'] as const
+export const LANDING_TAGS = ['bluesky', 'x', 'reddit', 'hn', 'discord', 'mastodon', 'threads', 'qa'] as const
+// 'qa' = 팀 사람 QA(실기기·headed 브라우저) 진입 표시. scripts/metrics-report.mjs가 이 기기를 재방문·북극성 코호트에서 뺀다(#312, D-1209-11).
 export const LANDING_REFERRERS = [
   'google', 'bing', 'duckduckgo', 'naver', 'daum', 'reddit', 'x', 'bluesky', 'facebook', 'youtube', 'hn', 'threads', 'other',
 ] as const
