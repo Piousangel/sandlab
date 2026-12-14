@@ -37,6 +37,21 @@ export const PAIRS = [
   ['warn', 'bone-2', 3, '카드 위 상태 아이콘(실패)'],
   ['tube-line', 'bone-2', 3, '카드 위 시험관 윤곽'],
   ['on-kiln-2', 'kiln-2', 4.5, '어두운 패널 보조 글자'],
+  // /play 크롬 정리(카드 #227, D-1203-07) — 상태 글자·별·버튼 2종. 실패 문장 글자는 warn-text만(warn은 bone-2 위 글자 미달)
+  ['ok-text', 'bone', 4.5, '성공 글자(결과 판 기록 칸 ✓)'],
+  ['ok-text', 'bone-2', 4.5, '카드 위 성공 글자'],
+  ['warn-text', 'bone', 4.5, '실패 문장 글자'],
+  ['warn-text', 'bone-2', 4.5, '카드·결과 판 위 실패 문장'],
+  ['warn-text', '#f4eddd', 4.5, '메시지 판 위 실패 문장'],
+  ['ok-text', '#f4eddd', 4.5, '메시지 판 위 성공 글자'],
+  ['star', 'ink', 3, '별 채움 / ink 윤곽(비텍스트 — 채움은 윤곽 안에서만)'],
+  ['ink', 'bone-2', 3, '별 ink 윤곽 / 카드(비텍스트)'],
+  ['ember-edge', 'bone', 3, '주 pill 그림자 턱 --sl-lift-ember(비텍스트)'],
+  ['ink', 'stone', 4.5, '보조 원형 아이콘·글자'],
+  ['ink-2', 'stone', 4.5, '비활성 주 pill 글자(stone 면)'],
+  ['stone-line', 'bone', 3, '보조 원형 1px 선 / 바탕(비텍스트)'],
+  ['stone-line', 'bone-2', 3, '보조 원형 1px 선 / 카드(비텍스트)'],
+  ['stone-line', 'stone', 3, '보조 원형 1px 선 / 자기 면(비텍스트)'],
   // Spill 보드 목표 = 셀 영역(카드 #139, render/canvas.ts bakeBackdrop) — 물 표시색 윤곽 #3C93F5, 15% 틴트 #0F1E30, 빈 셀 #07090D.
   // 보드 표시색이 바뀌면 여기 hex도 같이 바뀐다(backdrop.test.ts·material.test.ts가 일치를 확인).
   ['#3C93F5', '#0F1E30', 3, '보드 목표 윤곽 / 목표 틴트(비텍스트)'],
@@ -53,10 +68,22 @@ export const PAIRS = [
   ['#67738C', '#39251C', 3, '보드 v2 wall / 지형 배경(비텍스트)'],
   ['#F8BA77', '#39251C', 3, '보드 v2 흙 / 지형 배경(비텍스트)'],
   ['#4594E6', '#39251C', 3, '보드 v2 물 / 지형 배경(비텍스트)'],
+  // /play 데스크톱 ㉰ 무대 채움(#227 PR3b, D-1203-13) — 헤더 글자 뒤 무대 면 가장 어두운 실측 #b38a64, 레벨 카드 사암 종이 가장 어두운 단 #dfc9a0
+  ['ink', '#b38a64', 4.5, '㉰ 무대 위 헤더 눈썹·h1'],
+  ['ink', '#dfc9a0', 4.5, '㉰ 레벨 카드 본문'],
+  ['ink-2', '#dfc9a0', 4.5, '㉰ 레벨 카드 L2·조건 글자'],
+  ['warn-text', '#dfc9a0', 4.5, '㉰ 레벨 카드 실패 원인 문장'],
+  ['ok-text', '#dfc9a0', 3, '㉰ 레벨 카드 달성 수치(title 24 굵게 — 큰 글자)'],
 ]
 
 /** 일부러 금지한 조합 — 미달이어야 정상(규칙이 문서와 함께 유지되게). 통과하게 바뀌면 규칙을 풀어도 된다는 뜻 */
-export const FORBIDDEN = [['ember-text', 'bone-2', 4.5, 'ember-text는 bone 위에서만 — 카드 위 링크는 ink + 밑줄']]
+export const FORBIDDEN = [
+  ['ember-text', 'bone-2', 4.5, 'ember-text는 bone 위에서만 — 카드 위 링크는 ink + 밑줄'],
+  // 카드 #227: 별 채움은 bone 위 2.50:1 — 채움만으로 상태를 표시하지 않고 ink 윤곽을 반드시 함께 그린다
+  ['star', 'bone', 3, 'star 채움은 ink 윤곽과 함께만 — 채움 단독 표시 금지'],
+  // 카드 #227: warn은 bone-2 위 글자 3.89:1 — 실패 문장 글자는 warn-text
+  ['warn', 'bone-2', 4.5, 'warn은 아이콘 전용 — 카드 위 실패 문장 글자는 warn-text'],
+]
 
 /** CSS 텍스트에서 :root의 --sl-* 선언을 읽는다(첫 선언 우선 — reduced-motion 재정의는 색이 아니라 무관). */
 /** @param {string} css @returns {Record<string, string>} */

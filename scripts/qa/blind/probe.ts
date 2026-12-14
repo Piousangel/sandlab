@@ -39,8 +39,10 @@ export function probePage(): Probe {
   const canvases = board ? board.querySelectorAll('canvas') : document.querySelectorAll('canvas')
   const overlay = canvases.length ? (canvases[canvases.length - 1] as HTMLElement) : null
   const r = overlay?.getBoundingClientRect()
-  const msgEl = document.querySelector('.sl-sp-msg-t')
-  const tone = document.querySelector('.sl-sp-msg')?.getAttribute('data-tone') ?? null
+  // 메시지 판 L1(#235·#250 이후 `.sl-sp-plate .sl-sp-l1`, data-tone 'fail'). 옛 메시지 줄(`.sl-sp-msg-t`)은 대비용으로 남긴다
+  const l1El = document.querySelector('.sl-sp-plate .sl-sp-l1')
+  const msgEl = l1El ?? document.querySelector('.sl-sp-msg-t')
+  const tone = (l1El ? l1El.getAttribute('data-tone') : document.querySelector('.sl-sp-msg')?.getAttribute('data-tone')) ?? null
   let ctl: Ctl | null = null
   let causes: { cause: string; text: string }[] = []
   const el = (overlay ?? document.querySelector('canvas')) as unknown as Record<string, unknown> | null

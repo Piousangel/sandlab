@@ -10,7 +10,7 @@ export const margolus: Article = {
     'Walks through the 1,200 × 600 grid of 32-bit cells, the four steps every 2×2 block runs each tick (ageing, reactions, falling, sliding), and the extra edge column the shifting grid needs. It ends with a bug the write-up itself caught: steam and smoke were sinking instead of rising.',
   cover: { src: '/ui-next/home/still.webp', alt: 'A still frame from the Sandlab sandbox: a tall pile of sand, a strip of water and a glowing heap of lava on a grey stone floor', width: 1200, height: 600 },
   published: '2026-10-09',
-  updated: '2026-10-09',
+  updated: '2026-12-04',
   sections: [
     {
       heading: 'The one job',
@@ -32,6 +32,17 @@ export const margolus: Article = {
         'Sandlab sidesteps the problem with a Margolus neighbourhood, a technique from cellular-automaton research described by Toffoli and Margolus. The grid is cut into blocks of 2 × 2 cells, and each GPU thread owns exactly one block. A thread reads its four cells, decides what happens among those four, and writes the same four cells back. No two threads ever touch the same cell in the same step, so there is nothing to race over. The shader uses no locks and no atomics.',
         'One problem remains. If the blocks never moved, a grain could never leave its block. So every tick the block grid shifts: on even ticks blocks start at (0, 0), on odd ticks at (1, 1). A grain that sits on a block’s bottom edge one tick is in the middle of a block the next, and it can keep falling.',
         'That shift has a practical side effect. When the origin moves to (1, 1), the first block starts at −1, half outside the grid, so the engine launches one extra column and row of blocks to reach the last cells. Without them the right and bottom edges would keep data from two frames earlier. Anything a block reads from outside the grid comes back as a wall, so the border behaves like a solid frame. The simulation also reads from one copy of the grid and writes into a second, then swaps them each tick, so nothing in a step can see a half-updated result.',
+        'The figure below runs that rule on a tiny grid with a single grain of sand. On tick 0 the grain sits on the bottom edge of its block, and the cell under it belongs to a different block, so it cannot move. On tick 1 the blocks have shifted, the grain is now in the top half of a block, and it drops one row. On tick 2 the blocks shift back and it drops again.',
+      ],
+      figures: [
+        {
+          src: '/learn/margolus-falling-sand/block-shift.svg',
+          alt: 'Three frames of an 8 by 6 grid with one sand grain: blocks start at 0,0 on even ticks and at 1,1 on odd ticks, and the grain falls one row on ticks 1 and 2.',
+          caption:
+            'One sand grain on an 8 × 6 grid, stepped with the rule port in scripts/verify-margolus.mjs. Orange marks the block that owns the grain; dashed blocks on odd ticks hang half outside the grid, and everything outside reads as wall.',
+          width: 656,
+          height: 306,
+        },
       ],
     },
     {
@@ -73,6 +84,17 @@ fn shouldSink(top : u32, bottom : u32) -> bool {
       paragraphs: [
         'A headless browser cannot run WebGPU, so the shader cannot be tested in an automated run. The property being claimed, though, comes from the rules, not the hardware. Sandlab keeps a line-for-line JavaScript copy of the movement rules (scripts/verify-margolus.mjs) and runs it on a 64 × 48 grid. On 9 October 2026 it reported nine checks, all passing.',
         'Mass conservation: a random mix of sand, water, oil, smoke and stone runs for 400 ticks, and every material count at the end matches the start exactly. Fixed materials stay fixed: 40 scattered stone cells are all in place after 200 ticks. Layering by weight: the grid starts upside down, sand on top, water in the middle, oil at the bottom, and after 3,000 ticks the average row (higher means lower on screen) is oil 9.0, water 25.5, sand 40.0. Spreading: a column of sand dropped in the centre settles into 96 cells left of centre and 83 right, a 7.3% difference, under the test’s 15% limit. Sand reaches the floor: one row of 64 grains ends as 64 grains filling all 64 bottom cells. And the two checks added with the gas fix: a block of smoke rises from an average row of 22.5 to 2.3 in 100 ticks, and a row of oil still reaches the floor.',
+        'The layering check is easy to picture. Twenty ticks in, the three layers are passing through each other in thin interleaved bands; by tick 3,000 they have sorted by weight, and the count of each material is the same in every frame.',
+      ],
+      figures: [
+        {
+          src: '/learn/margolus-falling-sand/layering-test.svg',
+          alt: 'Three frames of a 64 by 48 grid: sand on top, water in the middle and oil at the bottom at tick 0, interleaved bands at tick 20, and oil, water, sand from top to bottom at tick 3,000.',
+          caption:
+            'The layering test from scripts/verify-margolus.mjs, drawn at ticks 0, 20 and 3,000. 960 sand, 896 water and 1,216 oil cells in every frame; the average rows end at 40.0, 25.5 and 9.0.',
+          width: 632,
+          height: 288,
+        },
       ],
     },
     {

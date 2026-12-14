@@ -11,6 +11,20 @@ describe('classifyLanding', () => {
   it('모르는 태그는 tag-other(임의 문자열이 AE로 새지 않는다)', () => {
     expect(classifyLanding('?ref=zzz-<script>', '', own)).toBe('tag-other')
   })
+  it('?ref=qa는 tag-qa — 사람 QA 기기를 지표에서 뺄 수 있게(#312, D-1209-11)', () => {
+    expect(classifyLanding('?ref=qa', '', own)).toBe('tag-qa')
+    expect(classifyLanding('?ref=QA', 'https://www.google.com/', own)).toBe('tag-qa')
+    expect(LANDING_REFS).toContain('tag-qa')
+    // 기존 태그 분류는 그대로
+    expect(classifyLanding('?ref=qaa', '', own)).toBe('tag-other')
+    expect(classifyLanding('?ref=hn', '', own)).toBe('tag-hn')
+  })
+  it('?ref=itch는 tag-itch — itch 유입이 tag-other(QA 제외)로 빠지지 않는다(#427, D-1213-01)', () => {
+    expect(classifyLanding('?ref=itch', '', own)).toBe('tag-itch')
+    expect(classifyLanding('?ref=qa', '', own)).toBe('tag-qa')
+    expect(classifyLanding('?ref=itchio', '', own)).toBe('tag-other')
+    expect(LANDING_REFS).toContain('tag-itch')
+  })
   it('referrer 호스트를 묶음으로 분류', () => {
     expect(classifyLanding('', 'https://www.google.com/', own)).toBe('ref-google')
     expect(classifyLanding('', 'https://www.google.co.kr/search?q=x', own)).toBe('ref-google')

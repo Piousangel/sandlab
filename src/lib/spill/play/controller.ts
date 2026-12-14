@@ -318,6 +318,9 @@ export class SpillController {
     const measure = !this.capMeasured
     const t0 = measure ? this.now() : 0
     const u = a.step()
+    // 격자가 한 틱 움직였으니 캐시한 상태는 낡았다 — 이 틱의 이벤트(fail·clear·latch) 안에서 getState()가 새 상태를 읽게(#216:
+    // 'fail' 안의 observeFail이 이전 틱 상태(failReason null)를 읽어 게이트 판 원인이 dry로 나왔다). 시뮬·판정은 그대로.
+    this.state = null
     if (measure) this.sample(this.now() - t0)
     const tick = a.sim.tick
     const left = a.judge.left

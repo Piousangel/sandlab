@@ -9,6 +9,9 @@
 #     첫 배포 뒤 확인: curl -X POST <프리뷰>/api/daily → 403, curl <프리뷰>/api/scenes → 200(prod와 같은 목록).
 # 실행하려면 Actions > deploy-preview > Run workflow 에서 confirm 칸에 `preview`를 적는다(실수 실행 방지).
 # 시크릿: deploy.yml과 같은 CLOUDFLARE_API_TOKEN(Workers Scripts:Edit면 새 Worker 생성 가능)·CLOUDFLARE_ACCOUNT_ID.
+# 블라인드 기간 잠금(#231, D-1203-10): 저장소 변수 PREVIEW_LOCK(우선) 또는 main의 .github/blind-freeze `PREVIEW_LOCK=` 줄.
+#   0/빈 값 = 잠금 없음, 1 = 전부 막음, 브랜치 이름·커밋 SHA = 그 ref만 허용. 주의: dispatch는 고른 ref의 이 파일을 쓰므로
+#   이 잠금 단계가 없는(이 변경 전에 갈라진) ref는 막지 못한다 — 블라인드용 ref는 main을 받아 둔다.
 # 첫 배포 뒤: curl -I 로 정적 파일·404·/s/x·/api/scenes 네 종류에 `x-robots-tag: noindex, nofollow`, <html>에 class가 있는지 확인.
 name: deploy-preview
 on:
@@ -35,6 +38,11 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: preview lock (#231)
+        run: node scripts/checks/pr-guard.mjs preview-lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_LOCK: ${{ vars.PREVIEW_LOCK }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test

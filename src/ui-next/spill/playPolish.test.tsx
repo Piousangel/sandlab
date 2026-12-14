@@ -18,7 +18,7 @@ import { computeLayout } from '@/lib/spill/render/layout'
 import { spillChrome } from './chrome'
 import { StarMark } from './HudArt'
 import { hudConds } from './hudModel'
-import { Frame, StarConds } from './SpillHud'
+import { Frame, ProgressLine, StarConds } from './SpillHud'
 import { sheetStars } from '../result/model'
 import { SpillResult } from '../result/SpillResult'
 import type { SpillFrameProps, SpillResultProps } from '../shell/spillTypes'
@@ -41,7 +41,7 @@ describe('① Gem 칩 숨김 + 보이는 칩 = 시트 별 = 판정', () => {
     const base = { phase: 'setup' as const, gemsGot: 0, moves: 0, ticks: 0, par: { moves: 1, secs: 4.7 } }
     expect(hudConds({ ...base, gemTotal: 0 }).map((c) => c.key)).toEqual(['clear', 'par'])
     expect(hudConds({ ...base, gemTotal: 1 }).map((c) => c.key)).toEqual(['clear', 'gem', 'par'])
-    const html = renderToStaticMarkup(<StarConds conds={hudConds({ ...base, gemTotal: 0 })} wide={false} />)
+    const html = renderToStaticMarkup(<StarConds conds={hudConds({ ...base, gemTotal: 0 })} />)
     expect(html).not.toContain('data-star="gem"')
   })
   it('실제 보석 0 레벨(2-4)과 데일리 풀: 레벨 정의의 보석 수 0이면 칩이 없다', () => {
@@ -67,12 +67,15 @@ describe('① Gem 칩 숨김 + 보이는 칩 = 시트 별 = 판정', () => {
   })
 })
 
-describe('② 390 Par 칩 기준값', () => {
-  it.each(['1-1', '1-2', '1-3'])('%s: 좁은 칩에도 par 수·시간', (id) => {
+describe('② Par 수·시간은 진행 줄 한 곳(#227 PR2 — HUD Par 칩 삭제, 수를 숨기는 1-1·1-2도 Par는 보인다)', () => {
+  it.each(['1-1', '1-2', '1-3'])('%s: 진행 줄에 par 수·시간, 별 묶음에는 숫자 없음', (id) => {
     const l = lv(id)
     const conds = hudConds({ phase: 'setup', gemsGot: 0, gemTotal: (l.gems ?? []).length, moves: 0, ticks: 0, par: l.par ?? null })
-    const html = renderToStaticMarkup(<StarConds conds={conds} wide={false} />)
-    expect(html).toMatch(new RegExp(`data-star="par"[\\s\\S]*sl-sp-star-d[^>]*>[^<]*${l.par!.moves}/${l.par!.secs.toFixed(1)}s`))
+    expect(renderToStaticMarkup(<StarConds conds={conds} />)).not.toMatch(/>[^<]*\d[^<]*</)
+    const moves = id === '1-3' ? 0 : null
+    const line = renderToStaticMarkup(<ProgressLine progress={{ moves, par: l.par ?? null, over: false }} />).replace(/<[^>]+>/g, '')
+    expect(line).toContain(`Par ${l.par!.moves} ${l.par!.moves === 1 ? 'move' : 'moves'} in ${l.par!.secs.toFixed(1)}s`)
+    expect(/^\d+ moves?/.test(line)).toBe(moves !== null)
   })
 })
 
@@ -145,5 +148,11 @@ describe('⑥ 결과 중 진행 줄 숨김', () => {
   it('도구 숨김(결과)이면 hud-moves 없음, 아니면 있음', () => {
     expect(renderToStaticMarkup(<Frame {...frame(false)} />)).toContain('data-testid="hud-moves"')
     expect(renderToStaticMarkup(<Frame {...frame(true)} />)).not.toContain('data-testid="hud-moves"')
+  })
+  it('#227 PR2: Undo·Reset·속도 = 보조 원형(.sl-btn-round + data-tray), Retry = 주 pill(.sl-btn-primary)', () => {
+    const html = renderToStaticMarkup(<Frame {...frame(false)} />)
+    for (const name of ['Undo', 'Reset \\(hold to clear all\\)', 'Speed 1x'])
+      expect(html, name).toMatch(new RegExp(`class="sl-sp-tool sl-btn-round[^"]*" data-tray[^>]*aria-label="${name}"`))
+    expect(html).toMatch(/<button[^>]*class="sl-sp-run sl-btn-primary"[^>]*data-primary="1"/)
   })
 })
