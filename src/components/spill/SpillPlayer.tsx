@@ -27,6 +27,7 @@ import { describeLevel, goalBrief, verbBrief } from '@/lib/spill/client/describe
 import { plateView } from '@/lib/spill/client/plate'
 import { trackEvent } from '@/lib/sand/gallery'
 import { failEvent, firstCluster, stuckEventFor } from '@/lib/spill/client/stuck'
+import { clearEvent, hintShownEvent, watchStartEvent } from '@/lib/spill/client/exposure'
 import { CAUSE_CODES, observeFail, type CauseLine } from '@/lib/spill/client/cause'
 import { coachView, hintStages } from '@/lib/spill/client/coach'
 import { CoachGateContext } from '@/lib/spill/client/coachGate'
@@ -52,6 +53,8 @@ interface Props {
    */
   onCleared?: (info: { stars: number; moves: number; ticks: number; mask: number }) => DailyClear | void
   children?: ReactNode
+  /** 설명 패널 맨 위 안내(/play/[id]의 잠긴 판 띠, #413). 보드·트레이 밖이라 판 크기·메시지 줄을 밀지 않는다. 데일리는 넘기지 않는다. */
+  notice?: ReactNode
   /** 새 HUD(프리뷰) 전용: 제목 옆 표식(기본 레벨 id — 데일리는 No.N)과 뒤로 가기 링크. */
   badge?: string
   back?: { href: string; label: string }
@@ -134,7 +137,7 @@ function measure(probe: HTMLElement | null): Layout {
 
 const cellCenter = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
 
-export default function SpillPlayer({ level, nextId, nextName, onCleared, children, badge, back }: Props) {
+export default function SpillPlayer({ level, nextId, nextName, onCleared, children, notice, badge, back }: Props) {
   const [ctl] = useState(() => new SpillController(level))
   const [audio] = useState(() => new SpillAudio())
   const fx = useRef(new Fx(level.salt || 1))
@@ -179,6 +182,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   // 관찰 이벤트 play_first_move(#215): 착지(puzzle_land) 시각 → 이 페이지의 첫 수까지 ms. 페이지당 1회(관문 아님, 경보 분모 = puzzle_land)
   const landAtRef = useRef<number | null>(null)
   const firstMoveRef = useRef(false)
+  // #301: intro 자동 힌트 노출(hint_shown) 페이지당 1회
+  const hintShownRef = useRef(false)
   modeRef.current = mode
   selectedRef.current = selected
   layoutRef.current = layout
@@ -288,7 +293,9 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
             outcome = o
             setBest(starCount(o.record.stars))
             void postClear(level.id, { pid: getPid(), moves: r.moves, ticks: r.ticks, lh: ctl.lh })
-            trackEvent('challenge_clear', level.id, r.ticks)
+            // #301: x = [moves, par 수] — Par 달성(수)의 분모. value(ticks)는 그대로
+            const ce = clearEvent(level, r)
+            trackEvent(ce.event, ce.ref, ce.value, ce.x)
             if (modeRef.current === 'play') daily = onCleared?.({ stars: starCount(starMask(st)), moves: r.moves, ticks: r.ticks, mask: starMask(st) }) ?? null
           }
           if (modeRef.current === 'autoplay') document.body.dataset.autoplay = autoplayMark(r, level)
@@ -627,6 +634,10 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   }
 
   const watch = () => {
+    if (modeRef.current === 'play') {
+      const w = watchStartEvent(level, ctl.getState().fails)
+      trackEvent(w.event, w.ref, w.value)
+    }
     setMode('watch')
     modeRef.current = 'watch'
     startWatch(ctl)
@@ -646,6 +657,12 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const hintText = coach.hintText
   const message = toastText ?? failText ?? hintText ?? (mode === 'autoplay' || mode === 'watch' ? 'Solution replay' : null)
   const canWatch = coach.canWatch
+  // #301: intro 판 자동 힌트가 처음 보일 때 hint_shown 1회(관찰만 — 화면·문구 그대로). pull 판은 hint_open이 센다
+  useEffect(() => {
+    if (mode !== 'play') return
+    const h = hintShownEvent(level, coach, s.fails, hintShownRef)
+    if (h) trackEvent(h.event, h.ref, h.value)
+  }, [mode, level, coach.pull, hintText, s.fails])
   // Hint 버튼(#216): 준비 화면·실패 화면 모두(coach.ts setup || failed) — 토스트가 잠깐 뜰 때만 숨긴다
   const hintBtn = coach.hintButton && !toastText && mode === 'play' ? coach.hintButton : null
   // 보드 아래 종이 판 두 줄(#215·#216, D-1203-03 상태 표): 실패 = 원인 사실 + 관찰 지시, Retry 뒤 = 'Last run:' + 힌트/동사
@@ -778,6 +795,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           }
           aside={
             <>
+              {notice}
               <h2 style={{ marginTop: 0 }}>How to win</h2>
               <ul>
                 {sameGoalsOnce(desc.goals).map((g, k) => (
@@ -894,6 +912,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
         )}
       </div>
       <aside className="spill-panel">
+        {notice}
         <h2 style={{ marginTop: 0 }}>Goal</h2>
         <ul>
           {desc.goals.map((g, k) => {
