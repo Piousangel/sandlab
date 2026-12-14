@@ -403,10 +403,17 @@
 .sl-spill[data-desk] .sl-sp-stars {
   margin: 0;
 }
-/* 헤더 칩 모드(#288): 목표가 4개 이상인 판(1-8)은 헤더(= 창 − 사이드바 320)가 800 미만이면 항아리 칩 숫자를 접근 이름에만(보석 칸 숫자는 그대로) — 항아리 게이지(채움·링)가 말한다.
-   play-header-sweep 실측: 1-8 숫자 칩은 창 1080부터 들어간다(여유 40). 레벨 카드 안 게이지·390은 그대로 */
-@media (min-width: 900px) and (max-width: 1119px) {
+/* 헤더 칩 모드(#288): 목표가 4개 이상인 판(1-8)은 좁은 헤더(= 창 − 사이드바 320)에 칩이 다 들지 않는다 — 임시 규칙, 결정 요청 중(#288 리뷰).
+   ① 창 ≤1139: 항아리 칩 숫자를 접근 이름에만(보석 숫자는 그대로) — 항아리 게이지(채움·링)가 말한다.
+   ② 창 ≤979: 피할 칩 이름도 접근 이름에만(준비 화면은 메시지 판 'not the skull pot'이 글자로 말한다).
+   play-header-sweep 실측(해골 이름 유지 뒤): 1-8 숫자 칩은 창 1140부터, 해골 이름 칩은 980부터 든다. 레벨 카드·390은 그대로 */
+@media (min-width: 900px) and (max-width: 1139px) {
   .sl-spill[data-desk] .sl-sp-hdr .sl-sp-goals:is([data-n='4'], [data-n='5'], [data-n='6']) .sl-sp-goal > .sl-sp-goal-v {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (max-width: 979px) {
+  .sl-spill[data-desk] .sl-sp-hdr .sl-sp-goals:is([data-n='4'], [data-n='5'], [data-n='6']) .sl-sp-goal-l {
     display: none;
   }
 }
