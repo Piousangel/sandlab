@@ -9,6 +9,8 @@ import { levelNoteFor } from '@/content/level-notes'
 // 리디자인 P8: 새 셸(프리뷰 빌드)은 설명 패널을 LevelAside로(인라인 색 없음, 목표 → 방법 순), classic(prod)은 null → 아래 지금 패널 그대로
 import { LevelAside } from '@ui-shell'
 import { HintDetails } from '@/components/spill/AsideGate'
+// 잠긴 판 띠(#413): 직접 URL도 맵·목록과 같은 잠김 판정을 보인다(플레이는 막지 않음, D-1212-01 B안). 정적 HTML은 비어 있다
+import { LockBand } from '@/ui-next/play/LockBand'
 import { seoMetadata } from '@/lib/seo-meta'
 
 export const dynamicParams = false
@@ -38,6 +40,8 @@ function boardAlt(id: string, name: string, d: ReturnType<typeof describeLevel>)
   return `The ${id} ${name} board before Run. Goal: ${goal}.${mats}`
 }
 const a = { color: '#A04F00', fontWeight: 700 } as const
+/** 잠김 판정에 쓰는 판 목록(id·월드·이름만 — 레벨 정의는 클라이언트로 보내지 않는다). */
+const LOCK_REFS = ordered(LEVELS).map((l) => ({ id: l.id, world: l.world, name: l.name }))
 
 export default async function Page({ params }: Props) {
   const { id } = await params
@@ -48,7 +52,7 @@ export default async function Page({ params }: Props) {
   // <main> 하나(D-1202-09 #204): 플레이 화면 전체(헤더 h1·보드·설명 패널)가 이 쪽의 본문이다
   return (
     <main className="sl-play-main">
-    <SpillPlayer level={level} nextId={next?.id ?? null} nextName={next?.name ?? null}>
+    <SpillPlayer level={level} nextId={next?.id ?? null} nextName={next?.name ?? null} notice={<LockBand id={level.id} levels={LOCK_REFS} />}>
       {LevelAside ? (
         <LevelAside
           id={level.id}

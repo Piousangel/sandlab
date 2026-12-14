@@ -443,6 +443,7 @@ export function funnelVerdict({ instr, baseTop3, base, cmp }) {
  * QA 태그 landing ref. `tag-qa` = src/lib/sand/landing.ts LANDING_TAGS에 qa가 들어간 뒤(12-13 뒤, 동결 해제 후) 값.
  * `tag-other` = 그 전까지 `?ref=qa`가 기록되는 값(모르는 ?ref= 태그는 모두 tag-other). 마케팅 링크는 알려진 태그만 쓰고,
  * 12-01~10 지표 10개에서 tag-other는 0이었다(과거 오염 0, 8회차 실측). src 변경이 머지되면 tag-other를 뺄지 다시 본다.
+ * `tag-itch`(#427)는 외부 유입이라 여기 넣지 않는다 — LANDING_TAGS에 itch가 없던 동안 `?ref=itch`는 tag-other로 QA에 빠졌다.
  */
 export const QA_LANDING_REFS = ['tag-qa', 'tag-other']
 const QA_REFS = new Set(QA_LANDING_REFS)
