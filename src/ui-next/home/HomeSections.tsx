@@ -1,8 +1,9 @@
 'use client'
 
 /**
- * 홈 아래쪽 구역 — 오늘 카드(S5: 실루엣·제목·한 줄 + Solve today), 지층 띠(P2 readStrata, 띠 + "N days"만),
- * 벽 미리보기(갤러리 2점), 무GPU 홈의 시작 카드(#414: 1-1 실루엣 + Start the puzzles).
+ * 홈 아래쪽 구역 — 오늘 카드(S5: 시작 보드 썸네일·제목·목표 + 피할 목표 한 줄 + Solve today), 지층 띠(P2 readStrata, 띠 + "N days"만),
+ * 벽 미리보기(갤러리 2점), 무GPU 홈의 시작 카드(#414: 1-1 썸네일 + Start the puzzles).
+ * 판 그림은 /play 전시실과 같은 정적 썸네일(#311) — 홈 JS에 Spill 시뮬·렌더러를 싣지 않는다.
  * 오늘 카드·벽은 높이를 CSS로 예약해 마운트 뒤 내용이 바뀌어도 아래가 밀리지 않는다(CLS).
  * #414 빈 상태 0: 지층은 기록이 1일 이상일 때만 그린다(SSR에는 없음 — 첫 화면 아래라 첫 화면 CLS 0),
  * 벽 목록이 실패하거나 비면 큐레이션 4점(정적 썸네일)을 건다.
@@ -50,9 +51,11 @@ export function TodayCard({ quiet = false }: { quiet?: boolean }) {
       </h2>
       <div className="sl-today">
         <div className="sl-today-sil">
-          {/* #311: 플레이 보드와 같은 색 — /play 전시실 썸네일(보드 렌더로 구운 PNG). 홈 첫 화면 JS에 시뮬·렌더러를 싣지 않는다 */}
+          {/* #311: 플레이 보드와 같은 색 — /play 전시실 썸네일(보드 렌더로 구운 PNG) */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           {today && <img src={thumbSrc(today.level.id)} width={160} height={240} className="sl-today-canvas" alt="" decoding="async" draggable={false} />}
         </div>
+        {/* 피할 목표는 데일리 시작 화면처럼 따로 한 줄 — 말줄임은 목표 줄만 받고, 피할 줄은 늘 전부 보인다(#311 리뷰) */}
         <div className="sl-today-txt">
           <p className="sl-today-kicker">{today ? `Daily No.${today.n}` : 'Daily puzzle'}</p>
           <p className="sl-today-title">{today ? today.level.name : 'Today’s puzzle'}</p>
@@ -75,7 +78,7 @@ export function TodayCard({ quiet = false }: { quiet?: boolean }) {
 const FIRST_LEVEL = levelById(LEVELS, FIRST_LEVEL_ID) ?? null
 
 /**
- * 무GPU 홈의 시작 카드(#414): 첫 레벨(1-1) 실루엣·이름·목표 + 주 CTA 'Start the puzzles'. Spill은 2D 캔버스라 WebGPU 없이 돈다.
+ * 무GPU 홈의 시작 카드(#414): 첫 레벨(1-1) 썸네일·이름·목표 + 주 CTA 'Start the puzzles'. Spill은 2D 캔버스라 WebGPU 없이 돈다.
  * 오늘 데일리가 캠페인 중간 레벨이어도(12-12: No.65 = 1-4) 처음부터 하는 길이 첫 화면에 있다. 모양은 /play의 첫 방 카드와 같은 말(First room · 1-1).
  */
 export function StartCard() {
@@ -87,6 +90,8 @@ export function StartCard() {
       </h2>
       <div className="sl-today">
         <div className="sl-today-sil">
+          {/* #311: /play 첫 방 카드와 같은 썸네일 */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={thumbSrc(FIRST_LEVEL_ID)} width={160} height={240} className="sl-today-canvas sl-start-canvas" alt="" decoding="async" draggable={false} />
         </div>
         <div className="sl-today-txt">
