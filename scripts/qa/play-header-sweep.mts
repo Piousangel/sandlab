@@ -38,8 +38,8 @@ const BLOCK = /\/api\/|cdn-cgi\/(rum|beacon)|googlesyndication|googletagmanager|
 
 const WIDTHS = QUICK ? [900, 960, 1024, 1180, 1280, 1366] : Array.from({ length: 26 }, (_, k) => 900 + k * 20)
 const HEIGHTS = QUICK ? [768, 900] : [720, 768, 800, 900]
-// 1-8 = 목표가 가장 많은 판(항아리 4) — 칩 줄 최악 경우
-const IDS = ['1-1', '1-3', '2-5', '1-8']
+// 1-8 = 목표가 가장 많은 판(항아리 4) — 칩 줄 최악 경우 · 1-5 = 해골 칩(이름 유지) 판(hud-text 장면)
+const IDS = ['1-1', '1-3', '2-5', '1-8', '1-5']
 
 interface Box { x: number; r: number; y: number; b: number }
 interface Cell {
@@ -97,6 +97,7 @@ async function measure(browser: any, base: string, w: number, h: number, id: str
     for (const [k, e] of [['sound', sound], ['menu', menu]] as const) {
       if (!e) continue
       const r = e.getBoundingClientRect()
+      if (r.width === 0) continue
       const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
       hit[k] = !!t && (t === e || e.contains(t))
     }

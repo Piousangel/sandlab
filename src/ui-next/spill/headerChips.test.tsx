@@ -53,6 +53,17 @@ describe('#288 데스크톱 헤더 칩 모드', () => {
     expect(header(html)).not.toContain('sl-sp-goal-l')
     expect(line(html)).toContain('aria-label="Stars"')
   })
+  it('② 피할 칩(해골)은 칩 모드 헤더에서도 이름을 둔다(hud-text 피할 것) — 390 목표 띠는 그대로', () => {
+    const withSkull = (vw: number, vh: number) => {
+      const f = frame(vw, vh)
+      return { ...f, goals: [...f.goals, { ...goal('Skull pot', 2), kind: 'bad', value: '0/50', num: '0/50' }] } as unknown as SpillFrameProps
+    }
+    const desk = header(renderToStaticMarkup(<Frame {...withSkull(900, 768)} />))
+    expect(desk.match(/class="sl-sp-goal-l"/g)?.length).toBe(1)
+    expect(desk).toContain('Skull pot')
+    const phone = renderToStaticMarkup(<Frame {...withSkull(390, 844)} />)
+    expect(part(phone, '</header>', 'class="sl-sp-stage"')).not.toContain('class="sl-sp-goal-l"')
+  })
   it('② 목표 1개면 칩 이름을 둔다', () => {
     expect(header(renderToStaticMarkup(<Frame {...frame(900, 768, 1)} />))).toContain('sl-sp-goal-l')
   })

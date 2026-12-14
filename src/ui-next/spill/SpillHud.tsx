@@ -144,8 +144,7 @@ function GemSocket({ got, total }: { got: number; total: number }) {
  * 목표 띠: 항아리들 + 보석 칸. 칩은 보드 위 냄비의 화면 x 순서(왼쪽 → 오른쪽, #215) — 이름(Left pot·Right pot)과 자리가 맞게.
  * x가 없으면(옛 호출) 해골 항아리를 앞에 — GoalDock과 같은 순서.
  */
-/** named: true = 칩마다 이름, false = 이름 0, 'bad' = 피할 칩(해골)만 이름(데스크톱 헤더 칩 모드 #288 — 'skull pot'이 화면 글자로 남게, D-1211-02 hud-text). */
-export function GoalStrip({ goals, gems, named }: { goals: DockRow[]; gems: { got: number; total: number }; named: boolean | 'bad' }) {
+export function GoalStrip({ goals, gems, named, nameBad = false }: { goals: DockRow[]; gems: { got: number; total: number }; named: boolean; nameBad?: boolean }) {
   const rows = goals.every((g) => g.x !== undefined)
     ? goals.map((g, k) => ({ g, k })).sort((a, b) => a.g.x! - b.g.x! || a.k - b.k).map((o) => o.g)
     : [...goals].sort((a, b) => Number(b.kind === 'bad') - Number(a.kind === 'bad'))
@@ -153,7 +152,9 @@ export function GoalStrip({ goals, gems, named }: { goals: DockRow[]; gems: { go
     // 가로 스크롤 목록은 키보드로도 스크롤되게 포커스를 받는다(axe scrollable-region-focusable)
     <ul className="sl-sp-goals" aria-label="Goals" tabIndex={0} data-n={rows.length}>
       {rows.map((r, k) => (
-        <GoalJar key={k} row={r} named={named === true || (named === 'bad' && r.kind === 'bad')} />
+        // nameBad(데스크톱 헤더 칩 모드): 피할 칩(해골)은 이름을 둔다 — '무엇을 피하나'는 글자로 읽혀야 한다(#288 리뷰, hud-text 피할 것).
+        // 390 목표 띠는 그대로(이름을 넣으면 1-8 마지막 칩이 가로 스크롤 밖으로 밀린다 — hud-text 390 1-8 수량). 데스크톱은 헤더가 날개까지라 든다(spill.css)
+        <GoalJar key={k} row={r} named={named || (nameBad && r.kind === 'bad')} />
       ))}
       {gems.total > 0 && <GemSocket got={gems.got} total={gems.total} />}
     </ul>
@@ -426,11 +427,10 @@ export function Frame(p: SpillFrameProps) {
           action={p.onWatch && !desk ? <WatchSolution onWatch={p.onWatch} /> : null}
         >
           {chips && (
-            // 헤더 칩(#288, D-1209-04): 이름 없는 칩(390과 같은 규칙 — 목표 1개면 이름) — 별 묶음은 진행 줄 오른쪽으로(아래).
+            // 헤더 칩(#288, D-1209-04): 이름 없는 칩(390과 같은 규칙 — 목표 1개면 이름, 피할 칩은 늘 이름) — 별 묶음은 진행 줄 오른쪽으로(아래).
             // 900~1300폭에서 이름 칩 + 별이 제목·소리·메뉴를 덮었다(900 1-3 제목 108px, 별이 메뉴 44px — 클릭 가로챔)
-            // 피할 칩(해골)은 이름을 남긴다 — 'Skull pot'이 접근 이름에만 있으면 화면에서 피할 것을 잃는다(D-1211-02 hud-text 900 1-5·2-5)
             <div className="sl-sp-strip">
-              <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1 || 'bad'} />
+              <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} nameBad />
             </div>
           )}
         </SpillHeader>
