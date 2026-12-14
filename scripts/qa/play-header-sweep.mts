@@ -12,12 +12,15 @@
  *  - H5 (--ref) 보드 rect가 기준 빌드와 같은 칸에서 같다(보드 크기 불변)
  *  - H6 별 묶음이 첫 화면에 보인다(헤더 칩 모드 = 진행 줄, 카드 모드 = 오른쪽 카드) — 칩을 줄이다 별을 잃지 않게
  *  - H7 진행 줄 요소(진행 글자·inline 메시지 판·별 묶음)가 서로 겹치지 않고 줄 안에 들며, 진행 글자가 잘리지 않는다
+ *  - H8 트레이(#306, D-1209-06): 메시지 판·진행 줄이 보드 액자와 겹치지 않고(top ≥ 액자 bottom), 진행 줄·도구 줄이 트레이 안·뷰포트 안(잘림 0).
+ *       레벨 카드 모드(data-card — 트레이에 진행 줄·도구 줄만)는 보드 액자 아래 → 진행 줄 간격 ≤ 16px(1366×768 112px 띠 재발 방지)
  * 레벨 카드가 생기는 폭(data-card)은 헤더에 칩이 없다 — 같은 단언을 그대로 돈다(겹칠 것이 없어 초록).
  * M1(#288 01:24 리뷰): 1-3·2-5 × 900·1024·1190·1340(--quick은 900·1190) × vh 768·900·910(--quick은 768·900)에서 수 없이 Run → 실패 → Retry를 Solution이 나올 때까지(≤8번) 되풀이한 뒤
  *  - M1 Solution·Hint 버튼이 첫 화면 안(rect ⊂ 뷰포트), 가운데 점 elementFromPoint = 그 버튼, 헤더·보드 액자와 겹침 0
  *  - M1 메시지 판 L1(원인 문장 'Last run: …') 잘림 0 — vh 900·910은 inline 판(L1이 진행 줄 안, #288 2차 리뷰), 별 묶음이 첫 화면에 있음
  * --mutate overlap: 목표 칩 줄에 min-width 900px을 줘서 일부러 겹치게 한다 → H1·H4 빨강이어야 정상(오답 검사).
  * --mutate wing: 날개 열을 첫 화면 아래로 민다(옛 aside 자리) → M1 빨강이어야 정상(오답 검사).
+ * --mutate tray: 카드 모드 트레이를 옛 정렬(flex-end, 남는 띠가 액자 아래)로 되돌린다 → H8 빨강이어야 정상(오답 검사).
  */
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -48,7 +51,10 @@ interface Cell {
   items: { k: string; box: Box }[]; hdr: Box; board: Box
   titleClip: boolean; titleLines: boolean; chipClip: boolean; hit: Record<string, boolean>
   stars: boolean; line: Box | null; lineItems: { k: string; box: Box }[]; progClip: boolean
+  frame: Box; tray: Box; tools: Box; plate: Box | null; vh: number
 }
+/** H8 카드 모드 보드 액자 아래 → 진행 줄 간격 상한(#306 수락 기준) */
+const GAP_MAX = 16
 
 async function measure(browser: any, base: string, w: number, h: number, id: string): Promise<Cell> {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 })
@@ -116,7 +122,15 @@ async function measure(browser: any, base: string, w: number, h: number, id: str
       const r = e.getBoundingClientRect()
       return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && getComputedStyle(e).visibility !== 'hidden'
     })
+    // H8(#306): 트레이 안 메시지 판(카드가 없는 폭의 첫 자식)·진행 줄·도구 줄과 보드 액자
+    const trayPlate = document.querySelector('.sl-sp-tray > .sl-sp-plate')
+    const plateOn = !!trayPlate && trayPlate.getBoundingClientRect().height > 0
     return {
+      frame: box(document.querySelector('.sl-sp-glass')!),
+      tray: box(document.querySelector('.sl-sp-tray')!),
+      tools: box(document.querySelector('.sl-sp-tools')!),
+      plate: plateOn ? box(trayPlate!) : null,
+      vh: innerHeight,
       stars: starsOn,
       line: lineEl ? box(lineEl) : null,
       lineItems,
@@ -138,6 +152,7 @@ async function measure(browser: any, base: string, w: number, h: number, id: str
 async function styles(page: any) {
   if (MUTATE === 'overlap') await page.addStyleTag({ content: '.sl-spill[data-desk] .sl-sp-hdr .sl-sp-goals{min-width:900px!important}' })
   if (MUTATE === 'wing') await page.addStyleTag({ content: '.sl-sp-wing{top:1000px!important}' })
+  if (MUTATE === 'tray') await page.addStyleTag({ content: '.sl-spill[data-desk][data-card] .sl-sp-tray{justify-content:flex-end!important}.sl-spill[data-desk][data-card] .sl-sp-tray::before{display:none!important}' })
   if (INJECT) await page.addStyleTag({ content: INJECT })
 }
 
@@ -257,6 +272,14 @@ for (const c of cells) {
     }
   }
   if (c.progClip) bad.push('H7 진행 글자 잘림')
+  if (c.line) {
+    const first = c.plate ?? c.line
+    if (first.y < c.frame.b - 0.5) bad.push(`H8 ${c.plate ? '메시지 판' : '진행 줄'}×보드 액자 ${(c.frame.b - first.y).toFixed(1)}px`)
+    const gap = c.line.y - c.frame.b
+    if (c.card && gap > GAP_MAX + 0.5) bad.push(`H8 액자 아래→진행 줄 ${gap.toFixed(1)}px > ${GAP_MAX}`)
+    for (const [k, b] of [['진행 줄', c.line], ['도구 줄', c.tools]] as const)
+      if (b.y < c.tray.y - 0.5 || b.b > c.tray.b + 0.5 || b.b > c.vh + 0.5) bad.push(`H8 ${k} 잘림(${b.y}..${b.b} / 트레이 ${c.tray.y}..${c.tray.b} · vh ${c.vh})`)
+  } else bad.push('H8 진행 줄 없음')
   const r = ref?.get(`${c.w}x${c.h}/${c.id}`)
   if (r && JSON.stringify(r.board) !== JSON.stringify(c.board)) bad.push(`H5 보드 ${JSON.stringify(c.board)} ≠ 기준 ${JSON.stringify(r.board)}`)
   if (bad.length) {
@@ -285,6 +308,12 @@ for (const c of m1Cells) {
 console.log(`M1 ${m1Cells.length}칸: ${m1Cells.map((c) => `${c.w} ${c.id} 실패${c.fails} ${c.btns.map((b) => `${b.k}@${b.box.x},${b.box.y}`).join(' ') || '버튼 0'}`).join(' | ')}`)
 const chipCells = cells.filter((c) => !c.card).length
 console.log(`헤더 측정 ${cells.length}칸(칩 모드 ${chipCells} · 카드 ${cells.length - chipCells})${REF ? ' · 보드 rect 기준 대조' : ''}${MUTATE ? ` [mutate ${MUTATE}]` : ''}`)
+// H8 표(#306): 창 높이 × 모드별 보드 액자 아래 → 진행 줄 간격 범위(카드 모드 ≤ GAP_MAX가 단언, 칩 모드는 메시지 판이 그 사이라 기록만)
+for (const h of HEIGHTS)
+  for (const card of [true, false]) {
+    const g = cells.filter((c) => c.h === h && c.card === card && c.line).map((c) => c.line!.y - c.frame.b)
+    if (g.length) console.log(`H8 vh ${h} ${card ? '카드' : '칩'} ${g.length}칸: 액자 아래→진행 줄 ${Math.min(...g).toFixed(1)}~${Math.max(...g).toFixed(1)}px`)
+  }
 for (const r of rows.slice(0, 60)) console.log(r)
 if (rows.length > 60) console.log(`… ${rows.length - 60}줄 더`)
 const total = cells.length + m1Cells.length

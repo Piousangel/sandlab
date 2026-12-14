@@ -561,6 +561,16 @@
   justify-content: flex-end;
   align-items: center;
 }
+/* 레벨 카드 모드(#306, D-1209-06): 트레이에는 진행 줄·도구 줄만(메시지 판은 카드 머리) — 남는 띠를 액자 아래(1366×768 112px)가 아니라
+   도구 줄 아래로. 액자와 진행 줄 사이는 4px(1440×900 여유와 같은 값, 띠가 4px 미만이면 줄어든다 — 도구 줄이 아래 여백을 먹지 않게).
+   카드가 없는 폭은 메시지 판이 트레이 첫 자식이라 그대로(flex-end) */
+.sl-spill[data-desk][data-card] .sl-sp-tray {
+  justify-content: flex-start;
+}
+.sl-spill[data-desk][data-card] .sl-sp-tray::before {
+  content: '';
+  flex: 0 1 4px;
+}
 /* 진행 줄·도구 줄은 예산 높이 그대로 — 판이 띠를 넘쳐도 줄이 눌려 줄어들지 않는다(넘침은 단언이 잡는다, #215) */
 .sl-sp-line,
 .sl-sp-tools {
