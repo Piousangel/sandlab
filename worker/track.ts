@@ -13,7 +13,10 @@ import { isBotUA } from '../src/lib/visitors'
 // challenge_fail·hint_open·guide_open = 막힘 계측(#185, src/lib/spill/client/stuck.ts) — ref 레벨 id, value 실패 사유 코드·힌트 단계
 // challenge_fail은 #199부터 x = [attemptNo, 첫 수 클러스터, 원인 코드] → AE double3~5
 // play_first_move(#215) = /play 첫 수까지 ms(ref 레벨 id, value ms) — 관찰용, 경보 분모는 puzzle_land
-const CHALLENGE = new Set(['challenge_start', 'challenge_clear', 'challenge_reset', 'daily_start', 'daily_clear', 'challenge_fail', 'hint_open', 'guide_open', 'play_first_move'])
+// hint_shown·watch_start(#301, D-1209-05) = 자동 힌트 노출·Watch 시작(ref 레벨 id). challenge_clear는 #301부터 x = [moves, par] → AE double3~4
+const CHALLENGE = new Set(['challenge_start', 'challenge_clear', 'challenge_reset', 'daily_start', 'daily_clear', 'challenge_fail', 'hint_open', 'guide_open', 'play_first_move', 'hint_shown', 'watch_start'])
+/** 덧붙임 `x`를 받는 이벤트와 정수 개수 — 그 밖의 이벤트는 x를 버린다. */
+const EXTRA_LEN: Record<string, number> = { challenge_fail: 3, challenge_clear: 2 }
 const PLAIN = new Set(['kofi_click'])
 const BY_UA = new Set(['gpu_unsupported', 'puzzle_land'])
 const UA_REFS = new Set<string>(UA_CLASSES)
@@ -28,9 +31,12 @@ export function parseDevice(body: unknown, ua?: string | null): string {
   return typeof d === 'string' && DEVICE_RE.test(d) ? d : ''
 }
 
-/** challenge_fail 덧붙임 `x`(#199): [attemptNo, 첫 수 클러스터, 원인 코드] — 작은 정수 3개만, 아니면 버린다(이벤트는 받는다). */
-function parseExtra(x: unknown): number[] | undefined {
-  if (!Array.isArray(x) || x.length !== 3) return undefined
+/**
+ * 덧붙임 `x` — 작은 정수 n개만, 아니면 버린다(이벤트는 받는다).
+ * challenge_fail(#199): [attemptNo, 첫 수 클러스터, 원인 코드] · challenge_clear(#301): [moves, par]
+ */
+function parseExtra(x: unknown, n: number): number[] | undefined {
+  if (!Array.isArray(x) || x.length !== n) return undefined
   return x.every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 9999) ? (x as number[]) : undefined
 }
 
@@ -44,7 +50,8 @@ export function parseTrack(body: unknown): { event: string; ref: string; value: 
   if (PLAIN.has(b.event)) return { event: b.event, ref: '', value: 0 }
   if (CHALLENGE.has(b.event)) {
     if (ref === null || !REF.test(ref)) return null
-    const extra = b.event === 'challenge_fail' ? parseExtra(b.x) : undefined
+    const n = EXTRA_LEN[b.event]
+    const extra = n ? parseExtra(b.x, n) : undefined
     return extra ? { event: b.event, ref, value, extra } : { event: b.event, ref, value }
   }
   if (BY_UA.has(b.event)) {

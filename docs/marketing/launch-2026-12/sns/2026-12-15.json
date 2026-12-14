@@ -1,0 +1,16 @@
+{
+  "posts": [
+    {
+      "channel": "bluesky",
+      "lang": "en",
+      "text": "Falling sand on a GPU has a race: two grains can grab the same empty cell. Sandlab cuts its 1200×600 grid into 2×2 blocks, one thread per block, and shifts the blocks every tick. No locks, no atomics. Write-up with tests: #webgpu",
+      "url": "https://sandlab.app/learn/margolus-falling-sand",
+      "images": [
+        {
+          "path": "docs/marketing/images/2026-12/sand-sinks-in-water.jpg",
+          "alt": "Sand pouring into a stone cup of water in the Sandlab sandbox. The sand sinks into a mound on the bottom and the water level rises around it."
+        }
+      ]
+    }
+  ]
+}

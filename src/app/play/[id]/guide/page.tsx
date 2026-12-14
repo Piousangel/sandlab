@@ -6,7 +6,8 @@ import { LEVELS } from '@/lib/spill/levels'
 import { levelById, ordered, worldName } from '@/lib/spill/client/catalog'
 import { describeLevel } from '@/lib/spill/client/describe'
 import { GUIDES, guideFor } from '@/lib/spill/guide/guides'
-import { SITE, shareMeta } from '@/lib/site'
+import { SITE } from '@/lib/site'
+import { seoMetadata } from '@/lib/seo-meta'
 // 리디자인 P10: 새 셸(프리뷰)은 Bone 글 화면(GuideArticle), classic(prod)은 null → 아래 지금 화면 그대로
 import { GuideArticle } from '@ui-shell'
 
@@ -22,14 +23,12 @@ export async function generateMetadata({ params }: Props) {
   const { id } = await params
   const g = guideFor(id)
   if (!g) return {}
-  const path = `/play/${g.id}/guide`
-  return {
-    title: `${g.title} — Sandlab Spill`,
-    description: g.description,
-    alternates: { canonical: path },
-    // og:image·siteName까지(#293) — openGraph를 덮으면 루트 값을 잃는다
-    ...shareMeta({ title: g.title, description: g.description, type: 'article', path, publishedTime: g.published, modifiedTime: g.updated, authors: ['Piousangel'] }),
-  }
+  // 검색 제목·설명은 src/lib/seo-meta.ts 표(#409, 'walkthrough' 질의). h1·Article JSON-LD는 g.title 그대로(<main> 해시 0)
+  return seoMetadata(
+    `/play/${g.id}/guide`,
+    { title: `${g.title} — Sandlab`, description: g.description },
+    { type: 'article', publishedTime: g.published, modifiedTime: g.updated, authors: ['Piousangel'] },
+  )
 }
 
 const fmt = (d: string) =>

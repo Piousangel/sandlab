@@ -1,19 +1,10 @@
 import Link from 'next/link'
 import ContentShell from '@/components/ContentShell'
 import { ARTICLES, wordCount } from '@/lib/learn/articles'
-import { shareMeta } from '@/lib/site'
+import { seoMetadata } from '@/lib/seo-meta'
 
-const TITLE = 'Learn — how Sandlab and falling-sand games work'
-const META_DESCRIPTION =
-  'Long-form articles on how Sandlab simulates falling sand on the GPU, how its materials are defined, and where the genre came from.'
-
-export const metadata = {
-  title: TITLE,
-  description: META_DESCRIPTION,
-  alternates: { canonical: '/learn' },
-  // 공유 미리보기(#293): 자기 og:url·og:title — 없으면 루트 layout의 홈 값을 물려받는다
-  ...shareMeta({ title: TITLE, description: META_DESCRIPTION, path: '/learn' }),
-}
+// 검색 제목·설명·canonical·공유 미리보기 = src/lib/seo-meta.ts 표(#409)
+export const metadata = seoMetadata('/learn')
 
 const fmt = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })

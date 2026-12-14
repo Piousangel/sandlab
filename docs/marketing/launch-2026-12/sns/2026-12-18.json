@@ -1,0 +1,15 @@
+{
+  "posts": [
+    {
+      "channel": "threads",
+      "text": "용암을 물에 부으면 어떻게 될까요? 샌드랩에서는 둘이 닿을 때마다 70% 확률로 물은 수증기, 용암은 돌이 돼요. 그래서 수면에 돌 껍질이 생기고 그 위로 김이 올라와요. 브라우저에서 직접 부어볼 수 있어요(샌드박스는 WebGPU를 지원하는 브라우저가 필요해요). #물리",
+      "url": "https://sandlab.app/materials/lava",
+      "images": [
+        {
+          "path": "docs/marketing/images/2026-12/lava-meets-water.jpg",
+          "alt": "샌드랩 샌드박스에서 돌 컵에 담긴 물 위로 용암을 붓는 장면. 수면에 노란 용암 더미가 쌓이고 위로 김이 퍼진다."
+        }
+      ]
+    }
+  ]
+}
