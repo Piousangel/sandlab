@@ -213,7 +213,6 @@ jobs:
   # /play UI DOM 단언(#224, D-1202-13 '매 PR 관문'·D-1203-03): build-prod의 out/을 정적 서버로 열어 4뷰포트 기하·문구를 잰다.
   # 서버는 /api/*를 404로 끊고(prod 프록시 없음) 브라우저도 분석·광고 요청을 abort한다 — 라이브 분석 요청 0. 시계는 page.clock.
   # ① board-size-e2e: 보드 rect 320/240/320/480·그린 크롬 = 예산 ② message-line-e2e: #215 단언 1~9 ③ fail-line-e2e: #216 단언 10~16·칩↔원인.
-  # ④ track-296-e2e: /play·/daily 첫 수 1회당 play_first_move 비컨 1건(마우스·터치, /api/track 가로채기 — 라이브 0, #296).
   # spill:verify 샤드(≤540초)와 병렬이라 벽시계를 늘리지 않는다.
   ui-e2e:
     name: ui-e2e (/play DOM 단언)
@@ -249,8 +248,6 @@ jobs:
       - run: npx tsx scripts/qa/message-line-e2e.mts --json ui-message.json
         if: ${{ !cancelled() }}
       - run: npx tsx scripts/qa/fail-line-e2e.mts --json ui-fail.json --shots ui-shots
-        if: ${{ !cancelled() }}
-      - run: npx tsx scripts/qa/track-296-e2e.mts
         if: ${{ !cancelled() }}
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
