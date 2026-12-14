@@ -157,6 +157,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const [opened, setOpened] = useState(0)
   // #216: 실패 화면에서 방금 연 힌트 문장 — 판 L2의 관찰 지시 자리에 보인다(coach.hintText는 준비 화면 전용 그대로). 다음 단계로 바뀌면 지운다
   const [failHint, setFailHint] = useState<string | null>(null)
+  // #299(D-1204-03 O4): Retry가 남긴 수 — 그 시도에서 첫 손대기(수 놓기·Undo·전부 지우기) 전까지만 판에 '3 moves kept'
+  const [kept, setKept] = useState<{ attempt: number; moves: number } | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const staticRef = useRef<HTMLCanvasElement>(null)
   const liquidRef = useRef<HTMLCanvasElement>(null)
@@ -341,6 +343,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
           break
         }
         case 'action': {
+          setKept(null)
           audio.tap()
           if (live && !firstMoveRef.current && landAtRef.current !== null) {
             firstMoveRef.current = true
@@ -606,10 +609,13 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     }
     if (modeRef.current === 'play') trackEvent('challenge_reset', level.id)
     ctl.retry()
+    const st = ctl.getState()
+    setKept(st.moves > 0 ? { attempt: st.attempt, moves: st.moves } : null)
   }
 
   const clearAll = () => {
     if (modeRef.current === 'autoplay') return
+    setKept(null)
     ctl.clearAll()
     say('Cleared')
   }
@@ -670,6 +676,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     phase: s.phase, moves: s.moves, fails: s.fails, mode, goal: brief.goal, verbs: brief.verbs,
     fail: cause && mode !== 'autoplay' ? { cause: cause.cause, text: cause.text, watch: cause.watch } : null,
     toastText, hintText: s.phase === 'failed' ? failHint : hintText,
+    // Undo는 수가 줄어 여기서 걸러진다(같은 시도·같은 수일 때만). 다시 놓으면 action 이벤트가 kept를 지운다
+    kept: kept && kept.attempt === s.attempt && kept.moves === s.moves ? kept.moves : 0,
   })
   // 설명 패널(LevelAside·DailyAside·본문)의 힌트·stuck 문(#187 ②) — 진행 줄과 같은 실패 수·연 단계를 쓴다
   const gate = { pull: coach.pull, fails: s.fails, opened, openHint }

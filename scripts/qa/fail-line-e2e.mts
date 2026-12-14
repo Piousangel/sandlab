@@ -2,13 +2,15 @@
 /**
  * /play 실패 줄 DOM 단언 — 카드 #216, D-1203-03 단언 10~16 + D-1203-05 '칩 ↔ 원인 일치'. prod 빌드(out/, ui-next 셸)를 4뷰포트로 연다.
  *
- *   pnpm run build:prod && npx tsx scripts/qa/fail-line-e2e.mts [--out <dir>] [--json r.json] [--shots <dir>] [--quick]
+ *   pnpm run build:prod && npx tsx scripts/qa/fail-line-e2e.mts [--out <dir>] [--json r.json] [--shots <dir>] [--quick] [--mutate tail]
  *
  * 뷰포트 390×844 DPR2 · 375×667 DPR2 · 1366×768 · 1440×900. `/api/**`·분석·광고 요청은 route abort(서버도 /api 404), 시계는 `page.clock`.
  *  10 1-3 왼쪽 마개만 → Run부터 판 data-state=fail까지 ≤9000ms(시계), data-cause=dry-split, L1에 'left pot', L1·L2 잘림 0
  *  11 2-7 수 없이 Run → dry, 산을 x31에 → acid-*(물/돌), 두 L1이 다르다
  *  12 375×667·1440: 모든 판의 원인 문장(causeSamples L1·Last run·L2)을 실제 글꼴로 판에 넣어 잘림 0(vitest 글자 수 상한의 실측판)
  *  14 Retry 뒤 L1이 'Last run:'으로 시작하고 직전 사실을 담는다, aria-live 밖, data-cause 없음, 다음 Run에서 한 프레임(17ms) 안에 사라진다
+ *     #299(D-1211-02): '…로 시작'으로 바꾸고 꼬리를 따로 맞춘다 — 2줄·card는 꼬리 0·L2 = 힌트 > '1 move kept'(우선순위), 1줄 띠(360×640)는 꼬리 ' · 1 move kept'
+ *     (L2가 없어 L1 뒤, 꼬리는 잘림 0·판 안, Undo 뒤 사라짐). --mutate tail = L1 문장 뒤에 글자를 덧붙인다 → '…로 시작'은 초록 그대로, 꼬리 단언이 빨개야 정상(오답 검사, exit 1)
  *  15 실패 화면 Hint: pull(mid 이상) 판이 있으면 실패 2회 뒤 실패 화면에 Hint가 보이고 44×44(데스크톱 포함). pull 판이 없는 빌드는 건너뛴다
  *     (--mid <id>: 그 판을 tier mid로 임시 빌드한 out/이라고 보고 잰다 — board-size-e2e --mid와 같은 방식)
  *  16 실패 화면에서 이름(접근 이름) 첫 단어가 같은 보이는 버튼 0 — Retry/Reset
@@ -23,6 +25,7 @@ import { ROOT, launch } from './lib/deps.mjs'
 import { serve } from './lib/server.mjs'
 import { LEVELS } from '../../src/lib/spill/levels'
 import { causeSamples, lastRunText } from '../../src/lib/spill/client/cause'
+import { keptText } from '../../src/lib/spill/client/plate'
 import { isPull } from '../../src/lib/spill/client/coach'
 import { gateBoxes } from '../../src/lib/spill/play/input'
 import { parseLevel } from '../../src/lib/spill/level/parse'
@@ -36,6 +39,7 @@ const JSON_OUT = opt('--json', '')
 const SHOTS = opt('--shots', '')
 const QUICK = argv.includes('--quick')
 const MID = opt('--mid', '')
+const MUTATE = opt('--mutate', '')
 const BLOCK = /\/api\/|cdn-cgi\/(rum|beacon)|googlesyndication|googletagmanager|google-analytics|doubleclick|adtrafficquality/
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 
@@ -47,6 +51,8 @@ const VIEWS: View[] = [
   { name: '1440', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
 ]
 const level = (id: string) => (LEVELS as LevelDef[]).find((l) => l.id === id)!
+/** 판 단계 1줄(L2 없음)인 뷰포트 — [14] Retry 뒤 꼬리만 잰다(#299) */
+const V360: View = { name: '360x640', viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
 
 const results: { name: string; ok: boolean; detail: string; n: string }[] = []
 const fails: string[] = []
@@ -155,6 +161,37 @@ const shot = async (page: any, n: string) => {
   await page.screenshot({ path: `${SHOTS}/${n}.png` })
 }
 
+/** [14] 1-3 Retry 뒤 공통 — 수 1개(왼쪽 마개)를 남긴 Retry. one = 1줄 띠(L2 없음 → 유지 n개가 L1 꼬리) */
+const KEEP = keptText(1)
+async function retryCheck(page: any, tag: string, lastL1: string, one: boolean) {
+  await run(page)
+  await until(page, `${runLabel} === 'Run'`, 100, 5000)
+  await page.clock.runFor(300)
+  // 오답 검사(#299): L1 문장 뒤에 글자를 덧붙인다 — '…로 시작'만으로는 못 잡고 꼬리 단언이 잡아야 한다
+  if (MUTATE === 'tail') await page.evaluate(() => { const e = document.querySelector('.sl-sp-plate .sl-sp-l1 > span'); if (e) e.textContent += ' · 9 moves kept' })
+  const r = await snap(page)
+  await shot(page, `${tag}-1-3-retry`)
+  const last = lastRunText(lastL1)
+  // 1줄 띠의 L1은 flex(꼬리 span 따로) — innerText가 칸 사이에 줄바꿈을 넣을 수 있어 공백을 하나로 접는다
+  const l1 = (r.l1?.text ?? '').replace(/\s+/g, ' ')
+  check('14', `${tag} Retry 뒤 L1이 "Last run:"으로 시작·직전 사실`, !!r.l1 && l1.startsWith(last) && last.startsWith('Last run: '), `"${l1}" / "${last}"`)
+  const tail = one ? ` · ${KEEP}` : ''
+  check('14', `${tag} Retry 뒤 L1 꼬리 = ${one ? `"${tail}"(1줄 띠, #299)` : '없음(2줄·card)'} — 다른 글자 0`, !!r.l1 && l1.slice(last.length) === tail, `꼬리 "${l1.slice(last.length)}"`)
+  if (!one) {
+    // L2 우선순위(D-1211-02): 토스트 > 힌트 > 유지 n개 > 동사 — 1-3(intro)은 실패 1회 뒤 자동 힌트가 있으면 힌트, 없으면 유지 n개
+    const want = level('1-3').hint ?? KEEP
+    check('14', `${tag} Retry 뒤 L2 = ${level('1-3').hint ? '힌트(힌트 > 유지 n개)' : `"${KEEP}"`}`, !!r.l2 && r.l2.text === want, `"${r.l2?.text}"`)
+  }
+  check('14', `${tag} Retry 뒤 "Last run" 줄은 aria-live 밖, data-cause 없음`, !r.live.some((t: string) => /Last run|kept/.test(t)) && r.anyCause === 0, `live ${JSON.stringify(r.live)} cause ${r.anyCause}`)
+  return r
+}
+async function nextRunCheck(page: any, tag: string) {
+  await run(page)
+  await page.clock.runFor(17)
+  const n = await snap(page)
+  check('14', `${tag} 다음 Run 한 프레임(17ms) 안에 Last run·유지 n개 사라짐`, !n.l1?.text?.startsWith('Last run') && !/kept/.test(`${n.l1?.text ?? ''} ${n.l2?.text ?? ''}`), `"${n.l1?.text ?? ""}" / "${n.l2?.text ?? ""}"`)
+}
+
 for (const view of VIEWS) {
   const tag = view.name
   // ---------- 10 · 14 · 16 · C: 1-3 왼쪽 마개만 ----------
@@ -176,19 +213,9 @@ for (const view of VIEWS) {
     const dupe = names.filter((n: string, i: number) => names.findIndex((m: string) => first(m) === first(n)) !== i)
     check('16', `${tag} 1-3 실패 화면: 첫 단어가 같은 보이는 버튼 0`, dupe.length === 0, dupe.join(' | ') || names.join(' | '))
     // 14: Retry 뒤
-    const lastL1 = f.l1?.text ?? ''
-    await run(page)
-    await until(page, `${runLabel} === 'Run'`, 100, 5000)
-    await page.clock.runFor(300)
-    const r = await snap(page)
-    await shot(page, `${tag}-1-3-retry`)
-    check('14', `${tag} Retry 뒤 L1이 "Last run:"으로 시작·직전 사실`, !!r.l1 && r.l1.text === lastRunText(lastL1), `"${r.l1?.text}" / "${lastRunText(lastL1)}"`)
-    check('14', `${tag} Retry 뒤 "Last run" 줄은 aria-live 밖, data-cause 없음`, !r.live.some((t: string) => /Last run/.test(t)) && r.anyCause === 0, `live ${JSON.stringify(r.live)} cause ${r.anyCause}`)
+    const r = await retryCheck(page, tag, f.l1?.text ?? '', false)
     check('14', `${tag} Retry 뒤 줄 잘림 0`, !cut(r.l1) && !cut(r.l2), `L1 ${r.l1?.sw}/${r.l1?.cw}`)
-    await run(page)
-    await page.clock.runFor(17)
-    const n = await snap(page)
-    check('14', `${tag} 다음 Run 한 프레임(17ms) 안에 Last run 사라짐`, !n.l1?.text?.startsWith('Last run'), `"${n.l1?.text}"`)
+    await nextRunCheck(page, tag)
     await ctx.close()
   }
   // ---------- 11: 2-7 수 없음 → dry, 산 x31 → acid-* ----------
@@ -234,6 +261,44 @@ for (const view of VIEWS) {
       await ctx.close()
     }
   }
+}
+
+// ---------- 14(1줄 띠, #299): 360×640 — L2가 없어 유지 n개가 L1 꼬리. 꼬리는 잘림 0·판 안, 앞 문장 말줄임은 보고(INFO) ----------
+{
+  const tag = V360.name
+  const { ctx, page } = await open(V360, '/play/1-3')
+  await drag(page, 9, 9, 9, 12)
+  await run(page)
+  const ms = await until(page, isFail, 100, 30_000)
+  await page.clock.runFor(300)
+  const f = await snap(page)
+  check('14', `${tag} 1-3 실패 도달·판 1줄`, ms >= 0 && (await page.locator('.sl-sp-plate').getAttribute('data-lines')) === '1', `${ms}ms`)
+  await retryCheck(page, tag, f.l1?.text ?? '', true)
+  const m = await page.evaluate(() => {
+    const plate = document.querySelector('.sl-sp-plate') as HTMLElement
+    const l1 = plate.querySelector('.sl-sp-l1') as HTMLElement
+    const head = l1.querySelector('span:not(.sl-sp-kept)') as HTMLElement | null
+    const kept = l1.querySelector('.sl-sp-kept') as HTMLElement | null
+    const pr = plate.getBoundingClientRect()
+    const kr = kept?.getBoundingClientRect()
+    return {
+      lines: plate.getAttribute('data-lines'),
+      kept: kept ? { sw: kept.scrollWidth, cw: kept.clientWidth, left: kr!.left, right: kr!.right, plateRight: pr.right, vis: kept.checkVisibility?.({ visibilityProperty: true }) !== false } : null,
+      head: head ? { sw: head.scrollWidth, cw: head.clientWidth } : null,
+      l1: { sw: l1.scrollWidth, cw: l1.clientWidth, sh: l1.scrollHeight, ch: l1.clientHeight },
+    }
+  })
+  check('14', `${tag} Retry 뒤 꼬리 "· ${KEEP}" 잘림 0·판 안·보임`, !!m.kept && m.kept.vis && m.kept.sw <= m.kept.cw + 1 && m.kept.right <= m.kept.plateRight + 0.5, JSON.stringify(m.kept))
+  check('14', `${tag} Retry 뒤 L1 줄 넘침 0(꼬리 붙은 줄 자체)`, m.l1.sw <= m.l1.cw + 1 && m.l1.sh <= m.l1.ch + 1, `${m.l1.sw}/${m.l1.cw} ${m.l1.sh}/${m.l1.ch}`)
+  console.log(`INFO [14] ${tag} 앞 문장(Last run) 실측/칸 ${m.head?.sw}/${m.head?.cw}${m.head && m.head.sw > m.head.cw + 1 ? ' — 말줄임(꼬리 우선, 판정 밖)' : ''}`)
+  // 첫 손대기(Undo)면 유지 n개는 사라지고 Last run은 남는다(SpillPlayer kept — 같은 시도·같은 수일 때만)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.clock.runFor(300)
+  const u = await snap(page)
+  const ut = (u.l1?.text ?? '').replace(/\s+/g, ' ')
+  check('14', `${tag} Undo 뒤 꼬리 사라짐·Last run은 남음`, ut.startsWith('Last run: ') && !/kept/.test(ut), `"${ut}"`)
+  await nextRunCheck(page, tag)
+  await ctx.close()
 }
 
 // ---------- 12: 가장 좁은 판(375×667)·1440 레벨 카드 판(#227 PR3, 옛 inline)에 모든 판의 원인 문장을 넣어 잘림 0 ----------

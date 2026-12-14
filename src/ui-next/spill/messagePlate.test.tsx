@@ -21,6 +21,8 @@ const VIEW = {
   360: { vw: 360, vh: 640, dpr: 2 },
   1366: { vw: 1366, vh: 768, dpr: 1 },
   1440: { vw: 1440, vh: 900, dpr: 1 },
+  // 카드 없는 데스크톱 inline 띠(칩 모드, 띠 < 22) — L1은 진행 줄 안, L2는 날개 열(fill)·사이드바(side·below)
+  1024: { vw: 1024, vh: 900, dpr: 1 },
 } as const
 
 function frame(id: string, v: keyof typeof VIEW, over: Partial<SpillFrameProps> = {}): string {
@@ -111,6 +113,75 @@ describe('실패 판(#216, D-1203-03)', () => {
     const h = frame('1-3', 390, { plate: failed, run: { action: 'retry', watching: false } })
     expect(h).toContain('aria-label="Reset (hold to clear all)"')
     expect(h).not.toContain('Retry (hold')
+  })
+})
+
+// #299(D-1204-03 O4, D-1211-02): Retry 뒤 '놓은 수 n개 유지' — 기본 자리 L2(토스트 > 힌트 > 유지 > 동사), 1줄 띠만 L1 뒤 꼬리
+describe('Retry 뒤 유지 n개(#299) — 2줄·1줄·inline·card', () => {
+  const fail = { cause: 'dry-split' as const, text: 'The left pot took it all', watch: 'Watch where the stream splits' }
+  const at = (over: Partial<Parameters<typeof plateView>[0]> = {}) =>
+    plateView({ phase: 'setup', moves: 1, fails: 1, mode: 'play', goal: 'g', verbs: 'Dig: drag through dirt, then Run', fail, toastText: null, hintText: null, kept: 1, ...over })
+  const text = (h: string) => h.replace(/<[^>]+>/g, '')
+  const between = (h: string, from: string, to: string) => {
+    const i = h.indexOf(from)
+    return i < 0 ? '' : h.slice(i, h.indexOf(to, i + from.length))
+  }
+  const l1Of = (h: string) => h.match(/<p class="sl-sp-l1"[^>]*>[\s\S]*?<\/p>/)?.[0] ?? ''
+  const LAST = 'Last run: left pot took it all'
+
+  it('2줄(390·375): L1 = Last run 그대로, L2 = "1 move kept" — 꼬리 0', () => {
+    for (const v of [390, 375] as const) {
+      const h = frame('1-3', v, { plate: at() })
+      const plate = between(h, 'class="sl-sp-plate"', 'class="sl-sp-line"')
+      expect(plate).toContain('data-lines="2"')
+      expect(text(l1Of(plate))).toBe(LAST)
+      expect(plate).toMatch(/class="sl-sp-l2"><span>1 move kept<\/span>/)
+      expect(h).not.toContain('sl-sp-kept')
+      expect(h).not.toContain('data-kept')
+    }
+  })
+  it('1줄(360x640): L2가 없어 L1 뒤에 " · 1 move kept" 꼬리(data-kept), 앞은 Last run으로 시작', () => {
+    const h = frame('1-3', 360, { plate: at() })
+    const plate = between(h, 'class="sl-sp-plate"', 'class="sl-sp-line"')
+    expect(plate).toContain('data-lines="1"')
+    expect(plate).not.toContain('sl-sp-l2')
+    const l1 = l1Of(plate)
+    expect(l1).toMatch(/data-kept="1"/)
+    expect(text(l1)).toBe(`${LAST} · 1 move kept`)
+    expect(l1).toMatch(/<span>Last run: left pot took it all<\/span><span class="sl-sp-kept"> · 1 move kept<\/span>/)
+  })
+  it('1줄: 힌트·토스트가 있어도 꼬리는 남는다(L2가 없으니 우선순위 밖), 수가 3이면 "3 moves kept"', () => {
+    const h = frame('1-3', 360, { plate: at({ moves: 3, kept: 3, hintText: 'One stream per pot.', toastText: 'Dig only through dirt' }) })
+    expect(text(l1Of(h))).toBe(`${LAST} · 3 moves kept`)
+  })
+  it('inline(1024x900 칩 모드): L1은 진행 줄 안 Last run만(꼬리 0), L2(날개·사이드바) = "1 move kept"', () => {
+    const h = frame('1-3', 1024, { plate: at() })
+    const line = between(h, 'class="sl-sp-line"', 'class="sl-sp-tools"')
+    expect(line).toContain('data-lines="inline"')
+    expect(text(l1Of(line))).toBe(LAST)
+    expect(h).not.toContain('sl-sp-kept')
+    expect(h).toMatch(/class="sl-sp-l2" data-side="1"><span>1 move kept<\/span>/)
+  })
+  it('card(1366·1440): 레벨 카드 머리 L1 = Last run, L2 = "1 move kept", 꼬리 0', () => {
+    for (const v of [1366, 1440] as const) {
+      const h = frame('1-3', v, { plate: at() })
+      const card = between(h, '<section class="sl-sp-card"', '</section>')
+      expect(card).toContain('data-lines="card"')
+      expect(text(l1Of(card))).toBe(LAST)
+      expect(card).toMatch(/class="sl-sp-l2"><span>1 move kept<\/span>/)
+      expect(h).not.toContain('sl-sp-kept')
+    }
+  })
+  it('오답 검사: 유지 0(손댄 뒤·수 없음)이면 5폭 어디에도 "kept" 0 · 힌트가 있으면 2줄·card L2는 힌트', () => {
+    for (const v of [390, 360, 1024, 1366, 1440] as const) {
+      expect(text(frame('1-3', v, { plate: at({ kept: 0 }) }))).not.toContain('kept')
+      expect(text(frame('1-3', v, { plate: at({ moves: 0, kept: 0 }) }))).not.toContain('kept')
+    }
+    for (const v of [390, 1366] as const) {
+      const h = frame('1-3', v, { plate: at({ hintText: 'One stream per pot.' }) })
+      expect(h).toContain('One stream per pot.')
+      expect(text(h)).not.toContain('kept')
+    }
   })
 })
 

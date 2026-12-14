@@ -273,12 +273,15 @@ export function WatchSolution({ onWatch }: { onWatch(): void }) {
  * 높이는 상태가 바뀌어도 그대로이고 비면 visibility:hidden(자리 유지 — layout-shift 0).
  * L1(목표·실패)은 15px 굵게, L2(동사·힌트·토스트)는 14px. 글자는 정적 — 화면 읽기 알림은 .sl-sp-msg 한 곳(role=status)이 한다.
  * inline(1440, 띠 < 22)은 L1만 진행 줄 안에 두고 L2는 사이드바 맨 위(SideLine).
+ * Retry 뒤 '3 moves kept'(#299)는 L2 우선순위 안에 있고, L2가 없는 1줄 띠에서만 L1 뒤 꼬리로 붙는다(D-1211-02).
  */
 function MessagePlate({ plate, band, width, hint, card }: { plate: Plate | null | undefined; band: Band; width?: number; hint?: ReactNode; card?: boolean }) {
   const l1 = plate?.l1 ?? null
   // 레벨 카드 안(#227 PR3, 1440 inline 띠): 진행 줄 24px 안에 끼우지 않고 카드 머리에 L1 lead + L2 두 줄 — 크롬 예산 밖(보드 옆 빈칸)
   const two = band.lines === 2 || !!card
   const l2 = two ? (plate?.l2 ?? null) : null
+  // 1줄 띠(360×640 등)는 L2를 그리지 않는다 → Retry 뒤 유지 n개를 L1 뒤에. 꼬리는 줄이지 않고 앞 문장만 말줄임(spill.css [data-kept])
+  const tail = band.lines === 1 && !card && l1 ? (plate?.kept ?? null) : null
   return (
     <div
       className="sl-sp-plate"
@@ -291,9 +294,14 @@ function MessagePlate({ plate, band, width, hint, card }: { plate: Plate | null 
       style={band.lines === 'inline' || card ? undefined : { height: band.h, width }}
     >
       <div className="sl-sp-plate-t">
-        <p className="sl-sp-l1" data-tone={l1?.tone} data-off={l1 ? undefined : '1'}>
+        <p className="sl-sp-l1" data-tone={l1?.tone} data-off={l1 ? undefined : '1'} data-kept={tail ? '1' : undefined}>
           {l1?.tone === 'fail' && <Icon name="info" size={HUD_ICON} className="sl-sp-msg-i" />}
           {l1 && <span key={l1.text}>{l1.text}</span>}
+          {tail && (
+            <span key={tail} className="sl-sp-kept">
+              {` · ${tail}`}
+            </span>
+          )}
         </p>
         {two && (
           <p className="sl-sp-l2" data-off={l2 ? undefined : '1'}>
