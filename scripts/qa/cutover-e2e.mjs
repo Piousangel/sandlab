@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * P12 컷오버 e2e — prod 빌드(out/, 새 셸)에서 ① 골든셋 공유 링크 10개 ② 옛 저장 데이터 읽힘 ③ 읽기 전용·noindex 흔적 0.
+ * P12 컷오버 e2e — prod 빌드(out/, 새 셸)에서 ① 골든셋 공유 링크 10개 ② 옛 저장 데이터 읽힘 ③ 읽기 전용·noindex 흔적 0
+ * ④ 홈 첫 5초(#414): 해시 없는 첫 로드 1초 뒤 우물이 10% 넘게 차 있다(첫 장면) · 무GPU 홈(390)에 /play/1-1 링크가 보이고,
+ *   첫 로드 CLS ≤ 0.05 · 보조 CTA(Solve today)에 포커스 링이 있다.
  *
  *   pnpm run build:prod && node scripts/qa/cutover-e2e.mjs [--out <dir>] [--base https://sandlab.app] [--json r.json]
  *
  * - 기본은 out/을 gzip 정적 서버로 띄우고 `/api/*` GET만 prod로 프록시(쓰기 403 — scripts/qa/lib/server.mjs).
  *   `--base`를 주면 그 주소(라이브)를 연다 — 배포 뒤 라이브 확인용. 쓰기 요청은 브라우저에서 막는다(route abort).
- * - 골든셋 기대값은 src/lib/sand/shareLinks.golden.test.ts 표와 같다(#s= 우선, 5자 id·깨진 #g=는 빈 홈).
+ * - 골든셋 기대값은 src/lib/sand/shareLinks.golden.test.ts 표와 같다(#s= 우선, 5자 id·깨진 #g=는 빈 홈 — 첫 장면도 올리지 않는다).
  *   장면이 실제로 캔버스에 올라왔는지는 우물 캔버스 캡처의 '빈 색(#07090D)이 아닌 픽셀 비율'로 본다(WebGPU 어댑터 필요 — 맥 Metal 헤드리스).
  * - 옛 저장 데이터: 컷오버 전 prod(classic)가 쓰던 키와 모양 그대로 심고 새 화면이 읽는지 본다.
  *   sandlab.spill-daily.v1(ticks·mask 없는 옛 모양) · sandlab.daily.v1(옛 챌린지 {stars, ink}) · spill.v1.lvl.<id> · sandlab.mine · sandlab.voted.
@@ -91,12 +93,20 @@ console.log('\n== 골든셋 공유 링크 10개(홈)')
   const page = await c.newPage()
   const gpu = await page.goto(BASE + '/').then(() => page.evaluate(async () => !!(await navigator.gpu?.requestAdapter?.())))
   check('WebGPU 어댑터(캔버스 검사 전제)', gpu, gpu ? '' : 'QA_GPU_ARGS 확인')
-  // 기준선: 해시 없는 빈 홈의 비율(우물 가장자리·유리 반사 등 UI 픽셀). 장면 = 기준선 + 1%p 넘게
+  // 기준선: 빈 유리의 비율(우물 가장자리·유리 반사 등 UI 픽셀). 장면 = 기준선 + 1%p 넘게.
+  // #414부터 해시 없는 홈은 첫 장면으로 시작한다 → Clear로 비운 유리를 잰다
   await page.goto(BASE + '/', { waitUntil: 'load' })
   await page.waitForSelector('.sl-well[data-ready]', { timeout: 30_000 }).catch(() => {})
+  const cleared = await page
+    .getByRole('button', { name: 'Clear', exact: true })
+    .click({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false)
   await page.waitForTimeout(700)
   const blank = await inkRatio(page)
   console.log(`  빈 홈 기준선 ${(blank * 100).toFixed(1)}%`)
+  // 기준선이 첫 장면(≈20%)을 품으면 아래 blank·장면 판정이 전부 뜻을 잃는다 — 여기서 멈춘다
+  check('빈 유리 기준선(Clear 뒤 < 5%)', cleared && blank < 0.05, `cleared=${cleared} blank=${(blank * 100).toFixed(1)}%`)
   for (const g of GOLDEN) {
     const errors = []
     const onErr = (e) => errors.push(String(e).slice(0, 120))
@@ -182,6 +192,75 @@ console.log('\n== prod 흔적(읽기 전용 안내·noindex 0)')
     const shell = await page.evaluate(() => document.documentElement.className)
     check(`${p} 읽기 전용 안내 0 · noindex 0 · 새 셸`, ro === 0 && noindex === 0 && !!shell, `ro=${ro} noindex=${noindex} html.class=${JSON.stringify(shell.slice(0, 40))}`)
   }
+  await c.close()
+}
+
+// ④ 홈 첫 5초(#414)
+console.log('\n== 홈 첫 5초(#414): 첫 장면 · 무GPU 1-1')
+{
+  const c = await ctx() // 데모 붓기 끔 — 첫 장면만으로 차 있어야 한다
+  const page = await c.newPage()
+  await page.goto(BASE + '/', { waitUntil: 'load' })
+  const t0 = Date.now()
+  // 엔진 준비(WebGPU init)를 기다린다 — 느린 기계에서 준비 전을 재서 '빈 유리'로 오판하지 않게. 준비까지 걸린 시간은 함께 적는다
+  await page.waitForSelector('.sl-well[data-ready]', { timeout: 30_000 }).catch(() => {})
+  const readyMs = Date.now() - t0
+  await page.waitForTimeout(Math.max(0, 1000 - readyMs))
+  const kind = await page.getAttribute('[data-sl-home]', 'data-sl-home').catch(() => null)
+  const ink = await inkRatio(page)
+  check('첫 로드 1초 뒤(엔진 준비 뒤) 우물 비어 있지 않은 픽셀 ≥ 10%', kind === 'start' && ink >= 0.1, `kind=${kind} ink=${(ink * 100).toFixed(1)}% ready=${readyMs}ms`)
+  await c.close()
+}
+{
+  const c = await ctx() // 390×844
+  await c.addInitScript(() => {
+    try {
+      Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true })
+    } catch {}
+    // 첫 로드 CLS — SSR은 GPU 쪽으로 그리고 마운트 뒤 무GPU 쪽으로 바뀐다.
+    // hadRecentInput으로 거르지 않는다: 헤드리스는 입력이 없어도 첫 로드 직후 이동에 hadRecentInput=true를 단다(#423 리뷰 재현에서 0.143이 걸러져 0으로 보였다).
+    // 아래 CLS를 읽기 전까지 입력을 주지 않으니 전부 더한다
+    window.__cls = 0
+    try {
+      new PerformanceObserver((l) => {
+        for (const e of l.getEntries()) window.__cls += e.value
+      }).observe({ type: 'layout-shift', buffered: true })
+    } catch {}
+  })
+  const page = await c.newPage()
+  await page.goto(BASE + '/', { waitUntil: 'load' })
+  await page.waitForSelector('[data-sl-home="no-gpu"]', { timeout: 15_000 }).catch(() => {})
+  const kind = await page.getAttribute('[data-sl-home]', 'data-sl-home').catch(() => null)
+  const l11 = page.locator('main a[href="/play/1-1"]').first()
+  const seen = await l11.isVisible().catch(() => false)
+  const text = seen ? (await l11.innerText()).trim() : ''
+  check('무GPU 홈에 /play/1-1 링크가 보인다', kind === 'no-gpu' && seen, `kind=${kind} text=${JSON.stringify(text)}`)
+  // 실루엣(load 뒤 유휴)·벽 목록까지 자리 잡을 때를 기다려 잰다
+  await page.waitForLoadState('networkidle').catch(() => {})
+  await page.waitForTimeout(2000)
+  const cls = await page.evaluate(() => window.__cls)
+  check('무GPU 홈 390 첫 로드 CLS ≤ 0.05', kind === 'no-gpu' && cls <= 0.05, `cls=${cls.toFixed(4)}`)
+  // 포커스 링: Tab으로 'Solve today'(보조 CTA)에 가서, 포커스 있을 때와 없을 때 모양이 다른지(preview keys 검사와 같은 판정)
+  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important}' })
+  await page.evaluate(() => {
+    document.activeElement?.blur?.()
+    window.scrollTo(0, 0)
+  })
+  // 보조 CTA의 모양(포커스 중이 아니면 null — 판정은 포커스 있을 때와 없을 때의 차이)
+  const look = (onlyFocused) => {
+    const el = document.querySelector('main a.sl-cta-quiet')
+    if (!el || (onlyFocused && document.activeElement !== el)) return null
+    const cs = getComputedStyle(el)
+    return `${cs.outlineStyle}|${cs.outlineWidth}|${cs.boxShadow}`
+  }
+  let focused = null
+  for (let i = 0; i < 40 && !focused; i++) {
+    await page.keyboard.press('Tab')
+    focused = await page.evaluate(look, true)
+  }
+  await page.evaluate(() => document.activeElement?.blur?.())
+  const rest = await page.evaluate(look, false)
+  check('무GPU 홈 Solve today(보조 CTA) 포커스 링', !!focused && focused !== rest, `focus=${focused} rest=${rest}`)
   await c.close()
 }
 
