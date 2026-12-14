@@ -13,7 +13,7 @@
  */
 
 import { devicesSql, firstPourSql, northStarLines, TOUCH_EVENTS } from './north-star.mjs'
-import { COHORT_SINCE, dailyViewLine, eventsLine, failRetryLines, FIRST_RUN_LINE, parseRows, qaDevices, rawEventsSql } from './metrics-report.mjs'
+import { COHORT_SINCE, dailyViewLine, eventsLine, failRetryLines, FIRST_RUN_FAIL_LINE, firstRunLine, parseRows, qaDevices, rawEventsSql } from './metrics-report.mjs'
 
 /** 측정 PR(익명 기기 id·first_stroke) prod 배포일(UTC). 이 날 전 이벤트엔 기기 id가 없다. */
 const MEASURE_SINCE = '2026-11-20'
@@ -118,7 +118,22 @@ try {
     console.log('\nAE: CF_ACCOUNT_ID·CF_API_TOKEN 없음 — 건너뜀')
   } else {
     console.log(`\n${eventsLine(events)}`)
-    console.log(FIRST_RUN_LINE) // 북극성 쿼리가 실패해도 남게 이벤트 줄 바로 뒤
+    // #312: 누적 창(11-20~) 원본 행을 북극성보다 먼저 SELECT 한 번으로 읽어 QA 기기 집합(코호트 전체)을 만든다.
+    // 실패하면 qa = null — 북극성 줄은 '미적용'으로 적고, 아래 #296·#300 보고는 실패 한 줄로 남는다.
+    let raw = null
+    let rawErr = null
+    try {
+      raw = parseRows(await ae(rawEventsSql(Math.ceil((now - Date.parse(COHORT_SINCE)) / DAY) + 1)))
+    } catch (e) {
+      rawErr = e
+    }
+    // #296: '첫 Run까지 시간' = play_first_move 중앙값(같은 원본 행). 북극성 쿼리가 실패해도 남게 이벤트 줄 바로 뒤
+    try {
+      if (rawErr) throw rawErr
+      console.log(firstRunLine(raw, now))
+    } catch (e) {
+      console.log(`${FIRST_RUN_FAIL_LINE} — ${String(e?.message ?? e).split('\n')[0]}`)
+    }
     const refs = await ae(
       `SELECT blob2 AS ref, SUM(_sample_interval) AS n FROM sandlab_events
        WHERE timestamp > NOW() - INTERVAL '7' DAY AND blob2 != '' GROUP BY ref ORDER BY n DESC LIMIT 5`,
@@ -130,15 +145,6 @@ try {
        WHERE timestamp > NOW() - INTERVAL '7' DAY AND blob1 = 'landing' GROUP BY src ORDER BY n DESC LIMIT 12`,
     )
     console.log(`유입 태그(?ref=)·referrer 분류 (7일, landing): ${landings.map((r) => `${r.src}=${r.n}`).join(' · ') || '없음(계측 배포 전이거나 방문 없음)'}`)
-    // #312: 누적 창(11-20~) 원본 행을 북극성보다 먼저 SELECT 한 번으로 읽어 QA 기기 집합(코호트 전체)을 만든다.
-    // 실패하면 qa = null — 북극성 줄은 '미적용'으로 적고, 아래 #296·#300 보고는 실패 한 줄로 남는다.
-    let raw = null
-    let rawErr = null
-    try {
-      raw = parseRows(await ae(rawEventsSql(Math.ceil((now - Date.parse(COHORT_SINCE)) / DAY) + 1)))
-    } catch (e) {
-      rawErr = e
-    }
     const qa = raw ? qaDevices(raw) : null
     // 북극성(NORTH-STAR 2장): 기기 id(blob5)는 측정 PR 배포(MEASURE_SINCE) 뒤 이벤트에만 있다.
     try {
