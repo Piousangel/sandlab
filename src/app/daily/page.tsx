@@ -8,9 +8,9 @@ import { ShellFooter } from '@/ui-next/shell/ShellFooter'
 import { seoMetadata } from '@/lib/seo-meta'
 
 const DESCRIPTION =
-  'A new physics puzzle every day, the same for everyone. Solve it in as few moves as you can and share your result. Works on phones.'
+  'A daily physics puzzle, the same for everyone. Solve it in as few moves as you can and share your result. Works on phones.'
 
-// 검색 제목·설명·canonical·공유 미리보기 = src/lib/seo-meta.ts 표(#409). DESCRIPTION은 구조화 데이터(<main> 안)용 — 그대로 둔다
+// 검색 제목·설명·canonical·공유 미리보기 = src/lib/seo-meta.ts 표(#409). DESCRIPTION은 구조화 데이터(<main> 안)용 — 검색어 겨냥으로는 바꾸지 않는다(사실 정정만: 데일리는 9판 순환, facts.md F19·#427)
 export const metadata = seoMetadata('/daily')
 
 // Spill 엔진(CPU) — WebGPU 불필요. 구조화 데이터도 그렇게 말한다.

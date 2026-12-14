@@ -15,6 +15,8 @@ import { readFileSync } from 'node:fs'
 
 const REP = (report as unknown as { levels: Record<string, LevelMetrics> }).levels
 const others = Object.values(REP)
+/** 라이브 intro 판만(판 묶음 decoy 비율의 모집단) — mid로 낸 새 판(2-8·2-9)이 들어오면 묶음 비율이 PASS로 바뀌는 게 맞다 */
+const introOthers = others.filter((m) => m.tier === 'intro')
 const fail = (rows: { item: string; verdict: string }[]) => rows.filter((r) => r.verdict === 'FAIL').map((r) => r.item)
 
 /** mid 기준을 모두 넘는 가짜 측정값(새 판) */
@@ -33,14 +35,16 @@ describe('(a) 솔버', () => {
     expect(gateTier('hard')).toBe('hard')
     expect(gateTier('intro', 'hard')).toBe('hard')
   })
-  it('오답: 라이브 intro 판 1-6을 mid로 보면 FAIL — par·M2·knower·decoy (spill:difficulty --as mid와 같은 항목)', () => {
-    const rows = solverRows(REP['1-6'], 'mid', others, true)
+  it('오답: 라이브 intro 판 1-6을 mid로 보면 FAIL — par·M2·knower·decoy (spill:difficulty --as mid와 같은 항목, 묶음은 intro 판만)', () => {
+    const rows = solverRows(REP['1-6'], 'mid', introOthers, true)
     expect(fail(rows)).toEqual(['par', 'random', 'knower', 'decoy 비율(판 묶음)', 'decoy 등록'])
     const same = judgeLevel({ ...REP['1-6'], tier: 'mid', legacy: false }).checks
     for (const c of same) expect(rows.find((r) => r.item === c.id)?.verdict).toBe(c.pass ? 'PASS' : 'FAIL')
   })
-  it('라이브 17판 전부 mid 관문 FAIL', () => {
-    for (const l of LEVELS) if (REP[l.id]) expect(overall(solverRows(REP[l.id], 'mid', others, true)), l.id).toBe('FAIL')
+  it('라이브 intro 판 전부 mid 관문 FAIL(mid로 낸 새 판 2-8·2-9는 관문 PASS가 목표라 뺀다)', () => {
+    const intro = LEVELS.filter((l) => REP[l.id]?.tier === 'intro')
+    expect(intro.length).toBeGreaterThanOrEqual(17)
+    for (const l of intro) expect(overall(solverRows(REP[l.id], 'mid', introOthers, true)), l.id).toBe('FAIL')
   })
   it('기준을 넘는 판은 PASS, 같은 판에 knower만 null이면 FAIL(D-1203-12 실측 강제)', () => {
     expect(fail(solverRows(goodMid(), 'mid', [], true))).toEqual([])
