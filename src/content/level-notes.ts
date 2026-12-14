@@ -267,6 +267,25 @@ export const LEVEL_NOTES: Record<string, LevelNote> = {
       ],
     },
   },
+  '2-10': {
+    setup: 'Five bins of sand sit side by side near the top of the room, each one resting on a strip of fuse. Under them a wide chamber holds a still pool of water, and a narrow drain leaves that chamber on each side: the left drain falls to the pot, the right drain to the skull pot. You have two sparks.',
+    principle: 'Lighting a fuse is the easy part here. The fire only opens the way for something else, and the pots answer to what happens after that, one step further down the chain. Picture the whole sequence before you spend either spark.',
+    stuck: [
+      'The skull pot filled about three and a half seconds after Run: too much sand reached the pool at once, and the water climbed out through the right drain. The fullest bin is enough to do that on its own.',
+      'The run stopped with the pot only partly full: the pool rose a little and then settled, so not enough water left through the left drain. More sand has to go in, though less than the fullest bin holds.',
+      'Doing nothing still sends a little water to the pot, around a tenth of what it needs, and then the run stalls. The pool has to rise before the pot can fill.',
+    ],
+    design: {
+      trap: 'The bin on the far right is filled to the top, and a dry pot invites the strongest move first. All of that sand lands in the pool at once, the water climbs out through the right drain, and the skull pot fills about three and a half seconds after Run. The emptiest bin errs the other way: the pool barely moves and the pot ends short. Both treat a spark as an on switch, when each bin is really a measured amount.',
+      failSite: 'Watch both drains in the seconds after the sand drops. Water spilling from the right drain lands in the skull pot and ends the run at once; if the pool settles and the left drain goes quiet, the run stops with the pot short.',
+      rule: 'Sand Scale asks for a prediction one step past the fire: not what burns, but what the burning sets in motion below and how far it goes. It checks whether you can judge the size of a change before you make it.',
+      numbers: [
+        { stat: 'random', text: 'Guessing seldom works here: of 1000 random two-move plans the solver tried, 3 cleared.' },
+        { stat: 'shorter', text: 'Par is two sparks. The solver tried all 467 one-spark plans and 0 cleared, so a single burn never finishes the room.' },
+        { stat: 'neighbor', text: 'Aim does not need to be exact: shifting either spark of the intended plan one tile in any legal direction still cleared 10 of the 10 times.' },
+      ],
+    },
+  },
 }
 
 export function levelNoteFor(id: string): LevelNote | null {

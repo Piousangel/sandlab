@@ -118,9 +118,15 @@ describe('PlayWorlds 정적 HTML(기록 없음 상태)', () => {
     for (const c of cells) expect(html).toContain(`aria-label="${c.id} ${c.name}, `)
   })
   it('곧 공개 칸은 링크·이미지 없이 lock + Soon', () => {
-    expect(html).toContain('coming soon')
+    const soonOf = (ls: PlayGalleryLevel[]) => galleryWorlds(ls, () => 0).reduce((n, w) => n + w.soon, 0)
     expect(html).toContain('sl-pg-msg')
-    expect(html.match(/sl-pg-soon"/g)?.length).toBe(galleryWorlds(levels, () => 0).reduce((n, w) => n + w.soon, 0))
+    expect(html.match(/sl-pg-soon"/g)?.length ?? 0).toBe(soonOf(levels))
+    // W2가 10판(WORLD_SIZE)으로 차면 곧 공개 칸이 0이다(2-10, #439) — 칸 렌더는 마지막 판을 뺀 목록으로도 본다
+    const fewer = levels.slice(0, -1)
+    const h = renderToStaticMarkup(<PlayWorlds levels={fewer} />)
+    expect(soonOf(fewer)).toBeGreaterThan(0)
+    expect(h).toContain('coming soon')
+    expect(h.match(/sl-pg-soon"/g)?.length).toBe(soonOf(fewer))
   })
   it('이모지·별 기호 없음(아이콘은 스프라이트)', () => {
     expect(html).not.toMatch(/[★☆🔒▶]/u) // lint-ui-allow: 기호가 없는지 검사

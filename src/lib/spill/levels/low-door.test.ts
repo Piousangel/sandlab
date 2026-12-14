@@ -22,7 +22,7 @@ const tap0: ActionTuple = [0, 'trigger', 0, 0, 0, 0, 'g1']
 describe('2-9 Low Door', () => {
   it('W2 마지막에 새 id로 더해졌다, tier mid', () => {
     expect(def).toBeDefined()
-    expect(LEVELS[LEVELS.length - 1].id).toBe('2-9')
+    expect(LEVELS.findIndex((l) => l.id === '2-9')).toBe(LEVELS.findIndex((l) => l.id === '2-8') + 1)
     expect(def.tier).toBe('mid')
   })
 
