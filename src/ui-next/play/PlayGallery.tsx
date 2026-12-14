@@ -15,6 +15,7 @@ import { Icon } from '../icons/Icon'
 import { ShellFooter } from '../shell/ShellFooter'
 import { ShellHeader } from '../shell/ShellHeader'
 import type { PlayGalleryProps } from '../shell/playTypes'
+import { LevelIndex } from './LevelIndex'
 import { PlayWorlds } from './PlayWorlds'
 
 /** "How Spill works" 카드의 Learn 글 — 시뮬레이션 규칙을 설명하는 글(Spill 보드도 같은 Margolus 낙사 규칙). */
@@ -55,29 +56,8 @@ export function PlayGallery({ levels, intro, children }: PlayGalleryProps) {
             </a>
           </p>
         </section>
-        {levels.length > 0 && (
-          <section className="sl-pg-index" aria-labelledby="sl-pg-index-h">
-            <h2 id="sl-pg-index-h">All levels</h2>
-            <ol>
-              {levels.map((l) => (
-                <li key={l.id}>
-                  <a href={`/play/${l.id}`}>
-                    {l.id} {l.name}
-                  </a>
-                  <span> — {l.line}</span>
-                  {l.guide && (
-                    <>
-                      {' '}
-                      <a href={`/play/${l.id}/guide`} className="sl-pg-guide">
-                        Guide
-                      </a>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
+        {/* 'All levels' — 정적 HTML은 그대로, 마운트 뒤 잠긴 판에 꼬리표(맵과 같은 잠김 판정, #413) */}
+        {levels.length > 0 && <LevelIndex levels={levels} />}
         <p className="sl-pg-daily">
           One new puzzle every day, the same for everyone. <a href="/daily">Play today&apos;s daily</a>
         </p>
