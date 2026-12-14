@@ -78,8 +78,8 @@
 - **인라인 스타일이라 반응형은 measure/env() 기반.** 미디어쿼리 못 쓴다. 안전영역은 스타일 문자열에 (낡음: P12 컷오버(#97) 뒤 prod는 src/ui-next 새 셸(CSS 파일) — 이 제약은 classic 컴포넌트에만)
   `max(8px, env(safe-area-inset-bottom))`처럼 직접 넣는다(인라인에서 동작). viewportFit:'cover'와
   safe-area 패딩은 항상 짝으로 — cover만 넣으면 iOS 도크가 홈인디케이터에 가린다(사이클1 피드백에서 걸림).
-- **OG/아이콘 PNG는 헤드리스 스크린샷으로 생성.** 이미지 라이브러리 없이 `public/og.png`(1200×630)·
-  `icon.png`를 HTML 카드→browse screenshot으로 만들었다(scratchpad/og-card.html, icon-card.html 참고).
+- **OG/아이콘 PNG는 헤드리스 스크린샷으로 생성.** 공유 카드(`public/og.png`·`public/og/**`, 1200×630)는
+  `npx tsx scripts/og/cards.mts`가 다시 굽는다(판·글 문구가 바뀌면 재실행, #412). `icon.png`는 옛 HTML 카드 캡처.
 
 ## 왜 이 순서인가 (근거 — 뒤집으려면 이걸 먼저 반박하라)
 

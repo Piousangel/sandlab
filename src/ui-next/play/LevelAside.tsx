@@ -5,7 +5,7 @@
  *   "How to play"(방법)부터 그린다. prod는 그 사이에 "About this level"(요약 — 목표 문장을 또 말한다)이 끼어 있었다 → 뒤로.
  * - 인라인 색·opacity 없음 → spill.css의 `.sl-sp-aside a[style]`·`p[style*='opacity']` !important 덮어쓰기를 지웠다.
  * - 힌트·'If you are stuck'은 mid 이상 판에서 실패 문 뒤(#187 ②, AsideGate) — 닫힌 동안 hidden(서버 HTML 단어 수 그대로). intro 판은 그대로.
- * - 판별 설계 노트(#204, D-1202-09): 원리·솔버 수치는 노트 절에, 함정 첫 수·실패가 보이는 자리는 stuck과 같은 문(AsideGate) 안에.
+ * - 판별 설계 노트(#204, D-1202-09): 솔버 수치는 노트 절에, 원리(What this level tests, D-1214-01 #441)·함정 첫 수·실패가 보이는 자리는 stuck과 같은 문(AsideGate) 안에.
  *   intro 판은 문이 열려 있어 그대로 보이고, mid 이상이면 실패 전에는 hidden(서버 HTML 단어 수 그대로).
  * - 시작 보드 이미지(thumb): 요약 아래, width·height 명시 + lazy(CLS 0).
  * - 문장·링크는 prod 패널과 같다(요약·동사·재료 링크·힌트·월드·All levels·공략·다음 레벨). 프리뷰 읽기 전용이면 한 줄 안내.
@@ -48,8 +48,6 @@ export function LevelAside(p: LevelAsideProps & { readOnly?: boolean }) {
           <p>{p.notes.principle}</p>
           {p.notes.design && (
             <>
-              <h3>What this level tests</h3>
-              <p>{p.notes.design.rule}</p>
               <h3>Solver numbers</h3>
               <ul>
                 {p.notes.design.numbers.map((x) => (
@@ -61,6 +59,9 @@ export function LevelAside(p: LevelAsideProps & { readOnly?: boolean }) {
           <AsideGate kind="stuck" lockClass="sl-la-lock">
             {p.notes.design && (
               <>
+                {/* D-1214-01: 원리(rule)도 실패 문 안 — pull 판의 실패 0회 노출 면 축소. intro 판은 문이 열려 그대로 */}
+                <h3>What this level tests</h3>
+                <p>{p.notes.design.rule}</p>
                 <h3>The first move that fails</h3>
                 <p>{p.notes.design.trap}</p>
                 <p>{p.notes.design.failSite}</p>

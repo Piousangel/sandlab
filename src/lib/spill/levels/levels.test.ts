@@ -15,7 +15,7 @@ describe('W1 Flow levels', () => {
       '1-1 First Drop', '1-2 Detour', '1-3 Two Pots', '1-4 Hourglass', '1-5 Gatekeeper', '1-6 Displacement', '1-7 Two Taps', '1-8 Cascade', '1-9 Overflow', '1-10 Twin Cups',
     ])
     expect(LEVELS.slice(0, 10)).toEqual(W1)
-    expect(LEVELS.slice(10).map((l) => `${l.id} ${l.name}`)).toEqual(['2-1 Wooden Door', '2-2 Fuse', '2-3 Plank Bridge', '2-4 Oil Film', '2-5 Cold Plug', '2-6 Acid Test', '2-7 Dry Well'])
+    expect(LEVELS.slice(10).map((l) => `${l.id} ${l.name}`)).toEqual(['2-1 Wooden Door', '2-2 Fuse', '2-3 Plank Bridge', '2-4 Oil Film', '2-5 Cold Plug', '2-6 Acid Test', '2-7 Dry Well', '2-8 Rain Check'])
   })
 
   it('ids, salts and hashes are unique', () => {
