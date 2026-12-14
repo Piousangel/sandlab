@@ -395,6 +395,9 @@ export function Frame(p: SpillFrameProps) {
   // M1(#288): 칩 모드 + 무대 채움 — 사이드바 자리(aside)가 첫 화면 아래(100dvh 뒤)라 Solution·Hint·inline L2가 첫 화면 밖이었다(1-3 실패 3번 뒤 y 817).
   // 오른쪽 날개(.sl-sp-main 오른쪽 320, 비어 있던 무대 옆 풍경) 맨 위로 옮긴다. 헤더도 날개 위까지(spill.css) — 칩 숫자·피할 이름이 들어갈 폭
   const wing = chips && fill
+  // 칩 모드 별 묶음 자리(#288 2차 리뷰): 보통은 진행 줄 오른쪽. inline 판(띠 < 22, vh 약 900~925)은 L1 원인 문장이 진행 줄에 같이 있어
+  // 별(72px)이 들어오면 판 폭이 273 → 201로 줄어 'Last run: both pots got no…'가 잘렸다 → 날개 열 맨 위(fill) 또는 헤더 칩 줄(side·below)로
+  const starsAt: 'line' | 'wing' | 'hdr' | null = !chips ? null : !inline ? 'line' : wing ? 'wing' : 'hdr'
   useBelowFold(below, phase)
   return (
     <div
@@ -431,6 +434,7 @@ export function Frame(p: SpillFrameProps) {
             // 900~1300폭에서 이름 칩 + 별이 제목·소리·메뉴를 덮었다(900 1-3 제목 108px, 별이 메뉴 44px — 클릭 가로챔)
             <div className="sl-sp-strip">
               <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} nameBad />
+              {starsAt === 'hdr' && <StarConds conds={conds} hidden={p.toolsHidden} />}
             </div>
           )}
         </SpillHeader>
@@ -442,9 +446,10 @@ export function Frame(p: SpillFrameProps) {
           </div>
         )}
         <div className="sl-sp-stage" style={{ height: frameH }} data-scene={scene}>
-          {wing && (inline || hintAt === 'side' || p.onWatch) && (
+          {wing && (inline || hintAt === 'side' || p.onWatch || starsAt === 'wing') && (
             // 날개 열: 보드 액자 위 끝과 같은 높이에서 시작(스테이지 오른쪽 밖 = .sl-sp-main 오른쪽 padding 320). 절대 배치 — 버튼이 생겨도 레이아웃 이동 0
             <div className="sl-sp-wing" style={{ top: d.frameV }}>
+              {starsAt === 'wing' && <StarConds conds={conds} hidden={p.toolsHidden} />}
               {inline && (
                 <p className="sl-sp-l2" data-side="1" data-off={p.plate?.l2 ? undefined : '1'}>
                   {p.plate?.l2 && <span key={p.plate.l2}>{p.plate.l2}</span>}
@@ -508,8 +513,8 @@ export function Frame(p: SpillFrameProps) {
                 {p.message?.text}
               </span>
             </div>
-            {/* 헤더 칩 모드의 별 묶음(#288) — 진행 줄 'Par …' 바로 오른쪽(24 줄 안, 아이콘만). 결과 판이 뜨면 자리만 남긴다 */}
-            {chips && <StarConds conds={conds} hidden={p.toolsHidden} />}
+            {/* 헤더 칩 모드의 별 묶음(#288) — 진행 줄 'Par …' 바로 오른쪽(24 줄 안, 아이콘만). inline 판이면 날개·헤더(위 starsAt). 결과 판이 뜨면 자리만 남긴다 */}
+            {starsAt === 'line' && <StarConds conds={conds} hidden={p.toolsHidden} />}
             {hintAt === 'line' && hint}
           </div>
           {/* 받침(plinth) 위 도구 트레이 — 1440에서 폭 = 보드 액자 폭 */}

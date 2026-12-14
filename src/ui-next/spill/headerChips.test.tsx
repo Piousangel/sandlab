@@ -5,6 +5,7 @@
  * ② 칩 모드 헤더 칩은 이름이 없다(목표 1개면 이름 — 390과 같은 규칙). 카드 모드(1440)·390은 그대로.
  *    단, 피할 칩(해골)은 이름을 둔다 — 'Skull pot'이 접근 이름에만 있으면 화면에서 피할 것을 잃는다(D-1211-02 hud-text 900 1-5·2-5).
  * ③ 칩 숫자는 어느 폭에서도 숨기지 않는다 — 대신 칩 모드 + fill 헤더가 오른쪽 날개(320)까지 편다(hud-text 900 1-8 수량 150·80·250).
+ * ⑤ inline 판(vh 약 900~925)에서는 별 묶음이 진행 줄이 아니라 날개 열 맨 위 — 진행 줄 안 L1 원인 문장 폭을 지킨다(2차 리뷰).
  * ④ M1: 칩 모드 + fill의 Solution(·Hint·inline L2)은 첫 화면 안 날개 열(.sl-sp-wing)에 — aside(첫 화면 아래)에는 없다. 카드 모드는 오른쪽 카드 그대로.
  *    첫 화면 안인지(rect)는 play-header-sweep M1이 잰다.
  */
@@ -45,13 +46,20 @@ const aside = (html: string) => part(html, '<aside', '</aside>')
 const wing = (html: string) => part(html, 'class="sl-sp-wing"', 'class="sl-sp-glass"')
 
 describe('#288 데스크톱 헤더 칩 모드', () => {
-  it.each([[900, 768], [1024, 768], [1180, 768], [1280, 900]])('①② %ix%i: 헤더에 별 0·칩 이름 0, 진행 줄에 별', (vw, vh) => {
+  it.each([[900, 768], [1024, 768], [1180, 768], [1190, 800]])('①② %ix%i: 헤더에 별 0·칩 이름 0, 진행 줄에 별', (vw, vh) => {
     const html = renderToStaticMarkup(<Frame {...frame(vw, vh)} />)
     expect(html, '칩 모드여야 한다(레벨 카드 없음)').not.toContain('data-card="1"')
     expect(header(html)).toContain('class="sl-sp-goals"')
     expect(header(html)).not.toContain('aria-label="Stars"')
     expect(header(html)).not.toContain('sl-sp-goal-l')
     expect(line(html)).toContain('aria-label="Stars"')
+  })
+  it.each([[900, 900], [1024, 900], [1024, 910], [1190, 900], [1280, 900]])('⑤ %ix%i inline 판: 별은 진행 줄이 아니라 날개 열 맨 위(L1 원인 문장 폭 지킴, 2차 리뷰)', (vw, vh) => {
+    const html = renderToStaticMarkup(<Frame {...frame(vw, vh)} />)
+    expect(html, 'inline 판이어야 한다(진행 줄 안 메시지 판)').toMatch(/class="sl-sp-line"[\s\S]*class="sl-sp-plate"[\s\S]*class="sl-sp-tools"/)
+    expect(line(html)).not.toContain('aria-label="Stars"')
+    expect(header(html)).not.toContain('aria-label="Stars"')
+    expect(part(html, 'class="sl-sp-wing"', 'class="sl-sp-glass"')).toContain('aria-label="Stars"')
   })
   it('② 피할 칩(해골)은 칩 모드 헤더에서도 이름을 둔다(hud-text 피할 것) — 390 목표 띠는 그대로', () => {
     const withSkull = (vw: number, vh: number) => {

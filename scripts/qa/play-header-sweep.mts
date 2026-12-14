@@ -13,8 +13,9 @@
  *  - H6 별 묶음이 첫 화면에 보인다(헤더 칩 모드 = 진행 줄, 카드 모드 = 오른쪽 카드) — 칩을 줄이다 별을 잃지 않게
  *  - H7 진행 줄 요소(진행 글자·inline 메시지 판·별 묶음)가 서로 겹치지 않고 줄 안에 들며, 진행 글자가 잘리지 않는다
  * 레벨 카드가 생기는 폭(data-card)은 헤더에 칩이 없다 — 같은 단언을 그대로 돈다(겹칠 것이 없어 초록).
- * M1(#288 01:24 리뷰): 1-3·2-5 × 900·1024·1190(--quick은 900·1190) × vh 768에서 수 없이 Run → 실패 → Retry를 Solution이 나올 때까지(≤8번) 되풀이한 뒤
+ * M1(#288 01:24 리뷰): 1-3·2-5 × 900·1024·1190·1340(--quick은 900·1190) × vh 768·900·910(--quick은 768·900)에서 수 없이 Run → 실패 → Retry를 Solution이 나올 때까지(≤8번) 되풀이한 뒤
  *  - M1 Solution·Hint 버튼이 첫 화면 안(rect ⊂ 뷰포트), 가운데 점 elementFromPoint = 그 버튼, 헤더·보드 액자와 겹침 0
+ *  - M1 메시지 판 L1(원인 문장 'Last run: …') 잘림 0 — vh 900·910은 inline 판(L1이 진행 줄 안, #288 2차 리뷰), 별 묶음이 첫 화면에 있음
  * --mutate overlap: 목표 칩 줄에 min-width 900px을 줘서 일부러 겹치게 한다 → H1·H4 빨강이어야 정상(오답 검사).
  * --mutate wing: 날개 열을 첫 화면 아래로 민다(옛 aside 자리) → M1 빨강이어야 정상(오답 검사).
  */
@@ -140,9 +141,11 @@ async function styles(page: any) {
   if (INJECT) await page.addStyleTag({ content: INJECT })
 }
 
-const M1_W = QUICK ? [900, 1190] : [900, 1024, 1190]
+const M1_W = QUICK ? [900, 1190] : [900, 1024, 1190, 1340]
 const M1_IDS = ['1-3', '2-5']
-interface M1Cell { w: number; h: number; id: string; card: boolean; fails: number; vw: number; vh: number; hdr: Box; frame: Box; btns: { k: string; box: Box; hit: boolean }[] }
+/** M1 창 높이: 768(2줄 판) + 900·910(inline 판 — L1 원인 문장이 진행 줄 안, 2차 리뷰에서 별 묶음이 판을 줄여 잘림) */
+const M1_H = QUICK ? [768, 900] : [768, 900, 910]
+interface M1Cell { w: number; h: number; id: string; card: boolean; fails: number; vw: number; vh: number; hdr: Box; frame: Box; btns: { k: string; box: Box; hit: boolean }[]; l1: string[]; stars: boolean }
 async function m1(browser: any, base: string, w: number, h: number, id: string): Promise<M1Cell> {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 })
   await ctx.route(BLOCK, (r: { abort(): Promise<void> }) => r.abort())
@@ -193,7 +196,16 @@ async function m1(browser: any, base: string, w: number, h: number, id: string):
         const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
         btns.push({ k, box: box(e), hit: !!t && (t === e || e.contains(t)) })
       })
-    return { card: !!document.querySelector('.sl-spill[data-card]'), vw: innerWidth, vh: innerHeight, hdr: box(document.querySelector('.sl-sp-hdr')!), frame: box(document.querySelector('.sl-sp-glass')!), btns }
+    // L1 원인 문장 잘림(2차 리뷰): 보이는 메시지 판 L1마다 scrollWidth ≤ clientWidth — 'Last run: both pots got no…'
+    const l1 = [...document.querySelectorAll('.sl-sp-main .sl-sp-plate .sl-sp-l1')]
+      .filter((e) => (e as HTMLElement).getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden')
+      .filter((e) => (e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth + 0.5)
+      .map((e) => `${((e as HTMLElement).textContent ?? '').trim().slice(0, 40)} ${(e as HTMLElement).scrollWidth}/${(e as HTMLElement).clientWidth}`)
+    const stars = [...document.querySelectorAll('.sl-sp-main .sl-sp-stars')].some((e) => {
+      const r = e.getBoundingClientRect()
+      return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && getComputedStyle(e).visibility !== 'hidden'
+    })
+    return { card: !!document.querySelector('.sl-spill[data-card]'), vw: innerWidth, vh: innerHeight, hdr: box(document.querySelector('.sl-sp-hdr')!), frame: box(document.querySelector('.sl-sp-glass')!), btns, l1, stars }
   })
   await ctx.close()
   return { w, h, id, fails, ...cell }
@@ -213,7 +225,7 @@ const cells = await sweep(OUT)
 const m1Cells: M1Cell[] = []
 {
   const srv = await serve(OUT, 0, { api: 'none' })
-  for (const w of M1_W) for (const id of M1_IDS) m1Cells.push(await m1(browser, srv.base, w, 768, id))
+  for (const h of M1_H) for (const w of M1_W) for (const id of M1_IDS) m1Cells.push(await m1(browser, srv.base, w, h, id))
   srv.close?.()
 }
 const ref = REF ? new Map((await sweep(resolve(ROOT, REF))).map((c) => [`${c.w}x${c.h}/${c.id}`, c])) : null
@@ -256,6 +268,8 @@ for (const c of m1Cells) {
   const bad: string[] = []
   const sol = c.btns.filter((b) => b.k === 'solution')
   if (!sol.length) bad.push(`M1 실패 ${c.fails}번 뒤 Solution 없음`)
+  for (const t of c.l1) bad.push(`M1 L1 잘림 '${t}'`)
+  if (!c.stars) bad.push('M1 별 묶음이 첫 화면에 없음')
   for (const b of c.btns) {
     const where = `${b.box.x}..${b.box.r} × ${b.box.y}..${b.box.b}`
     if (b.box.x < -0.5 || b.box.y < -0.5 || b.box.r > c.vw + 0.5 || b.box.b > c.vh + 0.5) bad.push(`M1 ${b.k} 첫 화면 밖(${where} / ${c.vw}×${c.vh})`)

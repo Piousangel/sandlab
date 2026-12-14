@@ -726,6 +726,10 @@
 .sl-sp-wing > .sl-sp-l2[data-side] {
   align-self: stretch;
 }
+/* 칩 모드 + inline 판의 별 묶음(#288 2차 리뷰) — 날개 맨 위, L2 판 위 */
+.sl-sp-wing > .sl-sp-stars {
+  margin: 0 0 12px;
+}
 /* 빈 판은 자리를 지킨 채 숨긴다(display:none 금지 — 높이 0이 되면 layout-shift) */
 .sl-sp-plate[data-empty] {
   visibility: hidden;
