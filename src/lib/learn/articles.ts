@@ -5,13 +5,13 @@ import { materialsAsData } from '@/content/learn/materials-as-data'
 import { history } from '@/content/learn/history'
 import { howSpillPuzzlesAreChecked } from '@/content/learn/how-spill-puzzles-are-checked'
 // 장문 2차분(D-1203-06) 자리 — 편별 PR이 서로 충돌하지 않게 자기 번호 줄 하나만 import로 바꾼다(줄 사이 빈 줄은 지우지 않는다).
-// learn-slot-1
+import { howWaterFlowsInSpill } from '@/content/learn/how-water-flows-in-spill'
 
-// learn-slot-2
+import { spillReactionRules } from '@/content/learn/spill-reaction-rules'
 
-// learn-slot-3
+import { howSandPilesInSpill } from '@/content/learn/how-sand-piles-in-spill'
 
-// learn-slot-4
+import { iceSteamAndLava } from '@/content/learn/ice-steam-and-lava'
 
 import { acidVersusStone } from '@/content/learn/acid-versus-stone'
 
@@ -23,13 +23,13 @@ export const ARTICLES: Article[] = [
   history,
   howSpillPuzzlesAreChecked,
   // 아래도 같은 규칙: 자기 번호 줄만 바꾼다.
-  // learn-slot-1
+  howWaterFlowsInSpill,
 
-  // learn-slot-2
+  spillReactionRules,
 
-  // learn-slot-3
+  howSandPilesInSpill,
 
-  // learn-slot-4
+  iceSteamAndLava,
 
   acidVersusStone,
 

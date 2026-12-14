@@ -5,6 +5,7 @@ import JsonLd, { breadcrumbs } from '@/components/JsonLd'
 import { chanceLabel, materialBySlug, materialStaticParams, reactionsOf, type ReactionLine } from '@/lib/guide/reactions'
 import { COPY } from '@/lib/guide/copy'
 import { SITE } from '@/lib/site'
+import { seoMetadata } from '@/lib/seo-meta'
 import { PRESETS } from '@/lib/sand/materials'
 // 리디자인 P10: 새 셸(프리뷰)은 Bone 재료 화면(MaterialPage), classic(prod)은 null → 아래 지금 화면 그대로
 import { MaterialPage } from '@ui-shell'
@@ -21,14 +22,8 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params
   const m = materialBySlug(slug)
   if (!m || !COPY[slug]?.page) return {}
-  const title = `${m.name} in Sandlab — how it moves and what it reacts with`
-  return {
-    title,
-    description: COPY[slug].summary,
-    alternates: { canonical: `/materials/${slug}` },
-    openGraph: { title, description: COPY[slug].summary, url: `/materials/${slug}` },
-    twitter: { card: 'summary_large_image', title, description: COPY[slug].summary },
-  }
+  // 검색 제목·설명은 src/lib/seo-meta.ts 표(#409, 원소마다 실제로 치는 질문). 첫 문단 요약(COPY.summary)은 본문 그대로
+  return seoMetadata(`/materials/${slug}`, { title: `${m.name} in Sandlab — how it moves and what it reacts with`, description: COPY[slug].summary })
 }
 
 const MOVES: Record<string, string> = {

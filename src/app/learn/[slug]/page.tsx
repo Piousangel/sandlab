@@ -4,6 +4,7 @@ import ContentShell from '@/components/ContentShell'
 import JsonLd, { AUTHOR, breadcrumbs } from '@/components/JsonLd'
 import { ARTICLES, articleBySlug } from '@/lib/learn/articles'
 import { SITE } from '@/lib/site'
+import { seoMetadata } from '@/lib/seo-meta'
 // 리디자인 P10: 새 셸(프리뷰)은 Bone 글 화면(LearnArticle), classic(prod)은 null → 아래 지금 화면 그대로
 import { LearnArticle } from '@ui-shell'
 
@@ -19,13 +20,12 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params
   const a = articleBySlug(slug)
   if (!a) return {}
-  return {
-    title: `${a.title} — Sandlab`,
-    description: a.description,
-    alternates: { canonical: `/learn/${a.slug}` },
-    openGraph: { title: a.title, description: a.description, type: 'article', url: `/learn/${a.slug}`, publishedTime: a.published, modifiedTime: a.updated, authors: ['Piousangel'] },
-    twitter: { card: 'summary_large_image', title: a.title, description: a.description },
-  }
+  // 검색 제목·설명은 src/lib/seo-meta.ts 표(#409). h1·목록·Article JSON-LD는 a.title·a.description 그대로(<main> 해시 0)
+  return seoMetadata(
+    `/learn/${a.slug}`,
+    { title: `${a.title} — Sandlab`, description: a.description },
+    { type: 'article', publishedTime: a.published, modifiedTime: a.updated, authors: ['Piousangel'] },
+  )
 }
 
 const fmt = (d: string) =>

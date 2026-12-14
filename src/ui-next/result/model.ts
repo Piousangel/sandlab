@@ -63,8 +63,9 @@ export function statCells(o: { moves: number; ticks: number; par: { moves: numbe
   const p = o.par ?? null
   const g = o.gems
   return [
-    { key: 'moves', label: 'Moves', value: String(o.moves), note: p ? `par ${p.moves}` : null, ok: p ? o.moves <= p.moves : null },
-    { key: 'time', label: 'Time', value: formatSecs(o.ticks), note: p ? `par ${p.secs.toFixed(1)}s` : null, ok: p ? o.ticks <= parTicks(p.secs) : null },
+    // 기준값 글자에 'par' 낱말을 되풀이하지 않는다(#227 PR3 — 결과 판의 Par는 별 이름 한 곳, 단언 5+)
+    { key: 'moves', label: 'Moves', value: String(o.moves), note: p ? `target ${p.moves}` : null, ok: p ? o.moves <= p.moves : null },
+    { key: 'time', label: 'Time', value: formatSecs(o.ticks), note: p ? `target ${p.secs.toFixed(1)}s` : null, ok: p ? o.ticks <= parTicks(p.secs) : null },
     g.total > 0
       ? { key: 'gem', label: 'Gem', value: `${g.got}/${g.total}`, note: g.got >= g.total ? 'found' : 'missed', ok: g.got >= g.total }
       : // 보석 없는 방: Gem 별은 클리어로 얻는다(score.ts) — 칸도 그 사실을 말한다(별 got과 모순 없게)
@@ -105,7 +106,10 @@ export function officialNote(daily: { official: boolean } | null): string | null
  * 결과 시트 등장 순서(카드 #155·#164) — 보드가 플레이 자리에서 위 칸으로 줄어들고 시트가 같은 시간에 올라온 뒤(boardMs)
  * → 별 3개가 gap 간격으로 홈에 박힌 뒤(popMs) → '3 of 3 stars' 글자. 예전엔 글자가 첫 그림부터 떠 있어 별보다 먼저 읽혔다.
  */
-export const REVEAL = { boardMs: 480, sideAt: 260, sideMs: 240, popMs: 240 } as const
+export const REVEAL = { boardMs: 480, sideAt: 0, sideMs: 200, popMs: 120 } as const
+/** 별 찍힘 간격 상한(#227 PR3, D-1203-09): 판 등장부터 마지막 별이 자리 잡을 때까지 ≤ --sl-t-reward-max 900ms. fx.ts starGapMs(250, 렌더 동결)를 여기서 줄인다. */
+export const REWARD_MAX_MS = 900
+export const STAR_GAP_MAX = 200
 export interface RevealPlan {
   boardMs: number
   sideAt: number
@@ -116,7 +120,7 @@ export interface RevealPlan {
 }
 export function revealPlan(gap: number): RevealPlan {
   const first = REVEAL.sideAt + REVEAL.sideMs
-  const g = gap > 0 ? gap : 0
+  const g = gap > 0 ? Math.min(gap, STAR_GAP_MAX) : 0
   const starAt: [number, number, number] = [first, first + g, first + 2 * g]
   return { ...REVEAL, starAt, labelAt: starAt[2] + REVEAL.popMs }
 }

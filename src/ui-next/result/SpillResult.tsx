@@ -108,6 +108,11 @@ export function SpillResult(p: SpillResultProps) {
   const cells = statCells({ moves: p.moves, ticks: p.ticks, par: level.par, gems: p.gems })
   const go = nextAction(p.nextHref, p.nextName)
   // 레벨 id는 데일리 화면에 넣지 않는다(풀 9개라 주기가 드러난다 — P2). 레벨 모드는 헤더에도 이미 있다
+  // 놓친 별 이유 한 줄(D-1203-07 결과 판 구성) — 'par' 낱말 없이(별 이름 Par 한 곳)
+  const missed = [
+    p.gems.total > 0 && p.gems.got < p.gems.total ? 'The gem is still in the room.' : '',
+    !p.stars.par && level.par ? 'Fewer moves and a faster run earn the third star.' : '',
+  ].filter(Boolean)
   const kicker = p.solution ? 'Solution replay' : daily ? `Daily No.${daily.n} cleared` : `Room cleared · ${level.id}`
 
   // 실제 종료 프레임 복사(공유 이미지 재료) — 화면이 그려지기 전에 한 번. 이후 엔진 캔버스는 계속 돌아도 복사본은 멈춘 그림.
@@ -300,15 +305,11 @@ export function SpillResult(p: SpillResultProps) {
             <span>{kicker}</span>
           </p>
           <h2 className="sl-rs-title">{cap.title}</h2>
-          {!p.solution && (
-            <p className="sl-rs-starsl" data-on={labelOn ? '1' : undefined}>
-              {cap.starsLabel}
-            </p>
-          )}
+          {/* 'N of 3 stars' 줄은 지웠다(#227 PR3, D-1203-07) — 별 판이 말한다. 놓친 별은 아래 이유 한 줄 */}
         </div>
         {!p.solution && (
           // 사암 별 판: 오목 홈 3개(가운데 큼) — 조건 순서·별 모양 = HUD 별 조건 칩
-          <ul className="sl-rs-plate" aria-label={`Stars: ${cap.parts.map((x) => `${x.label} ${x.got ? 'earned' : 'missed'}`).join(', ')}`}>
+          <ul className="sl-rs-plate" data-full={p.stars.count >= 3 && labelOn ? '1' : undefined} data-done={labelOn ? '1' : undefined} aria-label={`Stars: ${cap.parts.map((x) => `${x.label} ${x.got ? 'earned' : 'missed'}`).join(', ')}`}>
             {states.map((st, i) => {
               const open = i >= shown
               // 가운데 큰 홈은 얻은 별일 때만 — 놓친 Gem이 화면에서 제일 큰 것이 되지 않게(카드 #173)
@@ -341,6 +342,12 @@ export function SpillResult(p: SpillResultProps) {
           </li>
         ))}
       </ul>
+
+      {!p.solution && !daily && missed.length > 0 && (
+        <p className="sl-rs-why" data-on={labelOn ? '1' : undefined}>
+          {missed.join(' ')}
+        </p>
+      )}
 
       {daily?.official && !p.solution && (
         <p className="sl-rs-stratum">
@@ -389,10 +396,10 @@ export function SpillResult(p: SpillResultProps) {
               <span>{go.label}</span>
               <Icon name="next" />
             </a>
+            {/* Copy는 Share에 합쳤다(#227 PR3, D-1203-07) — 이미지 공유가 안 되는 기기는 Share가 결과 글자를 복사한다 */}
             <div className="sl-rs-sec">
-              {share}
-              {copy}
               {replay}
+              {share}
             </div>
           </>
         )}

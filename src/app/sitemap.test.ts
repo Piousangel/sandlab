@@ -3,6 +3,8 @@ import sitemap from './sitemap'
 import { SITE } from '@/lib/site'
 import { LEVELS } from '@/lib/spill/levels'
 import { OLD_LEVEL_IDS } from '../../worker/spill-redirects'
+import { guideFor } from '@/lib/spill/guide/guides'
+import { PLAY_TEMPLATE_UPDATED, PLAY_LEVEL_UPDATED } from '@/lib/play-lastmod'
 
 describe('sitemap', () => {
   const urls = sitemap().map((e) => e.url)
@@ -25,5 +27,31 @@ describe('sitemap', () => {
   })
   it('레벨마다 공략 페이지를 담는다', () => {
     for (const l of LEVELS) expect(urls).toContain(`${SITE}/play/${l.id}/guide`)
+  })
+  // D-1204-02 조건 6 '바뀐 URL의 sitemap lastmod가 T 이후' — /play/<id>에도 lastmod가 있어야 잴 수 있다(#112)
+  it('레벨 화면 /play/<id>마다 lastmod가 있고 형식·범위가 맞다', () => {
+    const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) // 날짜는 KST로 적는다
+    const play = sitemap().filter((e) => /\/play\/[^/]+$/.test(e.url))
+    expect(play).toHaveLength(LEVELS.length)
+    for (const e of play) {
+      const id = e.url.split('/').pop()!
+      const d = String(e.lastModified ?? '')
+      expect(d, id).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(d <= today, `${id} 미래 날짜 ${d}`).toBe(true)
+      // 공통 본문 틀이 바뀐 날보다 이를 수 없고, 판 고유 날짜·공략 날짜보다도 이를 수 없다
+      expect(d >= PLAY_TEMPLATE_UPDATED, id).toBe(true)
+      const own = PLAY_LEVEL_UPDATED[id]
+      if (own) expect(d >= own, id).toBe(true)
+      const g = guideFor(id)
+      if (g) expect(d >= g.updated, id).toBe(true)
+    }
+  })
+  it('판 고유 날짜 표는 있는 레벨 id만 쓰고 날짜 형식이 맞다', () => {
+    const ids = new Set(LEVELS.map((l) => l.id))
+    for (const [id, d] of Object.entries(PLAY_LEVEL_UPDATED)) {
+      expect(ids.has(id), id).toBe(true)
+      expect(d, id).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    }
+    expect(PLAY_TEMPLATE_UPDATED).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 })
