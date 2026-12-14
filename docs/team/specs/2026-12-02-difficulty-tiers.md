@@ -28,6 +28,8 @@
 - `decoys: ActionTuple[][]` — 첫 직관 수 함정. 항목마다 첫 수(들). 고정하고 나머지 수를 전수로 돌려 par 안 클리어가 0이어야 한다.
 - `knower: ActionTuple[][]` — 계획 표본. '원리는 알지만 조합은 모르는 사람'이 둘 par수 계획 후보를 데이터로 적는다(PR마다 손으로 고르던 '아는 사람 표본'을 재현 가능하게).
 
+설계 노트 형식(`src/content/level-notes.ts`): **실패 전 필드(setup·principle·design.rule)는 잠긴 힌트 1단보다 정답 구역을 더 말하지 않는다**(D-1214-01, 리뷰 ② 1항). 위치를 좁히는 문장은 실패 뒤 문 안 필드로. 727effb의 단언은 회귀 바닥이며 누설 검사가 아니다.
+
 **기존 17판은 `LEGACY_INTRO` 목록(rules.ts)으로 intro 선언**한다. 정의 파일에 `tier`를 적으면 레벨 해시(lh)가 바뀌어 서버 기록(`/api/spill` clear의 lh 검사)과 공유 리플레이가 깨진다. 목록은 줄이기만 한다(리메이크 v2로 옮길 때). legacy 판은 기준선만 재고 새 판 공통 기준은 면제다.
 
 ## 3. 측정(M1~M6) — `pnpm spill:difficulty`
