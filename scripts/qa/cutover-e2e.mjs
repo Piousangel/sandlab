@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 /**
- * P12 컷오버 e2e — prod 빌드(out/, 새 셸)에서 ① 골든셋 공유 링크 10개 ② 옛 저장 데이터 읽힘 ③ 읽기 전용·noindex 흔적 0.
+ * P12 컷오버 e2e — prod 빌드(out/, 새 셸)에서 ① 골든셋 공유 링크 10개 ② 옛 저장 데이터 읽힘 ③ 읽기 전용·noindex 흔적 0
+ * ④ 홈 첫 5초(#414): 해시 없는 첫 로드 1초 뒤 우물이 10% 넘게 차 있다(첫 장면) · 무GPU 홈(390)에 /play/1-1 링크가 보이고,
+ *   첫 로드 CLS ≤ 0.05 · 보조 CTA(Solve today)에 포커스 링이 있다.
+ * ⑤ 오늘 카드 피할 목표(#311): No.60~75 날짜마다(page.clock) 기본 홈(WebGPU)의 390·1366과 무GPU 홈 390에서 피할 목표 줄
+ *   (.sl-today-avoid)이 레벨 데이터의 문장과 같고, 말줄임·잘림 없이 카드 안에 전부 그려진다(줄마다 rect ⊂ 카드). 피할 목표가 없는
+ *   날은 줄이 없다. 같은 날 /daily 시작 화면의 피할 줄(.sl-ds-avoid)과 글자가 같다. 정답 문장은 `npx tsx`로 소스에서 만든다.
  *
  *   pnpm run build:prod && node scripts/qa/cutover-e2e.mjs [--out <dir>] [--base https://sandlab.app] [--json r.json]
  *
  * - 기본은 out/을 gzip 정적 서버로 띄우고 `/api/*` GET만 prod로 프록시(쓰기 403 — scripts/qa/lib/server.mjs).
  *   `--base`를 주면 그 주소(라이브)를 연다 — 배포 뒤 라이브 확인용. 쓰기 요청은 브라우저에서 막는다(route abort).
- * - 골든셋 기대값은 src/lib/sand/shareLinks.golden.test.ts 표와 같다(#s= 우선, 5자 id·깨진 #g=는 빈 홈).
+ * - 골든셋 기대값은 src/lib/sand/shareLinks.golden.test.ts 표와 같다(#s= 우선, 5자 id·깨진 #g=는 빈 홈 — 첫 장면도 올리지 않는다).
  *   장면이 실제로 캔버스에 올라왔는지는 우물 캔버스 캡처의 '빈 색(#07090D)이 아닌 픽셀 비율'로 본다(WebGPU 어댑터 필요 — 맥 Metal 헤드리스).
  * - 옛 저장 데이터: 컷오버 전 prod(classic)가 쓰던 키와 모양 그대로 심고 새 화면이 읽는지 본다.
  *   sandlab.spill-daily.v1(ticks·mask 없는 옛 모양) · sandlab.daily.v1(옛 챌린지 {stars, ink}) · spill.v1.lvl.<id> · sandlab.mine · sandlab.voted.
  * 하나라도 틀리면 exit 1.
  */
+import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { ROOT, launch } from './lib/deps.mjs'
@@ -91,12 +97,20 @@ console.log('\n== 골든셋 공유 링크 10개(홈)')
   const page = await c.newPage()
   const gpu = await page.goto(BASE + '/').then(() => page.evaluate(async () => !!(await navigator.gpu?.requestAdapter?.())))
   check('WebGPU 어댑터(캔버스 검사 전제)', gpu, gpu ? '' : 'QA_GPU_ARGS 확인')
-  // 기준선: 해시 없는 빈 홈의 비율(우물 가장자리·유리 반사 등 UI 픽셀). 장면 = 기준선 + 1%p 넘게
+  // 기준선: 빈 유리의 비율(우물 가장자리·유리 반사 등 UI 픽셀). 장면 = 기준선 + 1%p 넘게.
+  // #414부터 해시 없는 홈은 첫 장면으로 시작한다 → Clear로 비운 유리를 잰다
   await page.goto(BASE + '/', { waitUntil: 'load' })
   await page.waitForSelector('.sl-well[data-ready]', { timeout: 30_000 }).catch(() => {})
+  const cleared = await page
+    .getByRole('button', { name: 'Clear', exact: true })
+    .click({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false)
   await page.waitForTimeout(700)
   const blank = await inkRatio(page)
   console.log(`  빈 홈 기준선 ${(blank * 100).toFixed(1)}%`)
+  // 기준선이 첫 장면(≈20%)을 품으면 아래 blank·장면 판정이 전부 뜻을 잃는다 — 여기서 멈춘다
+  check('빈 유리 기준선(Clear 뒤 < 5%)', cleared && blank < 0.05, `cleared=${cleared} blank=${(blank * 100).toFixed(1)}%`)
   for (const g of GOLDEN) {
     const errors = []
     const onErr = (e) => errors.push(String(e).slice(0, 120))
@@ -183,6 +197,177 @@ console.log('\n== prod 흔적(읽기 전용 안내·noindex 0)')
     check(`${p} 읽기 전용 안내 0 · noindex 0 · 새 셸`, ro === 0 && noindex === 0 && !!shell, `ro=${ro} noindex=${noindex} html.class=${JSON.stringify(shell.slice(0, 40))}`)
   }
   await c.close()
+}
+
+// ④ 홈 첫 5초(#414)
+console.log('\n== 홈 첫 5초(#414): 첫 장면 · 무GPU 1-1')
+{
+  const c = await ctx() // 데모 붓기 끔 — 첫 장면만으로 차 있어야 한다
+  const page = await c.newPage()
+  await page.goto(BASE + '/', { waitUntil: 'load' })
+  const t0 = Date.now()
+  // 엔진 준비(WebGPU init)를 기다린다 — 느린 기계에서 준비 전을 재서 '빈 유리'로 오판하지 않게. 준비까지 걸린 시간은 함께 적는다
+  await page.waitForSelector('.sl-well[data-ready]', { timeout: 30_000 }).catch(() => {})
+  const readyMs = Date.now() - t0
+  await page.waitForTimeout(Math.max(0, 1000 - readyMs))
+  const kind = await page.getAttribute('[data-sl-home]', 'data-sl-home').catch(() => null)
+  const ink = await inkRatio(page)
+  check('첫 로드 1초 뒤(엔진 준비 뒤) 우물 비어 있지 않은 픽셀 ≥ 10%', kind === 'start' && ink >= 0.1, `kind=${kind} ink=${(ink * 100).toFixed(1)}% ready=${readyMs}ms`)
+  await c.close()
+}
+{
+  const c = await ctx() // 390×844
+  await c.addInitScript(() => {
+    try {
+      Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true })
+    } catch {}
+    // 첫 로드 CLS — SSR은 GPU 쪽으로 그리고 마운트 뒤 무GPU 쪽으로 바뀐다.
+    // hadRecentInput으로 거르지 않는다: 헤드리스는 입력이 없어도 첫 로드 직후 이동에 hadRecentInput=true를 단다(#423 리뷰 재현에서 0.143이 걸러져 0으로 보였다).
+    // 아래 CLS를 읽기 전까지 입력을 주지 않으니 전부 더한다
+    window.__cls = 0
+    try {
+      new PerformanceObserver((l) => {
+        for (const e of l.getEntries()) window.__cls += e.value
+      }).observe({ type: 'layout-shift', buffered: true })
+    } catch {}
+  })
+  const page = await c.newPage()
+  await page.goto(BASE + '/', { waitUntil: 'load' })
+  await page.waitForSelector('[data-sl-home="no-gpu"]', { timeout: 15_000 }).catch(() => {})
+  const kind = await page.getAttribute('[data-sl-home]', 'data-sl-home').catch(() => null)
+  const l11 = page.locator('main a[href="/play/1-1"]').first()
+  const seen = await l11.isVisible().catch(() => false)
+  const text = seen ? (await l11.innerText()).trim() : ''
+  check('무GPU 홈에 /play/1-1 링크가 보인다', kind === 'no-gpu' && seen, `kind=${kind} text=${JSON.stringify(text)}`)
+  // 실루엣(load 뒤 유휴)·벽 목록까지 자리 잡을 때를 기다려 잰다
+  await page.waitForLoadState('networkidle').catch(() => {})
+  await page.waitForTimeout(2000)
+  const cls = await page.evaluate(() => window.__cls)
+  check('무GPU 홈 390 첫 로드 CLS ≤ 0.05', kind === 'no-gpu' && cls <= 0.05, `cls=${cls.toFixed(4)}`)
+  // 포커스 링: Tab으로 'Solve today'(보조 CTA)에 가서, 포커스 있을 때와 없을 때 모양이 다른지(preview keys 검사와 같은 판정)
+  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important}' })
+  await page.evaluate(() => {
+    document.activeElement?.blur?.()
+    window.scrollTo(0, 0)
+  })
+  // 보조 CTA의 모양(포커스 중이 아니면 null — 판정은 포커스 있을 때와 없을 때의 차이)
+  const look = (onlyFocused) => {
+    const el = document.querySelector('main a.sl-cta-quiet')
+    if (!el || (onlyFocused && document.activeElement !== el)) return null
+    const cs = getComputedStyle(el)
+    return `${cs.outlineStyle}|${cs.outlineWidth}|${cs.boxShadow}`
+  }
+  let focused = null
+  for (let i = 0; i < 40 && !focused; i++) {
+    await page.keyboard.press('Tab')
+    focused = await page.evaluate(look, true)
+  }
+  await page.evaluate(() => document.activeElement?.blur?.())
+  const rest = await page.evaluate(look, false)
+  check('무GPU 홈 Solve today(보조 CTA) 포커스 링', !!focused && focused !== rest, `focus=${focused} rest=${rest}`)
+  await c.close()
+}
+
+// ⑤ 오늘 카드 피할 목표(#311 리뷰: 2줄 말줄임에 밀려 390 No.62에서 'skull pot' 앞에서 잘리고 No.67에서는 390·1366 모두 안 보였다)
+console.log('\n== 오늘 카드 피할 목표(#311): No.60~75 × 기본 홈 390·1366 · 무GPU 390')
+{
+  const DAY = 86_400_000
+  const LAUNCH = Date.UTC(2026, 9, 9)
+  const NS = Array.from({ length: 16 }, (_, k) => 60 + k)
+  // 정답: 날짜 → 판 → 피할 목표 문장(소스의 dailyIdFor·describeLevel·avoidLine). 화면 글자를 정답으로 쓰지 않는다
+  const code = `import { dailyIdFor } from '@/lib/spill/client/daily'; import { levelById } from '@/lib/spill/client/catalog'; import { describeLevel } from '@/lib/spill/client/describe'; import { LEVELS } from '@/lib/spill/levels'; import { avoidLine } from '@/ui-next/spill/goalLine'; console.log(JSON.stringify(Object.fromEntries(${JSON.stringify(NS)}.map((n) => { const l = levelById(LEVELS, dailyIdFor(n)); return [n, { id: l.id, avoid: avoidLine(describeLevel(l).warnings) }] }))))`
+  const want = JSON.parse(execFileSync('npx', ['tsx', '--eval', code], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n').pop())
+  const withAvoid = NS.filter((n) => want[n].avoid)
+  check('정답표: No.60~75에 피할 목표가 있는 날 ≥ 4', withAvoid.length >= 4, withAvoid.map((n) => `No.${n} ${want[n].id}`).join(', '))
+  const VIEWS = [
+    { name: '390', home: 'gpu', opt: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } },
+    { name: '1366', home: 'gpu', opt: { viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 } },
+    { name: '390 무GPU', home: 'no-gpu', opt: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } },
+  ]
+  for (const v of VIEWS) {
+    const c = await browser.newContext(v.opt)
+    await c.addInitScript((noGpu) => {
+      try {
+        localStorage.setItem('sl.pourdemo.v1', '1')
+        if (noGpu) Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true })
+      } catch {}
+    }, v.home === 'no-gpu')
+    await c.route('**/api/**', (r) => r.abort()) // 이 구역은 API가 필요 없다(방문자 줄은 빈 줄)
+    const page = await c.newPage()
+    const bad = []
+    for (const n of NS) {
+      await page.clock.setFixedTime(new Date(LAUNCH + (n - 1) * DAY + 12 * 3_600_000))
+      await page.goto(BASE + '/', { waitUntil: 'load' })
+      await page
+        .waitForFunction((n) => document.querySelector('#sl-today-h')?.closest('section')?.querySelector('.sl-today-kicker')?.textContent?.includes(`No.${n}`), n, { timeout: 15_000 })
+        .catch(() => {})
+      const r = await page.evaluate(() => {
+        const sec = document.querySelector('#sl-today-h')?.closest('section')
+        const cardEl = sec?.querySelector('.sl-today')
+        if (!sec || !cardEl) return null
+        const card = cardEl.getBoundingClientRect()
+        const goal = sec.querySelector('.sl-today-goal')
+        const el = sec.querySelector('.sl-today-avoid')
+        const out = { kind: document.querySelector('[data-sl-home]')?.getAttribute('data-sl-home'), kicker: sec.querySelector('.sl-today-kicker')?.textContent, cardH: Math.round(card.height), goalH: goal ? Math.round(goal.getBoundingClientRect().height) : -1, avoid: null }
+        if (!el) return out
+        const cs = getComputedStyle(el)
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const lines = [...range.getClientRects()].filter((q) => q.width > 0 && q.height > 0)
+        // 잘림: 요소 안 넘침(말줄임·line-clamp·overflow) · 줄 rect가 카드 밖 · 보이지 않음
+        const inCard = (q) => q.left >= card.left - 0.5 && q.right <= card.right + 0.5 && q.top >= card.top - 0.5 && q.bottom <= card.bottom + 0.5
+        let clipAnc = ''
+        for (let a = el.parentElement; a && a !== cardEl.parentElement; a = a.parentElement) {
+          const s = getComputedStyle(a)
+          if (s.overflow !== 'visible' || s.overflowX !== 'visible' || s.overflowY !== 'visible') {
+            const b = a.getBoundingClientRect()
+            if (lines.some((q) => q.top < b.top - 0.5 || q.bottom > b.bottom + 0.5 || q.left < b.left - 0.5 || q.right > b.right + 0.5)) clipAnc = a.className
+          }
+        }
+        out.avoid = {
+          text: el.textContent,
+          lines: lines.length,
+          overflow: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
+          clamp: cs.webkitLineClamp && cs.webkitLineClamp !== 'none' ? cs.webkitLineClamp : '',
+          ellipsis: cs.textOverflow === 'ellipsis',
+          hidden: cs.visibility !== 'visible' || Number(cs.opacity) < 1 || cs.display === 'none',
+          outside: lines.filter((q) => !inCard(q)).length,
+          clipAnc,
+          px: parseFloat(cs.fontSize),
+        }
+        return out
+      })
+      const w = want[n].avoid
+      const why = []
+      if (!r) why.push('오늘 카드 없음')
+      else {
+        // 기본 홈 = GPU 쪽(start·blank·scene 등 진입 종류는 무관), 무GPU 홈 = 'no-gpu'
+        if (v.home === 'no-gpu' ? r.kind !== 'no-gpu' : !r.kind || r.kind === 'no-gpu') why.push(`홈=${r.kind}`)
+        if (!r.kicker?.includes(`No.${n}`)) why.push(`kicker=${JSON.stringify(r.kicker)}`)
+        if (r.cardH !== 152) why.push(`카드 높이 ${r.cardH}≠152`)
+        if (r.goalH > 40) why.push(`목표 줄 ${r.goalH}px > 2줄`)
+        if (!w && r.avoid) why.push(`피할 목표 없는 날인데 줄 ${JSON.stringify(r.avoid.text)}`)
+        if (w && !r.avoid) why.push(`피할 줄 없음(정답 ${JSON.stringify(w)})`)
+        if (w && r.avoid) {
+          const a = r.avoid
+          if (a.text !== w) why.push(`글자 ${JSON.stringify(a.text)}≠${JSON.stringify(w)}`)
+          if (a.overflow || a.clamp || a.ellipsis) why.push(`잘림 overflow=${a.overflow} clamp=${a.clamp} ellipsis=${a.ellipsis}`)
+          if (a.hidden) why.push('안 보임')
+          if (a.outside || a.clipAnc) why.push(`카드 밖 줄 ${a.outside}${a.clipAnc ? ` 조상 잘림 ${a.clipAnc}` : ''}`)
+          if (a.px < 12) why.push(`${a.px}px < 12`)
+        }
+      }
+      if (why.length) bad.push(`No.${n} ${want[n].id}: ${why.join(' · ')}`)
+      // 같은 날 데일리 시작 화면(같은 규칙)의 피할 줄과 글자가 같다 — 기본 홈 뷰만(시작 화면은 GPU와 무관)
+      if (v.home === 'gpu' && w) {
+        await page.goto(BASE + '/daily', { waitUntil: 'load' })
+        const ds = await page.locator('.sl-ds-avoid').first().innerText({ timeout: 10_000 }).catch(() => null)
+        if (ds?.trim() !== w) bad.push(`No.${n} ${want[n].id}: /daily 피할 줄 ${JSON.stringify(ds)}≠${JSON.stringify(w)}`)
+      }
+    }
+    check(`${v.name} 오늘 카드 피할 목표 전부 보임 · 카드 152 · 목표 ≤2줄 (No.60~75, 피할 날 ${withAvoid.length})`, bad.length === 0, bad.join(' | '))
+    await c.close()
+  }
 }
 
 await browser.close()

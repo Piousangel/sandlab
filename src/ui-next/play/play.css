@@ -1231,6 +1231,40 @@
   margin: 24px 0 0;
   color: var(--sl-ink-2);
 }
+/* 잠긴 판 꼬리표(#413) — 마운트 뒤에만 붙는 글자. 맵 걸쇠와 같은 잠김 판정 */
+.sl-pg-index-lock {
+  color: var(--sl-ink);
+  font-weight: 600;
+}
+
+/* ---------- /play/[id] 잠긴 판 띠(#413, D-1212-01 B안) — 설명 패널(.sl-sp-aside) 맨 위. 보드·트레이 밖이라 판 크기·메시지 줄 불변 ----------
+   면을 칠하지 않는다(무채 면 위 무채 면 금지) — 선 1px + 왼쪽 엠버 띠. 링크는 높이 44px */
+.sl-sp-lockband {
+  margin: 0 0 16px;
+  padding: 10px 14px 4px;
+  border: 1px solid var(--sl-bone-line);
+  border-left: 4px solid var(--sl-ember);
+  border-radius: var(--sl-r-md);
+  color: var(--sl-ink);
+}
+.sl-spill .sl-sp-aside .sl-sp-lockband p {
+  margin: 0 0 4px;
+  color: var(--sl-ink);
+}
+.sl-spill .sl-sp-aside .sl-sp-lockband .sl-sp-lockband-h {
+  font-weight: 700;
+}
+.sl-sp-lockband a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sl-hit);
+}
+@media (min-width: 900px) {
+  /* 사이드바(1440)에서는 'Field notes' 제목(order -3)보다 위 */
+  .sl-spill[data-notes='side'] .sl-sp-aside > .sl-sp-lockband {
+    order: -4;
+  }
+}
 
 /* ---------- /play/[id] 설명 패널(LevelAside) — .sl-sp-aside(spill.css) 안, 인라인 색 없음 ---------- */
 .sl-la p {

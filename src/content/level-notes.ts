@@ -229,6 +229,44 @@ export const LEVEL_NOTES: Record<string, LevelNote> = {
       ],
     },
   },
+  '2-8': {
+    setup: 'A tall tank fills under the spout, and water draining from its floor runs along a corridor to a well on the right. The well is shut by a thick stone plug with a gated pool of acid beside it. A skull pot waits at the end of the corridor for any water that backs up.',
+    principle: 'This room combines two earlier lessons: ice blocks water, and acid only eats stone while no water touches it. The acid needs several seconds on the plug, and water from the tank reaches the well in about two. Watching the water during the first seconds of a run shows how it gets there. In our solver runs, random two-move plans cleared 0.5% of the time, a set of first-guess plans written by a tester who had not seen the solution cleared 1 in 15, and no single move ever clears.',
+    stuck: [
+      'You tapped the gate at once and the acid turned to steam halfway through the plug: water from the tank arrived first. Watch the corridor in the first two seconds of the run to see where it comes from.',
+      'You sealed the well mouth to protect the acid: the water has nowhere to go, backs up the corridor and reaches the skull pot in about four seconds, before the acid is through the plug. Keep the well open and slow the water higher up.',
+      'You plugged the big hole under the tank and the acid still washed away: the tank has a second, narrow drain on the left. Follow both drains down to where they join.',
+    ],
+    design: {
+      trap: 'The big hole under the tank is the obvious drain, and a single block of ice looks made for it, so most first plans plug that hole. Sealing the well mouth to keep the acid dry feels just as safe. Both treat the ice as a cork, but here it works as a timer: one block can hold back the whole tank only at a point that every drain passes through, so the acid gets its seconds on dry stone while the water waits upstairs.',
+      failSite: 'Watch the skull pot at the end of the corridor. A wrong seal either lets water reach the acid before the plug gives way or backs the water up the corridor, and the run ends as soon as water pools in the skull pot, less than nine seconds after Run.',
+      rule: 'Rain Check puts the questions from Cold Plug and Dry Well into one room: which way the water goes, and when it gets there. It checks whether you can follow the water from the tank to the acid and judge its timing before you spend your one block of ice.',
+      numbers: [
+        { stat: 'random', text: 'Random two-move plans almost never work here: 1 of the 195 the solver tried cleared.' },
+        { stat: 'shorter', text: 'Par is two moves. The solver tried all 450 one-move plans and 0 cleared, so neither the ice nor the gate does the job alone.' },
+        { stat: 'neighbor', text: 'Once the ice sits in the right spot, small slips are forgiven: 2 of the 2 legal one-tile shifts of the intended block still cleared.' },
+      ],
+    },
+  },
+  '2-9': {
+    setup: 'A broad tub under the spout fills first and only then spills over its upper left lip into a long shaft. The shaft ends on a stone plug above the drain to the pot. To the right, a tank of acid waits behind a gate, and the short corridor out of that gate has two holes in its floor: a shallow notch by the gate and a deep blind pit further along.',
+    principle: 'Acid is a liquid with the same weight as water, so it obeys the same rules: released, it runs along the floor in front of it and in the end collects in the lowest place it can reach.',
+    stuck: [
+      'You covered the plug to keep water off the acid, and the water simply backed up into the skull pot: the acid never got there to begin with. Watch where the acid goes in the first second after the gate opens.',
+      'You sealed the little notch by the gate and the acid still vanished: the notch was never the problem. Compare how much each hole could hold with how much acid is in the tank.',
+      'You opened the gate and the plug stayed whole while the corridor looked empty: the acid is sitting at the bottom of the pit. Ice only needs to close the top of that pit.',
+    ],
+    design: {
+      trap: 'Players fresh from the last two rooms reach for the water: the ice goes over the plug or across the shaft to keep the acid dry. The water needs no help, though: the tub has to fill before any of it falls, so it is late on its own, and the one block of ice is better spent on the acid. Players who already suspect the acid will drain tend to block the closest hole, the shallow notch right at the gate. That notch is the first place the acid fills, but it holds only a sliver of the tank, so sealing it changes nothing. Opened with no ice at all, the gate sends more than half of the tank to the bottom of the deep pit, and the plug stays whole.',
+      failSite: 'Watch the small skull pot just left of the bottom of the shaft. With the plug still whole, falling water fills the space above the stone and reaches the skull pot in under nine seconds, while the acid sits untouched in the deep pit.',
+      rule: 'The room asks you to follow the acid instead of guarding it. None of its parts is new on its own; what it tests is whether you predict the path of the liquid you release as carefully as the path of the water.',
+      numbers: [
+        { stat: 'random', text: 'Guessing does not get you through: of 354 random two-move plans the solver tried, 1 cleared.' },
+        { stat: 'shorter', text: 'Par is two moves. All 358 plans with fewer moves were tried and 0 cleared, so the gate alone and the ice alone both fail.' },
+        { stat: 'neighbor', text: 'Your hand does not need to be exact: with the ice one tile off in any legal direction, 2 of the 2 placements still cleared.' },
+      ],
+    },
+  },
 }
 
 export function levelNoteFor(id: string): LevelNote | null {

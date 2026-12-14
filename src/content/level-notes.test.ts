@@ -7,7 +7,8 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS } from '@/lib/spill/levels'
 import report from '@/lib/spill/levels/difficulty.json'
-import { LEVEL_NOTES, type SolverStat } from './level-notes'
+import { isPull } from '@/lib/spill/client/coach'
+import { LEVEL_NOTES, type LevelNote, type SolverStat } from './level-notes'
 
 type Rep = {
   random: { n: number; clears: number }
@@ -19,7 +20,7 @@ type Rep = {
 const REP = (report as unknown as { levels: Record<string, Rep> }).levels
 
 /** 판별 설계 노트가 있어야 하는 판 — W2 둘째 판부터(2-1은 W2 도입 판, 기존 노트로 충분). 새 판은 여기 더한다. */
-export const DESIGN_REQUIRED = ['2-2', '2-3', '2-4', '2-5', '2-6', '2-7']
+export const DESIGN_REQUIRED = ['2-2', '2-3', '2-4', '2-5', '2-6', '2-7', '2-8', '2-9']
 
 const nums = (s: string) => new Set((s.match(/\d[\d,]*(\.\d+)?/g) ?? []).map((x) => x.replace(/,/g, '')))
 function expected(stat: SolverStat, r: Rep): number[] {
@@ -70,6 +71,42 @@ describe('판별 설계 노트(#204)', () => {
         expect(seen.get(t), `${id}와 ${seen.get(t)}가 같은 문장`).toBeUndefined()
         seen.set(t, id)
       }
+    }
+  })
+})
+
+/**
+ * 실패 전 노트(#218 리뷰 ②) — mid 이상(pull) 판은 함정·실패 자리·stuck을 실패 뒤 문(AsideGate) 안에 둔다(LevelAside).
+ * 문 밖 필드(setup·principle·design.rule·수치)는 실패 전에도 보이므로 원리·관찰 수준만 — 정답 위치(칸·좌표·'어디',
+ * 물길이 만나는 지점)를 말하면 잠긴 힌트 2단보다 먼저 풀이가 샌다. 위치를 짚는 문장은 trap·failSite·stuck으로 옮긴다.
+ * intro 판(LEGACY_INTRO)은 문이 처음부터 열려 있어 대상이 아니다.
+ */
+const ANSWER_SPOT: [RegExp, string][] = [
+  [/\(\s*\d+\s*,\s*\d+\s*\)/, '좌표'],
+  [/\b(?:tile|square|cell|row|column)s?\s+\d+/i, '칸 번호'],
+  [/\bwhere(?:ver)?\b/i, "'어디'"],
+  [/\b(?:meet|meets|join|joins|junction|passes? through)\b/i, '합류 지점'],
+]
+function visibleBeforeFail(n: LevelNote): [string, string][] {
+  const out: [string, string][] = [['setup', n.setup], ['principle', n.principle]]
+  if (n.design) out.push(['design.rule', n.design.rule], ...n.design.numbers.map((x): [string, string] => [`numbers.${x.stat}`, x.text]))
+  return out
+}
+
+describe('실패 전 노트에 정답 위치 없음(#218 리뷰 ②)', () => {
+  const pull = LEVELS.filter(isPull)
+  it('대상(mid 이상 판)이 비어 있지 않다', () => {
+    expect(pull.map((l) => l.id)).toContain('2-8')
+  })
+  it.each(pull.map((l) => l.id))('%s: 문 밖 필드에 칸·좌표·어디·합류 지점 말이 없다', (id) => {
+    for (const [field, text] of visibleBeforeFail(LEVEL_NOTES[id])) {
+      for (const [rx, what] of ANSWER_SPOT) expect(rx.test(text), `${id} ${field}: ${what}`).toBe(false)
+    }
+  })
+  it.each(pull.map((l) => l.id))('%s: 문 밖 필드가 잠긴 힌트 문장을 옮겨 적지 않는다', (id) => {
+    const def = LEVELS.find((l) => l.id === id)!
+    for (const [field, text] of visibleBeforeFail(LEVEL_NOTES[id])) {
+      for (const h of [def.hint, def.hintZone]) if (h) expect(text.includes(h), `${id} ${field}`).toBe(false)
     }
   })
 })
