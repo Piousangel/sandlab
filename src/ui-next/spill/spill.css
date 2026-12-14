@@ -403,11 +403,12 @@
 .sl-spill[data-desk] .sl-sp-stars {
   margin: 0;
 }
-/* 헤더 칩 모드(#288): 목표가 4개 이상인 판(1-8)은 헤더(= 창 − 사이드바 320)가 800 미만이면 항아리 칩 숫자를 접근 이름에만(보석 칸 숫자는 그대로) — 항아리 게이지(채움·링)가 말한다.
-   play-header-sweep 실측: 1-8 숫자 칩은 창 1080부터 들어간다(여유 40). 레벨 카드 안 게이지·390은 그대로 */
-@media (min-width: 900px) and (max-width: 1119px) {
-  .sl-spill[data-desk] .sl-sp-hdr .sl-sp-goals:is([data-n='4'], [data-n='5'], [data-n='6']) .sl-sp-goal > .sl-sp-goal-v {
-    display: none;
+/* 헤더 칩 모드(#288) + 무대 채움(fill): 헤더를 오른쪽 날개(.sl-sp-main padding 320) 위까지 편다 — 높이·보드 rect 그대로, 폭만 vw − 320 → vw.
+   칩 숫자를 숨기지 않고(1-8 900: 150·80·250 화면 글자, D-1211-02 hud-text) 피할 칩 이름('Skull pot')도 들어간다. play-header-sweep 실측: 1-8 900에서 칩 끝 741 · 소리 788.
+   카드 모드(헤더에 칩 없음)·390·fill 아닌 배치(side·below — 오른쪽 열이 aside·노트 앵커)는 그대로 */
+@media (min-width: 900px) {
+  .sl-spill[data-fill][data-desk]:not([data-card]) .sl-sp-hdr {
+    margin-right: -320px;
   }
 }
 /* 헤더 칩 모드(#288): 별 묶음은 진행 줄(24) 오른쪽 — 같은 별 3개, 테 없이 줄 높이 안에(보드·크롬 예산 그대로) */
@@ -706,6 +707,25 @@
 .sl-sp-hint-row {
   margin: 0 0 12px;
 }
+/* 날개 열(M1, #288): 칩 모드 + fill에서 사이드바 맨 위 묶음(inline L2 · Hint · Solution)을 첫 화면 안 오른쪽 날개로 — 스테이지 오른쪽 밖(.sl-sp-main padding 320),
+   top = 보드 액자 위 끝(인라인 style). 절대 배치라 버튼이 나타나도 보드·트레이가 움직이지 않는다 */
+.sl-sp-wing {
+  position: absolute;
+  left: 100%;
+  z-index: 4;
+  width: 320px;
+  box-sizing: border-box;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: var(--sl-play-fs-body);
+  line-height: var(--sl-play-lh-body);
+  color: var(--sl-ink-2);
+}
+.sl-sp-wing > .sl-sp-l2[data-side] {
+  align-self: stretch;
+}
 /* 빈 판은 자리를 지킨 채 숨긴다(display:none 금지 — 높이 0이 되면 layout-shift) */
 .sl-sp-plate[data-empty] {
   visibility: hidden;
@@ -776,8 +796,9 @@
 .sl-sp-plate[data-lines='1'] .sl-sp-l1 {
   line-height: 20px;
 }
-/* inline의 L2 — 사이드바 맨 위, 같은 종이. 두 줄 높이로 고정(상태가 바뀌어도 아래 글이 움직이지 않게) */
-.sl-sp-aside .sl-sp-l2[data-side] {
+/* inline의 L2 — 사이드바 맨 위(칩 모드 + fill은 날개 열 맨 위), 같은 종이. 두 줄 높이로 고정(상태가 바뀌어도 아래 글이 움직이지 않게) */
+.sl-sp-aside .sl-sp-l2[data-side],
+.sl-sp-wing .sl-sp-l2[data-side] {
   height: 48px;
   margin: 0 0 12px;
   padding: 4px 12px;

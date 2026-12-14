@@ -3,7 +3,10 @@
  * 화면 겹침 자체는 scripts/qa/play-header-sweep.mts(900~1400 x vh 4 x 판 4, main 140/416 실패)가 잰다. 여기서는 그 해법의 구조가 되돌아가지 않게:
  * ① 칩 모드 헤더에는 별 묶음이 없고 진행 줄에 있다(별 86px이 소리·메뉴 버튼을 덮어 클릭을 가로챘다).
  * ② 칩 모드 헤더 칩은 이름이 없다(목표 1개면 이름 — 390과 같은 규칙). 카드 모드(1440)·390은 그대로.
- * ③ 목표 4개 이상 판의 항아리 칩 숫자는 1119폭 이하 헤더에서만 숨긴다(보석 숫자·레벨 카드는 그대로).
+ *    단, 피할 칩(해골)은 이름을 둔다 — 'Skull pot'이 접근 이름에만 있으면 화면에서 피할 것을 잃는다(D-1211-02 hud-text 900 1-5·2-5).
+ * ③ 칩 숫자는 어느 폭에서도 숨기지 않는다 — 대신 칩 모드 + fill 헤더가 오른쪽 날개(320)까지 편다(hud-text 900 1-8 수량 150·80·250).
+ * ④ M1: 칩 모드 + fill의 Solution(·Hint·inline L2)은 첫 화면 안 날개 열(.sl-sp-wing)에 — aside(첫 화면 아래)에는 없다. 카드 모드는 오른쪽 카드 그대로.
+ *    첫 화면 안인지(rect)는 play-header-sweep M1이 잰다.
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
@@ -16,8 +19,8 @@ import type { SpillFrameProps } from '../shell/spillTypes'
 vi.mock('@/lib/sand/gallery', () => ({ trackEvent: () => {} }))
 vi.mock('next/navigation', () => ({ usePathname: () => '/play/1-3' }))
 
-const goal = (label: string, x: number) => ({ label, value: '0/300', num: '0/300', frac: 0, done: false, kind: 'good', x })
-const frame = (vw: number, vh: number, n = 2): SpillFrameProps =>
+const goal = (label: string, x: number, kind = 'good') => ({ label, value: '0/300', num: '0/300', frac: 0, done: false, kind, x })
+const frame = (vw: number, vh: number, n = 2, extra: Partial<SpillFrameProps> = {}): SpillFrameProps =>
   ({
     layout: computeLayout({ vw, vh, dpr: vw < 900 ? 3 : 1, chrome: spillChrome(vw) }),
     title: { badge: '1-3', name: 'Two Pots', backHref: '/play', backLabel: 'Back' },
@@ -29,6 +32,7 @@ const frame = (vw: number, vh: number, n = 2): SpillFrameProps =>
     message: null, verbs: [], selected: null, onVerb: () => {}, canUndo: false, onUndo: () => {}, onRetry: () => {}, onClearAll: () => {},
     speed: 1, speedOn: false, onSpeed: () => {}, run: { action: 'run', watching: false }, onRun: () => {}, runHighlight: false,
     toolsHidden: false, board: null, overlay: null, aside: null, onPointer: () => {},
+    ...extra,
   }) as unknown as SpillFrameProps
 
 const part = (html: string, open: string, close: string) => {
@@ -37,6 +41,8 @@ const part = (html: string, open: string, close: string) => {
 }
 const header = (html: string) => part(html, '<header', '</header>')
 const line = (html: string) => part(html, 'class="sl-sp-line"', 'class="sl-sp-tools"')
+const aside = (html: string) => part(html, '<aside', '</aside>')
+const wing = (html: string) => part(html, 'class="sl-sp-wing"', 'class="sl-sp-glass"')
 
 describe('#288 데스크톱 헤더 칩 모드', () => {
   it.each([[900, 768], [1024, 768], [1180, 768], [1280, 900]])('①② %ix%i: 헤더에 별 0·칩 이름 0, 진행 줄에 별', (vw, vh) => {
@@ -50,6 +56,13 @@ describe('#288 데스크톱 헤더 칩 모드', () => {
   it('② 목표 1개면 칩 이름을 둔다', () => {
     expect(header(renderToStaticMarkup(<Frame {...frame(900, 768, 1)} />))).toContain('sl-sp-goal-l')
   })
+  it.each([[900, 768], [1024, 768], [1180, 768]])('② %ix%i: 피할 칩(해골)만 이름 — Skull pot이 화면 글자, 항아리 칩은 이름 0', (vw, vh) => {
+    const goals = [goal('Left pot · Water', 0), goal('Skull pot · Water', 1, 'bad'), goal('Right pot · Water', 2)]
+    const h = header(renderToStaticMarkup(<Frame {...frame(vw, vh, 3, { goals } as Partial<SpillFrameProps>)} />))
+    expect(h.match(/class="sl-sp-goal-l"/g)).toHaveLength(1)
+    expect(h).toMatch(/class="sl-sp-goal-l">Skull pot</)
+    expect(h.match(/class="sl-sp-goal-v"/g), '항아리 3 + 보석 칸 1 숫자').toHaveLength(goals.length + 1)
+  })
   it('카드 모드(1440x900)·390은 그대로 — 헤더·진행 줄에 별 0(카드·목표 띠에 있다)', () => {
     const desk = renderToStaticMarkup(<Frame {...frame(1440, 900)} />)
     expect(desk).toContain('data-card="1"')
@@ -59,9 +72,23 @@ describe('#288 데스크톱 헤더 칩 모드', () => {
     expect(line(phone)).not.toContain('aria-label="Stars"')
     expect(part(phone, '</header>', 'class="sl-sp-stage"')).toContain('aria-label="Stars"')
   })
-  it('③ 숫자 숨김은 헤더 안 · 목표 4+ · 900~1119폭 · 항아리 칩만', () => {
+  it('③ 칩 숫자를 숨기는 규칙 0 · 칩 모드 + fill 헤더는 오른쪽 날개(320)까지', () => {
     const css = readFileSync(new URL('./spill.css', import.meta.url), 'utf8')
-    const m = css.match(/@media \(min-width: 900px\) and \(max-width: 1119px\) \{\s*([^{]+)\{\s*display: none;/)
-    expect(m?.[1]).toMatch(/\.sl-sp-hdr .*\[data-n='4'\].*\.sl-sp-goal > \.sl-sp-goal-v/)
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    const hides = rules.filter((m) => /\.sl-sp-goal-v/.test(m[1]) && /display:\s*none/.test(m[2]))
+    expect(hides.map((m) => m[1].trim())).toEqual([])
+    const wide = rules.find((m) => m[1].trim() === ".sl-spill[data-fill][data-desk]:not([data-card]) .sl-sp-hdr")
+    expect(wide?.[2]).toMatch(/margin-right:\s*-320px/)
+  })
+  it.each([[900, 768], [1024, 768], [1180, 768]])('④ M1 %ix%i: Solution은 날개 열, aside에는 없다', (vw, vh) => {
+    const html = renderToStaticMarkup(<Frame {...frame(vw, vh, 2, { onWatch: () => {} } as Partial<SpillFrameProps>)} />)
+    expect(html).toContain('data-fill="1"')
+    expect(wing(html)).toContain('class="sl-sp-solve"')
+    expect(aside(html)).not.toContain('sl-sp-solve')
+  })
+  it('④ 카드 모드(1440x900)의 Solution은 오른쪽 카드 그대로 · 날개 열 0', () => {
+    const html = renderToStaticMarkup(<Frame {...frame(1440, 900, 2, { onWatch: () => {} } as Partial<SpillFrameProps>)} />)
+    expect(html).not.toContain('sl-sp-wing')
+    expect(part(html, 'data-side="r"', '</section>')).toContain('class="sl-sp-solve"')
   })
 })

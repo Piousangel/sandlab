@@ -13,7 +13,10 @@
  *  - H6 별 묶음이 첫 화면에 보인다(헤더 칩 모드 = 진행 줄, 카드 모드 = 오른쪽 카드) — 칩을 줄이다 별을 잃지 않게
  *  - H7 진행 줄 요소(진행 글자·inline 메시지 판·별 묶음)가 서로 겹치지 않고 줄 안에 들며, 진행 글자가 잘리지 않는다
  * 레벨 카드가 생기는 폭(data-card)은 헤더에 칩이 없다 — 같은 단언을 그대로 돈다(겹칠 것이 없어 초록).
+ * M1(#288 01:24 리뷰): 1-3·2-5 × 900·1024·1190(--quick은 900·1190) × vh 768에서 수 없이 Run → 실패 → Retry를 Solution이 나올 때까지(≤8번) 되풀이한 뒤
+ *  - M1 Solution·Hint 버튼이 첫 화면 안(rect ⊂ 뷰포트), 가운데 점 elementFromPoint = 그 버튼, 헤더·보드 액자와 겹침 0
  * --mutate overlap: 목표 칩 줄에 min-width 900px을 줘서 일부러 겹치게 한다 → H1·H4 빨강이어야 정상(오답 검사).
+ * --mutate wing: 날개 열을 첫 화면 아래로 민다(옛 aside 자리) → M1 빨강이어야 정상(오답 검사).
  */
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -59,8 +62,7 @@ async function measure(browser: any, base: string, w: number, h: number, id: str
   await page.goto(`${base}/play/${id}`)
   await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
   await page.evaluate(() => document.fonts.ready)
-  if (MUTATE === 'overlap') await page.addStyleTag({ content: '.sl-spill[data-desk] .sl-sp-hdr .sl-sp-goals{min-width:900px!important}' })
-  if (INJECT) await page.addStyleTag({ content: INJECT })
+  await styles(page)
   await page.waitForTimeout(50)
   const cell = await page.evaluate(() => {
     const box = (e: Element) => {
@@ -131,6 +133,71 @@ async function measure(browser: any, base: string, w: number, h: number, id: str
   return { w, h, id, ...cell }
 }
 
+async function styles(page: any) {
+  if (MUTATE === 'overlap') await page.addStyleTag({ content: '.sl-spill[data-desk] .sl-sp-hdr .sl-sp-goals{min-width:900px!important}' })
+  if (MUTATE === 'wing') await page.addStyleTag({ content: '.sl-sp-wing{top:1000px!important}' })
+  if (INJECT) await page.addStyleTag({ content: INJECT })
+}
+
+const M1_W = QUICK ? [900, 1190] : [900, 1024, 1190]
+const M1_IDS = ['1-3', '2-5']
+interface M1Cell { w: number; h: number; id: string; card: boolean; fails: number; vw: number; vh: number; hdr: Box; frame: Box; btns: { k: string; box: Box; hit: boolean }[] }
+async function m1(browser: any, base: string, w: number, h: number, id: string): Promise<M1Cell> {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 })
+  await ctx.route(BLOCK, (r: { abort(): Promise<void> }) => r.abort())
+  await ctx.addInitScript({ content: 'window.__name = (f) => f' })
+  await ctx.addInitScript(() => {
+    try {
+      localStorage.setItem('spill.v1.sound', '0')
+    } catch {}
+  })
+  const page = await ctx.newPage()
+  // hud-text/run.mts와 같은 시계: 멈춘 뒤 runFor로만 시뮬을 나아가게 한다(실패까지 기다림이 기계마다 같게)
+  await page.clock.install({ time: new Date('2026-12-03T00:00:00Z') })
+  await page.goto(`${base}/play/${id}`, { waitUntil: 'load' })
+  await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
+  await page.evaluate(() => document.fonts.ready)
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await page.clock.runFor(3000)
+  const until = async (fn: string, step = 250, max = 60_000) => {
+    for (let t = 0; t <= max; t += step) {
+      if (await page.evaluate(fn)) return true
+      await page.clock.runFor(step)
+    }
+    return false
+  }
+  const run = () => page.locator('[data-spill-run]').click()
+  let fails = 0
+  while (fails < 8 && !(await page.locator('.sl-sp-solve').count())) {
+    await run()
+    if (!(await until(`document.querySelector('.sl-sp-plate')?.getAttribute('data-state') === 'fail'`))) break
+    fails++
+    await page.clock.runFor(300)
+    await run() // 실패 화면 주 버튼 = Retry
+    await until(`document.querySelector('[data-spill-run]')?.innerText.trim() === 'Run'`, 100, 5000)
+    await page.clock.runFor(300)
+  }
+  await styles(page)
+  await page.waitForTimeout(600)
+  const cell = await page.evaluate(() => {
+    const box = (e: Element) => {
+      const r = e.getBoundingClientRect()
+      return { x: Math.round(r.left * 10) / 10, r: Math.round(r.right * 10) / 10, y: Math.round(r.top * 10) / 10, b: Math.round(r.bottom * 10) / 10 }
+    }
+    const btns: { k: string; box: ReturnType<typeof box>; hit: boolean }[] = []
+    for (const [k, sel] of [['solution', '.sl-sp-solve'], ['hint', '.sl-sp-hintbtn']] as const)
+      document.querySelectorAll(sel).forEach((e) => {
+        const r = e.getBoundingClientRect()
+        if (!(r.width > 0 && r.height > 0) || getComputedStyle(e).visibility === 'hidden') return
+        const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        btns.push({ k, box: box(e), hit: !!t && (t === e || e.contains(t)) })
+      })
+    return { card: !!document.querySelector('.sl-spill[data-card]'), vw: innerWidth, vh: innerHeight, hdr: box(document.querySelector('.sl-sp-hdr')!), frame: box(document.querySelector('.sl-sp-glass')!), btns }
+  })
+  await ctx.close()
+  return { w, h, id, fails, ...cell }
+}
+
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.x, b.x)) * (Math.min(a.b, b.b) > Math.max(a.y, b.y) ? 1 : 0)
 
 const browser = await launch(['--disable-gpu-rasterization'])
@@ -142,6 +209,12 @@ async function sweep(dir: string) {
   return cells
 }
 const cells = await sweep(OUT)
+const m1Cells: M1Cell[] = []
+{
+  const srv = await serve(OUT, 0, { api: 'none' })
+  for (const w of M1_W) for (const id of M1_IDS) m1Cells.push(await m1(browser, srv.base, w, 768, id))
+  srv.close?.()
+}
 const ref = REF ? new Map((await sweep(resolve(ROOT, REF))).map((c) => [`${c.w}x${c.h}/${c.id}`, c])) : null
 await browser.close()
 
@@ -178,10 +251,28 @@ for (const c of cells) {
     rows.push(`✗ ${c.w}×${c.h} ${c.id}${c.card ? ' (card)' : ''}: ${bad.join(' · ')}`)
   }
 }
+for (const c of m1Cells) {
+  const bad: string[] = []
+  const sol = c.btns.filter((b) => b.k === 'solution')
+  if (!sol.length) bad.push(`M1 실패 ${c.fails}번 뒤 Solution 없음`)
+  for (const b of c.btns) {
+    const where = `${b.box.x}..${b.box.r} × ${b.box.y}..${b.box.b}`
+    if (b.box.x < -0.5 || b.box.y < -0.5 || b.box.r > c.vw + 0.5 || b.box.b > c.vh + 0.5) bad.push(`M1 ${b.k} 첫 화면 밖(${where} / ${c.vw}×${c.vh})`)
+    if (!b.hit) bad.push(`M1 ${b.k} 가운데 점이 다른 요소`)
+    if (overlap(b.box, c.hdr) > 0.5) bad.push(`M1 ${b.k}×헤더`)
+    if (overlap(b.box, c.frame) > 0.5) bad.push(`M1 ${b.k}×보드 액자`)
+  }
+  if (bad.length) {
+    fail++
+    rows.push(`✗ M1 ${c.w}×${c.h} ${c.id}${c.card ? ' (card)' : ''} 실패 ${c.fails}번: ${bad.join(' · ')}`)
+  }
+}
+console.log(`M1 ${m1Cells.length}칸: ${m1Cells.map((c) => `${c.w} ${c.id} 실패${c.fails} ${c.btns.map((b) => `${b.k}@${b.box.x},${b.box.y}`).join(' ') || '버튼 0'}`).join(' | ')}`)
 const chipCells = cells.filter((c) => !c.card).length
 console.log(`헤더 측정 ${cells.length}칸(칩 모드 ${chipCells} · 카드 ${cells.length - chipCells})${REF ? ' · 보드 rect 기준 대조' : ''}${MUTATE ? ` [mutate ${MUTATE}]` : ''}`)
 for (const r of rows.slice(0, 60)) console.log(r)
 if (rows.length > 60) console.log(`… ${rows.length - 60}줄 더`)
-console.log(fail ? `FAIL ${fail}/${cells.length}` : `PASS ${cells.length}/${cells.length}`)
-if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ cells, fail }, null, 1))
+const total = cells.length + m1Cells.length
+console.log(fail ? `FAIL ${fail}/${total}` : `PASS ${total}/${total}`)
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ cells, m1: m1Cells, fail }, null, 1))
 process.exit(fail ? 1 : 0)
