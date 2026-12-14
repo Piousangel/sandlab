@@ -1,19 +1,22 @@
 // /learn/measuring-puzzle-difficulty 도식·수치. npx tsx scripts/learn-figures/measuring-puzzle-difficulty.mts
 // 시뮬을 새로 돌리지 않는다 — 커밋된 리포트(src/lib/spill/levels/difficulty.json)와 후보 격자 크기만 읽는다.
+// 본문은 12-02 기준선(그때 공개된 17판)으로 시점을 고정한다 — 그 뒤 공개된 판은 LEGACY_INTRO로 걸러 도식에 넣지 않는다.
 import { readFileSync } from 'node:fs'
 import { BLUE, EMBER, INK, INK2, LINE, barChart, save, svgDoc, text } from './lib.mts'
 import { LEVELS } from '../../src/lib/spill/levels/index.ts'
 import { parseLevel } from '../../src/lib/spill/level/parse.ts'
 import { allCandidates } from '../../src/lib/spill/verify/candidates.ts'
 import { comboCount } from '../../src/lib/spill/verify/space.ts'
-import { TIER_RULES, TRIGGER_MAX, TRIGGER_STEP } from '../../src/lib/spill/difficulty/rules.ts'
+import { LEGACY_INTRO, TIER_RULES, TRIGGER_MAX, TRIGGER_STEP } from '../../src/lib/spill/difficulty/rules.ts'
 
 const SLUG = 'measuring-puzzle-difficulty'
 const rep = JSON.parse(readFileSync(new URL('../../src/lib/spill/levels/difficulty.json', import.meta.url), 'utf8')).levels as Record<string, any>
+const BASELINE = LEVELS.filter((d) => (LEGACY_INTRO as readonly string[]).includes(d.id))
+if (BASELINE.length !== 17) throw new Error(`12-02 기준선은 17판이어야 한다: ${BASELINE.length}`)
 
 // 1) 무작위 par수 계획 클리어율(M2), 17판, mid 상한 5% 선
 {
-  const rows = LEVELS.map((d) => {
+  const rows = BASELINE.map((d) => {
     const r = rep[d.id]
     const p = r.random.clears / r.random.n
     return { id: d.id, name: d.name, par: r.par, p, txt: `${(100 * p).toFixed(1)}% (${r.random.clears}/${r.random.n})` }
@@ -34,10 +37,10 @@ const rep = JSON.parse(readFileSync(new URL('../../src/lib/spill/levels/difficul
   body += `<line x1="${L}" x2="${L}" y1="${T}" y2="${T + rows.length * rowH}" stroke="${LINE}"/>`
   save(SLUG, 'random-clear-rate', { svg: svgDoc(w, h, 'Random-plan clear rate for the 17 Spill levels', body), w, h })
 }
-// 2) 탐색 공간: 후보 수(1수), par수 조합 수, par−1 탐색이 실제로 돈 계획 수
+// 2) 탐색 공간(12-02 기준선 17판): 후보 수(1수), par수 조합 수, par−1 탐색이 실제로 돈 계획 수
 {
   const rows: { label: string; value: number; text: string; color?: string }[] = []
-  for (const d of LEVELS) {
+  for (const d of BASELINE) {
     const items = allCandidates(parseLevel(d), TRIGGER_STEP, TRIGGER_MAX)
     const par = rep[d.id].par
     const full = comboCount(items, par)
