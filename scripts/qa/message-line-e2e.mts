@@ -15,6 +15,8 @@
  *   7 판 높이가 상태 6종(첫 수 전·설치 중·실행 중·실패·Retry 뒤·클리어)에서 ±0, 실행 중 layout-shift 합 <0.001, 로드 CLS 0
  *   8 축소 모션: 판 animation ≤0.01ms, 보이는 버튼 전부 ≥44×44
  *   9 목표 칩 순서 = 목표 rect의 x 순서, 칩 이름 = 위치 명사(goalNames)
+ * 보고 전용(#322 1부, 판정 불변): 375 전 판 L1·L2 실측/칸(복제 Range 폭, 소수)·375·390 × DPR 1·2·3 표·fonts.check — 로그 `INFO`와 --json의 fit·dpr·fonts.
+ *   측정 전 document.fonts.ready를 기다린다(리눅스는 Arial 폴백이 없어 폰트 전에 재면 넓은 서체로 잰다).
  * --mutate 오답 검사(빨개야 정상): grow = 데스크톱 진행 줄 +5px(1440 보드 축소), lines3 = 판 3줄(72px), auto = 판 height:auto
  * 하나라도 틀리면 exit 1.
  */
@@ -113,6 +115,8 @@ async function open(view: View, path: string, extra: Record<string, unknown> = {
   await page.clock.install({ time: new Date('2026-12-03T00:00:00Z') })
   await page.goto(BASE + path, { waitUntil: 'load' })
   await page.waitForSelector('.sl-spill[data-ready] [data-spill-board]')
+  // 글꼴이 다 붙은 뒤에 잰다(#322) — page.clock은 페이지 타이머만 멈추므로 시간 상한은 Node 쪽에서 건다
+  await Promise.race([page.evaluate(() => document.fonts.ready.then(() => true)), new Promise((r) => setTimeout(r, 5000))])
   await page.clock.runFor(3000)
   return { ctx, page, blocked: () => blocked }
 }
@@ -173,6 +177,32 @@ async function snap(page: any) {
     }
   })
 }
+
+/** 판 글자 줄마다 실제 글자 폭(소수)과 칸(내용 폭). 줄을 복제해 같은 부모에 max-content·nowrap으로 띄우고 Range로 잰다 — 말줄임에 잘리기 전 폭(#322). */
+type Fit = { cls: string; real: number; slot: number }
+async function fitOf(page: any): Promise<{ lines: Fit[]; fonts: { check: boolean; status: string } }> {
+  return page.evaluate(() => {
+    const lines = [...document.querySelectorAll('.sl-sp-plate .sl-sp-l1, .sl-sp-plate .sl-sp-l2')]
+      .filter((e) => (e as HTMLElement).getBoundingClientRect().width > 0)
+      .map((e) => {
+        const cs = getComputedStyle(e)
+        const slot = e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+        const c = e.cloneNode(true) as HTMLElement
+        c.style.cssText += ';position:absolute;visibility:hidden;left:0;top:0;width:max-content;max-width:none;white-space:nowrap;overflow:visible;text-overflow:clip'
+        e.parentElement!.appendChild(c)
+        const rg = document.createRange()
+        rg.selectNodeContents(c)
+        const real = rg.getBoundingClientRect().width
+        c.remove()
+        return { cls: (e.className.match(/sl-sp-l[12]/) ?? [e.className])[0], real: Math.round(real * 100) / 100, slot: Math.round(slot * 100) / 100 }
+      })
+    return { lines, fonts: { check: document.fonts.check('14px "SL Bricolage"'), status: document.fonts.status } }
+  })
+}
+const fitText = (ls: Fit[]) => ls.map((l) => `${l.cls.replace('sl-sp-', '')} ${l.real}/${l.slot}`).join(' · ')
+const fitLog: { id: string; lines: Fit[] }[] = []
+const dprLog: { view: string; dpr: number; id: string; board: number; plateLines: string | null; l2Shown: boolean; lines: Fit[] }[] = []
+const fontLog: { at: string; check: boolean; status: string }[] = []
 
 /** 글자를 투명하게 만든 뒤 그 줄 상자를 찍어 바탕 픽셀마다 대비를 잰다 — 최악값(그라데이션·언덕 포함). */
 async function contrastOf(page: any, sel: string, iconSel?: string) {
@@ -327,10 +357,42 @@ if (!QUICK) {
   for (const def of LEVELS as LevelDef[]) {
     const { ctx, page } = await open(VIEWS[1], `/play/${def.id}`)
     const g = await snap(page)
+    const f = await fitOf(page)
+    fitLog.push({ id: def.id, lines: f.lines })
+    fontLog.push({ at: `375x667 ${def.id}`, ...f.fonts })
     const cut = g.textLines.filter((t: { sw: number; cw: number; sh: number; ch: number }) => t.sw > t.cw + 1 || t.sh > t.ch + 1)
-    check(5, `375x667 ${def.id} 판 글자 잘림 0(전 판)`, g.textLines.length > 0 && cut.length === 0, cut.map((c: { cls: string; sw: number; cw: number }) => `${c.cls} ${c.sw}/${c.cw}`).join(', '))
+    // 판정은 그대로(잘림 0), 상세에 실측/칸을 OK 줄에도 남긴다(#322 1부)
+    const cutText = cut.map((c: { cls: string; sw: number; cw: number }) => `${c.cls} ${c.sw}/${c.cw}`).join(', ')
+    check(5, `375x667 ${def.id} 판 글자 잘림 0(전 판)`, g.textLines.length > 0 && cut.length === 0, [fitText(f.lines) && `실측/칸 ${fitText(f.lines)}`, cutText].filter(Boolean).join(' — '))
     await ctx.close()
   }
+  // 여유 = 칸 − 실측. 2부(2-8 확정 뒤) 차단선 4px의 기준 표 — 지금은 보고만
+  const rows = fitLog.flatMap((r) => r.lines.map((l) => ({ id: r.id, cls: l.cls, m: Math.round((l.slot - l.real) * 100) / 100 })))
+  const under = rows.filter((r) => r.m < 4).sort((a, b) => a.m - b.m)
+  const min = rows.length ? rows.reduce((a, b) => (b.m < a.m ? b : a)) : null
+  console.log(`INFO 375x667 판 여유(칸−실측) 최소 ${min ? `${min.m}px (${min.id} ${min.cls})` : '없음'} · 4px 미만 ${under.length}줄${under.length ? ': ' + under.map((r) => `${r.id} ${r.cls.replace('sl-sp-', '')} ${r.m}`).join(', ') : ''}`)
+  const badFont = fontLog.filter((x) => !x.check)
+  console.log(`INFO fonts.check('14px "SL Bricolage"') false ${badFont.length}/${fontLog.length}${badFont.length ? ': ' + badFont.map((x) => `${x.at}(${x.status})`).join(', ') : ''} (보고 전용)`)
+}
+
+// 375·390 × DPR 1·2·3 표(보고 전용, #322 1부): 보드 폭·판 줄 수·L2 표시·실측/칸
+if (!QUICK) {
+  for (const base of [VIEWS[1], VIEWS[0]])
+    for (const dpr of [1, 2, 3])
+      for (const id of IDS) {
+        const { ctx, page } = await open({ ...base, deviceScaleFactor: dpr }, `/play/${id}`)
+        const g = await snap(page)
+        const f = await fitOf(page)
+        const l2Shown = f.lines.some((l) => l.cls === 'sl-sp-l2')
+        const row = { view: base.name, dpr, id, board: Math.round(g.board?.width ?? 0), plateLines: g.plateLines, l2Shown, lines: f.lines }
+        dprLog.push(row)
+        fontLog.push({ at: `${base.name}@${dpr} ${id}`, ...f.fonts })
+        console.log(`INFO dpr ${base.name}@${dpr} ${id} 보드 ${row.board} · 판 ${row.plateLines} · L2 ${l2Shown ? '표시' : '없음'} · ${fitText(f.lines) || '판 글자 없음'}`)
+        await ctx.close()
+      }
+  const over = dprLog.flatMap((r) => r.lines.filter((l) => l.real > l.slot).map((l) => `${r.view}@${r.dpr} ${r.id} ${l.cls.replace('sl-sp-', '')} ${l.real}/${l.slot}`))
+  const noL2 = dprLog.filter((r) => !r.l2Shown).map((r) => `${r.view}@${r.dpr}`)
+  console.log(`INFO dpr 표 말줄임(실측>칸) ${over.length}줄${over.length ? ': ' + over.join(', ') : ''} · L2 없음 ${[...new Set(noL2)].join(', ') || '0'} (보고 전용)`)
 }
 
 // 360×640: 1줄 판
@@ -466,7 +528,7 @@ await browser.close()
 srv.close()
 const table = Object.entries(by).map(([n, v]) => `[${n}] ${v.ok}/${v.n}`).join('  ')
 console.log(`\n단언별: ${table}`)
-if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ base: BASE, mutate: MUTATE, by, results }, null, 2))
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ base: BASE, mutate: MUTATE, by, results, fit: fitLog, dpr: dprLog, fonts: fontLog }, null, 2))
 console.log(`${results.length - fails.length}/${results.length} OK`)
 if (fails.length) {
   console.log('실패:\n' + fails.map((f) => '  - ' + f).join('\n'))
