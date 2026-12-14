@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { Fx, clearPlan, latchPlan, MUTED_BOOST, RIM_MS, rimEnvelope } from './fx'
+import { CARD_DELAY_MAX, Fx, clearPlan, latchPlan, MUTED_BOOST, RIM_MS, rimEnvelope } from './fx'
 
 const plain = { reduced: false, muted: false }
 const muted = { reduced: false, muted: true }
@@ -28,14 +28,14 @@ describe('latchPlan (§3.4 타깃 래치마다)', () => {
 })
 
 describe('clearPlan (§3.4 풀/축약)', () => {
-  it('풀: 렌더 전용 0.25x 슬로모 0.6s, 줌 6%, 후광 = 테두리 빛과 같은 0.9s(카드 #155), 흔들림 3px, 카드 t=0.6, 별 250ms 간격, 약 2.2초', () => {
+  it('풀: 렌더 전용 0.25x 슬로모 0.4s, 줌 6%, 후광 = 테두리 빛과 같은 0.9s(카드 #155), 흔들림 3px, 카드 t=0.4(#295), 별 250ms 간격, 약 2.2초', () => {
     const p = clearPlan('full', plain)
     expect(p.slowmoRate).toBe(0.25)
-    expect(p.slowmoMs).toBe(600)
+    expect(p.slowmoMs).toBe(400)
     expect(p.zoom).toBeCloseTo(0.06, 9)
     expect(p.flashMs).toBe(RIM_MS)
     expect(p.shakePx).toBe(3)
-    expect(p.cardDelayMs).toBe(600)
+    expect(p.cardDelayMs).toBe(400)
     expect(p.starGapMs).toBe(250)
     expect(p.totalMs).toBeGreaterThanOrEqual(2000)
     expect(p.totalMs).toBeLessThanOrEqual(2400)
@@ -57,6 +57,23 @@ describe('clearPlan (§3.4 풀/축약)', () => {
     expect(p.shakePx).toBe(0)
     expect(p.flashAlpha).toBeLessThan(f.flashAlpha)
     expect(p.cardDelayMs).toBeGreaterThanOrEqual(0)
+  })
+  it('불변식(#295, D-1209-01): 카드 ≤400ms, 줌·슬로모는 카드 전에 끝남, 별 간격 250 그대로 — 풀·축약 × 기본·음소거·reduced-motion', () => {
+    expect(CARD_DELAY_MAX).toBeLessThanOrEqual(400)
+    for (const kind of ['full', 'short'] as const) {
+      for (const o of [plain, muted, reduced]) {
+        const p = clearPlan(kind, o)
+        expect(p.cardDelayMs).toBeLessThanOrEqual(CARD_DELAY_MAX)
+        expect(p.zoomMs).toBeLessThanOrEqual(p.cardDelayMs)
+        expect(p.slowmoMs).toBeLessThanOrEqual(p.cardDelayMs)
+        expect(p.starGapMs).toBe(kind === 'full' ? 250 : 0)
+      }
+    }
+  })
+  it('냄비 래치 버스트 ≤24(음소거 1.5배 포함), reduced-motion 0', () => {
+    expect(latchPlan(plain).particles).toBeLessThanOrEqual(24)
+    expect(latchPlan(muted).particles).toBeLessThanOrEqual(24)
+    expect(latchPlan(reduced).particles).toBe(0)
   })
   it('음소거면 시각 강화', () => {
     expect(clearPlan('full', muted).flashAlpha).toBeCloseTo(clearPlan('full', plain).flashAlpha * 1.5, 9)
@@ -217,6 +234,7 @@ describe('클리어 번쩍임 (카드 #152 G4 지적)', () => {
 
 describe('완료 후광·감쇠·파편 (카드 #155)', () => {
   const WATER = '#3C93F5'
+  const tgt = (latched: boolean) => [{ id: 'pot', rect: { x: 40, y: 200, w: 30, h: 20 }, latched }]
   it('클리어 후광은 넘겨받은 완료색(물색) — 회백색(#ffffff) 아님', () => {
     const f = new Fx(3)
     f.clear('full', 27, 50, plain, WATER)
@@ -249,6 +267,17 @@ describe('완료 후광·감쇠·파편 (카드 #155)', () => {
     expect(f.zoom().k).toBeGreaterThan(1.05)
     f.step(p.cardDelayMs - p.zoomMs * 0.4)
     expect(f.zoom().k).toBe(1)
+  })
+  it('결과 카드가 오는 순간(cardDelayMs) 마지막 냄비 테두리 빛이 아직 켜져 있다 — 카드 뒤까지 여운(#295)', () => {
+    const f = new Fx(3)
+    f.trackTargets(tgt(false), plain)
+    f.trackTargets(tgt(true), plain)
+    const p = f.clear('full', 27, 50, plain, WATER)
+    f.step(p.cardDelayMs)
+    f.trackTargets(tgt(true), plain)
+    expect(f.rimGlow('pot')).toBeGreaterThan(0.5)
+    expect(f.zoom().k).toBe(1)
+    expect(f.timeScale()).toBe(1)
   })
   it('테두리 빛은 0.9초 동안 고르게 잦아든다(100ms마다 줄어드는 양이 거의 같고, 절반 지점에 절반쯤 남는다)', () => {
     const drops: number[] = []
