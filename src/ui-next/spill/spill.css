@@ -810,6 +810,20 @@
 .sl-sp-plate[data-lines='1'] .sl-sp-l1 {
   line-height: 20px;
 }
+/* 1줄 띠 Retry 뒤(#299, D-1211-02): L2가 없어 '· 3 moves kept'를 L1 뒤에 붙인다. 글자 칸(360×640 230px)에 둘 다 안 들면
+   꼬리는 그대로 두고 앞 'Last run:' 문장만 말줄임 — 꼬리까지 말줄임되면 유지 n개가 사라진다. 높이·글자 크기는 그대로(줄 20) */
+.sl-sp-l1[data-kept] {
+  display: flex;
+}
+.sl-sp-l1[data-kept] > span:not(.sl-sp-kept) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sl-sp-l1[data-kept] > .sl-sp-kept {
+  flex: none;
+  white-space: pre;
+}
 /* inline의 L2 — 사이드바 맨 위(칩 모드 + fill은 날개 열 맨 위), 같은 종이. 두 줄 높이로 고정(상태가 바뀌어도 아래 글이 움직이지 않게) */
 .sl-sp-aside .sl-sp-l2[data-side],
 .sl-sp-wing .sl-sp-l2[data-side] {
