@@ -53,9 +53,10 @@
       "reversible": true,
       "highRisk": false,
       "reason": "#386 결정 요청 — 채점 결과 미게시·봉인 세트 오너 로컬, 어떤 행이든 상한 '보류'(D-1210-14)",
-      "status": "open",
+      "status": "defaulted",
       "answer": null,
-      "slackTs": "1797367151.656889"
+      "slackTs": "1797367151.656889",
+      "answeredAt": "2026-12-17"
     }
   ]
 }
