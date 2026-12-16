@@ -484,11 +484,11 @@ export function Frame(p: SpillFrameProps) {
             </section>
           )}
           {card && (
-            // 오른쪽 짝 카드(iteration 2 — reviewer 3/3 '오른쪽 절반이 비었다'): 액자 오른쪽 + 12, 왼쪽 카드와 대칭. 별 조건 · 해답 · 노트 안내
+            // 오른쪽 짝 카드(iteration 2 — reviewer 3/3 '오른쪽 절반이 비었다'): 액자 오른쪽 + 12, 왼쪽 카드와 대칭. 별 조건 · 해답 · 노트 안내.
+            // 접근 이름 'Stars'는 안쪽 별 목록(ul) 한 곳만 — section에도 두면 화면 읽기가 'Stars'를 두 번 읽는다(#305 L3)
             <section
               className="sl-sp-card"
               data-side="r"
-              aria-label="Stars"
               style={{ width: cardW, top: d.frameV, left: `calc(50% + ${frameW / 2 + CARD_GAP}px)`, visibility: p.toolsHidden ? 'hidden' : undefined }}
             >
               <div className="sl-sp-card-sec">
