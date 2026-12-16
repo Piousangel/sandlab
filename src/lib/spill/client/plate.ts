@@ -55,6 +55,14 @@ export function keptText(n: number): string {
   return `${n} ${n === 1 ? 'move' : 'moves'} kept`
 }
 
+/**
+ * #458: 준비 화면 힌트가 판 L2에 실제로 있는가 — Retry 뒤 첫 손대기 전엔 유지 n개가 L2를 차지해 null(plateView kept와 같은 조건).
+ * 새 HUD의 화면 읽기 알림·hint_shown이 쓴다(힌트가 보이는 순간에 맞춤). 토스트는 잠깐이라 따지지 않는다(그대로)
+ */
+export function hintOnScreen(i: Pick<PlateIn, 'phase' | 'fails' | 'kept' | 'hintText'>): string | null {
+  return i.phase === 'setup' && i.fails > 0 && (i.kept ?? 0) > 0 ? null : i.hintText
+}
+
 export function plateView(i: PlateIn): Plate {
   if (i.phase === 'cleared') return { state: 'clear', l1: null, l2: null, cause: null, kept: null }
   if (i.phase === 'failed') {

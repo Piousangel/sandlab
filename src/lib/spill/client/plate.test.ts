@@ -1,12 +1,15 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { LEGACY_INTRO } from '../difficulty/rules'
+import type { LevelDef } from '../level/define'
 import { LEVELS } from '../levels'
 import { lastRunText } from './cause'
 import { coachView, INTRO_HINT_AT } from './coach'
 import { goalBrief, verbBrief } from './describe'
 import { goalNames } from './dock'
 import { trayVerbs } from './view'
-import { keptText, plateView, type PlateIn } from './plate'
+import { hintOnScreen, keptText, plateView, type PlateIn } from './plate'
 
 const base: PlateIn = { phase: 'setup', moves: 0, fails: 0, mode: 'play', goal: 'Fill the pot with water', verbs: 'Dig: drag through dirt, then Run', fail: null, toastText: null, hintText: null }
 
@@ -114,6 +117,49 @@ describe('intro 17판 Retry 뒤 L2(#458, D-1216-02): 유지 n개 먼저, 첫 손
       expect(at(1, 1, { fails: INTRO_HINT_AT + 1, hintText: hintAt(INTRO_HINT_AT + 1) }).l2, `${id} 실패 2회째 Retry`).toBe(keptText(1))
     })
   }
+})
+
+// #458 리뷰: Hint를 직접 여는 것도 첫 손대기(D-1216-02 안 B 취지) — SpillPlayer openHint가 유지 n개를 지운다.
+// 새 HUD의 화면 읽기 알림·hint_shown은 힌트가 판 L2에 실제로 있을 때(hintOnScreen)만 — 유지 n개에 가린 동안은 읽지도 세지도 않는다
+describe('Hint 열기 = 첫 손대기 · 보이는 힌트(#458)', () => {
+  const fail = { cause: 'dry' as const, text: 'The pot stayed dry', watch: 'Watch where the water goes' }
+  // 가짜 pull(mid) 판 — coach.test와 같은 방식(정의만, 레벨 목록과 무관)
+  const MID: LevelDef = { ...LEVELS.find((l) => l.id === '1-3')!, id: 't-mid', tier: 'mid', hint: 'Principle hint', hintZone: 'Zone hint' }
+  const SRC = readFileSync(`${fileURLToPath(new URL('../../../../', import.meta.url))}src/components/spill/SpillPlayer.tsx`, 'utf8')
+  it('pull 판 Retry 직후(유지 2)에 Hint를 열면: kept가 남으면 L2는 유지에 가린다 → kept를 지워야 L2 = 연 힌트', () => {
+    const opened = coachView({ level: MID, fails: 2, opened: 1, phase: 'setup', mode: 'play' }).hintText
+    expect(opened).toBe('Principle hint')
+    const at = (kept: number) => plateView({ ...base, moves: 2, fails: 2, fail, hintText: opened, kept })
+    expect(at(2).l2).toBe('2 moves kept')
+    expect(at(0).l2).toBe('Principle hint')
+  })
+  it('SpillPlayer openHint가 유지 n개를 지운다(Hint 열기 = 첫 손대기)', () => {
+    const body = SRC.match(/const openHint = \(stage: number\) => \{[\s\S]*?\n {2}\}\n/)?.[0] ?? ''
+    expect(body).toContain('setOpened(')
+    expect(body).toMatch(/^\s*setKept\(null\)/m)
+  })
+  it('SpillPlayer: 새 HUD 화면 읽기 알림·hint_shown은 hintOnScreen을 쓴다(classic은 hintText 그대로)', () => {
+    expect(SRC).toContain('const hintSeen = SpillHud ? hintOnScreen({ phase: s.phase, fails: s.fails, kept: keptNow, hintText }) : hintText')
+    expect(SRC).toContain('const message = toastText ?? failText ?? hintSeen ??')
+    expect(SRC).toContain('hintShownEvent(level, { pull: coach.pull, hintText: hintSeen }, s.fails, hintShownRef)')
+    expect(SRC).toContain('kept: keptNow,')
+  })
+  it('hintOnScreen = 판 L2에 실제로 있는 힌트(토스트 없을 때 plateView와 같다) — intro 17판·pull 판 × phase 5 × 실패 0..2 × 수 0..3 × 유지 0..3', () => {
+    const defs = [...LEGACY_INTRO.map((id) => LEVELS.find((l) => l.id === id)!), MID]
+    let hidden = 0
+    for (const def of defs)
+      for (const phase of ['setup', 'run', 'paused', 'failed', 'cleared'] as const)
+        for (const fails of [0, 1, 2])
+          for (const moves of [0, 1, 3])
+            for (const kept of [0, 1, 3]) {
+              const hintText = coachView({ level: def, fails, opened: 1, phase, mode: 'play' }).hintText
+              const i: PlateIn = { ...base, phase, moves, fails, fail: fails ? fail : null, hintText, kept }
+              const p = plateView(i)
+              expect(hintOnScreen(i), `${def.id} ${phase} f${fails} m${moves} k${kept}`).toBe(p.l2 === hintText ? hintText : null)
+              if (hintText && !hintOnScreen(i)) hidden++
+            }
+    expect(hidden).toBeGreaterThan(0) // Retry 직후 유지에 가린 칸이 실제로 있다
+  })
 })
 
 describe('첫 수 전 문장 출처(describe.ts) — 모든 판', () => {

@@ -24,7 +24,7 @@ import {
 import { postClear } from '@/lib/spill/client/api'
 import { getPid } from '@/lib/spill/client/pid'
 import { describeLevel, goalBrief, verbBrief } from '@/lib/spill/client/describe'
-import { plateView } from '@/lib/spill/client/plate'
+import { hintOnScreen, plateView } from '@/lib/spill/client/plate'
 import { trackEvent } from '@/lib/sand/gallery'
 import { failEvent, firstCluster, stuckEventFor } from '@/lib/spill/client/stuck'
 import { clearEvent, hintShownEvent, watchStartEvent } from '@/lib/spill/client/exposure'
@@ -157,7 +157,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   const [opened, setOpened] = useState(0)
   // #216: 실패 화면에서 방금 연 힌트 문장 — 판 L2의 관찰 지시 자리에 보인다(coach.hintText는 준비 화면 전용 그대로). 다음 단계로 바뀌면 지운다
   const [failHint, setFailHint] = useState<string | null>(null)
-  // #299(D-1204-03 O4): Retry가 남긴 수 — 그 시도에서 첫 손대기(수 놓기·Undo·전부 지우기) 전까지만 판에 '3 moves kept'
+  // #299(D-1204-03 O4): Retry가 남긴 수 — 그 시도에서 첫 손대기(수 놓기·Undo·전부 지우기·Hint 열기 #458) 전까지만 판에 '3 moves kept'
   const [kept, setKept] = useState<{ attempt: number; moves: number } | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const staticRef = useRef<HTMLCanvasElement>(null)
@@ -634,6 +634,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   }
 
   const openHint = (stage: number) => {
+    setKept(null) // #458: Hint를 직접 여는 것도 첫 손대기 — 연 힌트가 유지 n개에 가리지 않고 L2에 바로 뜬다
     setOpened((o) => Math.max(o, stage))
     if (ctl.phase === 'failed') setFailHint(hintStages(level)[stage - 1] ?? null)
     trackEvent('hint_open', level.id, stage)
@@ -661,14 +662,17 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
   // 힌트·Watch 문(#199): intro는 지금 동작(자동 힌트·실패 3회 Watch), mid·hard는 버튼으로 당겨 열고 Watch는 힌트를 다 쓴 뒤 실패 5회부터
   const coach = coachView({ level, fails: s.fails, opened, phase: s.phase, mode })
   const hintText = coach.hintText
-  const message = toastText ?? failText ?? hintText ?? (mode === 'autoplay' || mode === 'watch' ? 'Solution replay' : null)
+  // #458: Retry 직후 첫 손대기 전엔 유지 n개가 판 L2를 차지해 힌트가 아직 안 보인다 — 새 HUD는 화면 읽기 알림·hint_shown도 보일 때로(classic 말풍선은 그대로)
+  const keptNow = kept && kept.attempt === s.attempt && kept.moves === s.moves ? kept.moves : 0
+  const hintSeen = SpillHud ? hintOnScreen({ phase: s.phase, fails: s.fails, kept: keptNow, hintText }) : hintText
+  const message = toastText ?? failText ?? hintSeen ?? (mode === 'autoplay' || mode === 'watch' ? 'Solution replay' : null)
   const canWatch = coach.canWatch
   // #301: intro 판 자동 힌트가 처음 보일 때 hint_shown 1회(관찰만 — 화면·문구 그대로). pull 판은 hint_open이 센다
   useEffect(() => {
     if (mode !== 'play') return
-    const h = hintShownEvent(level, coach, s.fails, hintShownRef)
+    const h = hintShownEvent(level, { pull: coach.pull, hintText: hintSeen }, s.fails, hintShownRef)
     if (h) trackEvent(h.event, h.ref, h.value)
-  }, [mode, level, coach.pull, hintText, s.fails])
+  }, [mode, level, coach.pull, hintSeen, s.fails])
   // Hint 버튼(#216): 준비 화면·실패 화면 모두(coach.ts setup || failed) — 토스트가 잠깐 뜰 때만 숨긴다
   const hintBtn = coach.hintButton && !toastText && mode === 'play' ? coach.hintButton : null
   // 보드 아래 종이 판 두 줄(#215·#216, D-1203-03 상태 표): 실패 = 원인 사실 + 관찰 지시, Retry 뒤 = 'Last run:' + 힌트/동사
@@ -677,7 +681,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     fail: cause && mode !== 'autoplay' ? { cause: cause.cause, text: cause.text, watch: cause.watch } : null,
     toastText, hintText: s.phase === 'failed' ? failHint : hintText,
     // Undo는 수가 줄어 여기서 걸러진다(같은 시도·같은 수일 때만). 다시 놓으면 action 이벤트가 kept를 지운다
-    kept: kept && kept.attempt === s.attempt && kept.moves === s.moves ? kept.moves : 0,
+    kept: keptNow,
   })
   // 설명 패널(LevelAside·DailyAside·본문)의 힌트·stuck 문(#187 ②) — 진행 줄과 같은 실패 수·연 단계를 쓴다
   const gate = { pull: coach.pull, fails: s.fails, opened, openHint }
