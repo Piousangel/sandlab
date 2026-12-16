@@ -267,6 +267,25 @@ export const LEVEL_NOTES: Record<string, LevelNote> = {
       ],
     },
   },
+  '2-11': {
+    setup: 'Water pours into a small room whose floor rises in the middle, so it runs off to a thin dirt plug at each end. Under the left plug a short drop leads through a small opening into a covered pit that is empty; under the right plug the same kind of opening sits over a covered pit of lava. Beside each opening a shaft leads down to one wide pot, and each shaft is shut by a second plug. The spout runs dry quickly, so the room has only so much water to give.',
+    principle: 'Every path keeps a share of the water before it passes the rest along. Some hollows swallow water until they are full; other things change once water touches them, and the flow behaves differently after that. Weigh what each path will keep before you open one.',
+    stuck: [
+      'The run stopped with the pot only about a third full: the water went down the left side, and the covered pit kept most of it. That pit has to fill to the top before any water moves on toward the pot.',
+      'The pot stayed dry even though the water got out of the room: the shaft on that side was still shut. A path needs both of its plugs opened, the one in the room and the one above the pot on the same side.',
+      'Nothing reached the pot because nothing left the room. One stroke has to open a way out of the room, and the other has to let the water into the pot.',
+    ],
+    design: {
+      trap: 'The lava looks like the thing to avoid, so the first plan usually opens the left plug and sends the water down into the empty pit. That pit looks harmless, but it is a bucket: everything that falls through its opening stays there until the whole pit is full, and with the water this room has it keeps most of the flow, so the pot ends about a third full. The lava pit costs far less, because the first water to land in its opening hardens the lava there into stone and the rest runs off that small crust.',
+      failSite: 'Watch the covered pit on the left once the water starts to fall. It swallows the stream while the pot gets nothing, and by the time it is full and water spills toward the shaft, the spout is nearly spent. If the water reaches a shaft and simply stands there, the plug above the pot on that side is still whole.',
+      rule: 'Stone Skin asks you to price each path before you choose one: not how dangerous it looks, but how much of the water it will keep for itself. It checks whether you can follow a reaction through to what it does to the flow.',
+      numbers: [
+        { stat: 'random', text: 'Guessing rarely works: of 378 random two-stroke plans the solver tried, 12 cleared.' },
+        { stat: 'shorter', text: 'Par is two strokes. The solver tried all 31 plans with fewer strokes and 0 cleared, so a single opening never finishes the room.' },
+        { stat: 'neighbor', text: 'The cuts need not be exact: moving either stroke of the intended plan one tile in any legal direction still cleared 7 of the 7 times.' },
+      ],
+    },
+  },
 }
 
 export function levelNoteFor(id: string): LevelNote | null {

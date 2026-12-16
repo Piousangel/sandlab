@@ -11,6 +11,7 @@ const D6 = '2026-12-01' // 2-6: 산 1수 430칸 전수·우물 9개 입구/위·
 const D8 = '2026-12-03' // 2-8: 얼음 327칸 × 탭 4종 전수·16 salt 탭 정수 전수·함정 3개 '탭 없음/탭 0' 실패 시각·원인 코드(evaluate)
 const D9 = '2026-12-03' // 2-9: 1수 358개 전수·무작위 354·계획 표본 15·함정 3개 '탭 없음/탭 0' 16 salt·탭 0~300 16 salt 창(evaluate)
 const D7 = '2026-12-02' // 2-7: 산 1수 310칸 전수(구역별)·우물 6개 물 도착/산 소멸 시각·16 salt·꼭지 옮긴 변형·얼음/불꽃/흙 변형 실측(evaluate)
+const D11 = '2026-12-16' // 2-11: 2수 780개 전수·1수 43개 전수·함정 2개·무행동 16 salt 끝 원인·실패 시각·냄비 도달량(evaluate)
 
 export const W2_GUIDES: LevelGuide[] = [
   {
@@ -364,5 +365,44 @@ export const W2_GUIDES: LevelGuide[] = [
       },
     ],
     hints: ['Acid pours like water. Where does it go first?', 'Two holes, one tank. Which hole could hold all of it?'],
+  },
+  {
+    id: '2-11',
+    title: '2-11 Stone Skin guide: price both paths before you dig',
+    description: 'Sandlab Spill 2-11 Stone Skin solved: water turns lava to stone where it lands, so the lava path costs a small crust and the empty pit costs a pitful.',
+    published: D11,
+    updated: D11,
+    lesson: 'Water that lands on lava turns the surface to stone and then runs off it. An empty hollow is the opposite: it keeps every drop until it is full.',
+    sections: [
+      {
+        heading: 'The short answer',
+        paragraphs: [
+          'A spout fills a small room whose floor is raised in the middle, so the water gathers at the two ends, each sealed by a thin dirt plug. Under the left plug a short drop leads through a small opening into a covered pit that is empty; under the right plug the same kind of opening sits on top of a covered pit of lava. Next to each opening a shaft runs down to a second plug just above the wide pot. Drag sideways across the right plug in the room, then straight down through the plug at the foot of the right shaft. The water lands on the lava, runs off the stone it makes, pours down the shaft and fills the pot. Across sixteen random seeds this plan cleared every time, between 4.1 and 4.8 seconds after Run.',
+          'Like the other harder rooms in this world, Stone Skin keeps its first hint locked until your second failed attempt. Dig works as it did in First Drop: a stroke removes the dirt it passes through. The plugs in the room are a single row thick, so one sideways stroke opens them; the plugs above the pot are two rows thick, so drag straight down through both.',
+        ],
+      },
+      {
+        heading: 'Two tempting mistakes',
+        paragraphs: [
+          'Most people steer the water away from the lava and open the left side, room plug and shaft plug together. It looks safe, and some water does reach the pot, but far too little. The covered pit has to fill completely before anything moves on, and it holds most of what the spout gives. On sixteen seeds the pot ended with 94 to 108 of the 300 cells it needs, roughly a third, and the run stopped between 6.9 and 8.2 seconds after Run.',
+          'The other slip is to open the right plug in the room and the left plug above the pot. The water crosses the lava exactly as it should, then drops down the right shaft onto a plug that is still whole, and the pot never sees a drop. That run ends about five seconds after Run. Leaving the room shut ends sooner still: the spout empties into the room and everything settles in about two and a half seconds.',
+        ],
+      },
+      {
+        heading: 'Why the lava is the cheap way',
+        paragraphs: [
+          'Water and lava do not mix. Where they touch, the lava turns to stone and the water boils off as steam. The lava pit is covered except for the opening under the room, so the first water through that opening hardens the lava right there into a small plate of stone, and the rest of the lava is sealed beneath it. After that the water runs off the plate toward the shaft as if the pit were not there. The price of the lava is the few cells of water it takes to build that plate.',
+          'The empty pit charges by volume instead. Water falling through its opening spreads out under the cover and stays there, and nothing reaches the shaft until every cell of the pit is full. Both pits have the same shape, so they look like a fair choice, but one costs a small plate of water and the other costs the whole pit. That difference is the room.',
+        ],
+      },
+      {
+        heading: 'What the solver measured',
+        paragraphs: [
+          'All 31 plans with a single stroke fail, so no lone opening finishes the room. Of 378 two-stroke plans built from every legal cut, 12 cleared. With the intended plan, sliding either stroke by one tile in any legal direction still cleared in all seven shifted plans.',
+          'Both traps we registered fail on every one of the sixteen seeds. The left route stops with the pot short, and the right room plug paired with the left shaft plug stops with the pot dry.',
+        ],
+      },
+    ],
+    hints: ['Water and lava make stone. How much water does that take?', 'Both pits have the same shape. One keeps a small plate of water, the other keeps all it can hold.'],
   },
 ]
