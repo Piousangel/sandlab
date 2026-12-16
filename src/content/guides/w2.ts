@@ -398,7 +398,7 @@ export const W2_GUIDES: LevelGuide[] = [
       {
         heading: 'What the solver measured',
         paragraphs: [
-          'All 31 plans with a single stroke fail, so no lone opening finishes the room. Of 378 two-stroke plans built from every legal cut, 12 cleared. With the intended plan, sliding either stroke by one tile in any legal direction still cleared in all seven shifted plans.',
+          'All 31 plans with a single stroke fail, so no lone opening finishes the room. Of 378 two-stroke plans built from every legal cut, 12 cleared. With the intended plan, sliding either stroke by one tile in any legal direction still cleared in all seven shifted plans. We also asked two fresh test sessions to write down the plans they would try first, given nothing but the opening screen at phone size: of their 28 plans, 2 cleared.',
           'Both traps we registered fail on every one of the sixteen seeds. The left route stops with the pot short, and the right room plug paired with the left shaft plug stops with the pot dry.',
         ],
       },
