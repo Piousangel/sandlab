@@ -13,6 +13,8 @@ import type { LevelAsideProps, PlayGalleryProps } from './playTypes'
 import type { ContentFrameProps, GuideArticleProps, LearnArticleProps, MaterialPageProps, MaterialsIndexProps } from './contentTypes'
 
 export const shellHtmlProps: { className?: string } = {}
+/** #253: 새 셸(area-root)만 core 서체 preload 경로를 준다. */
+export const shellFontPreloads: readonly string[] = []
 
 export const ShellHeader: null | (() => React.JSX.Element) = null
 export const ShellFooter: null | (() => React.JSX.Element) = null
