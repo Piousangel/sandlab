@@ -233,6 +233,33 @@ describe('서체 글자 범위 core/ext(P12 LCP — fonts.css)', () => {
     const core = cps(faces.find((f) => f.includes('400-core'))!.match(/unicode-range:([^;]+);/)![1])
     for (const cp of [0x41, 0x7a, 0x30, 0xb7, 0x2014, 0x2026, 0x2019, 0xa9, 0xd7]) expect(core, cp.toString(16)).toContain(cp)
   })
+  it('#253: preload는 Bricolage 400·700 core 두 개뿐(페이지당 ≤2, D-1209-12·13)이고 파일이 있다', async () => {
+    const { shellFontPreloads } = await import('./area-root')
+    const names = shellFontPreloads.map((u) => u.split('/').pop()!.replace(/\.[0-9a-f]{8}(?=\.woff2$)/, ''))
+    expect(names).toEqual(['bricolage-grotesque-400-core.woff2', 'bricolage-grotesque-700-core.woff2'])
+    // fonts.css의 core 면이 가리키는 것과 같은 파일이어야 한다(다른 파일이면 preload가 헛걸음 + 두 번 받음)
+    for (const n of names) expect(css).toContain(`url('./fonts/${n}')`)
+    // classic(기본 모듈)은 아무것도 preload하지 않는다
+    const { shellFontPreloads: classic } = await import('./classic')
+    expect(classic).toEqual([])
+  })
+  it('#253: JetBrains Mono 대체 글꼴 보정 — 보정 뒤 글자 폭 0.600em·ascent 1.02·descent 0.30(±0.1%), 웹폰트 바로 뒤에 놓인다', () => {
+    // 대체 글꼴의 글자 폭(em). Menlo = DejaVu Sans Mono 1233/2048, Consolas 1126/2048. JB 500 = 600/1000, ascent 1020, descent 300(브라우저 실측).
+    const ADV: Record<string, number> = { M: 1233 / 2048, C: 1126 / 2048 }
+    const LOCAL: Record<string, RegExp> = { M: /local\('Menlo'\).*local\('DejaVu Sans Mono'\)/, C: /local\('Consolas'\)/ }
+    for (const k of Object.keys(ADV)) {
+      const f = faces.find((x) => x.includes(`'SL JetBrains Mono Fallback ${k}'`))
+      expect(f, k).toBeTruthy()
+      expect(f!).toMatch(LOCAL[k])
+      const pct = (prop: string) => parseFloat(f!.match(new RegExp(`${prop}:\\s*([\\d.]+)%`))![1]) / 100
+      const sa = pct('size-adjust')
+      expect(Math.abs(ADV[k] * sa - 0.6) / 0.6, `${k} 폭`).toBeLessThan(0.001)
+      expect(Math.abs(pct('ascent-override') * sa - 1.02) / 1.02, `${k} ascent`).toBeLessThan(0.001)
+      expect(Math.abs(pct('descent-override') * sa - 0.3) / 0.3, `${k} descent`).toBeLessThan(0.001)
+      expect(pct('line-gap-override')).toBe(0)
+    }
+    expect(css).toMatch(/--sl-font-jbmono:\s*'SL JetBrains Mono',\s*'SL JetBrains Mono Fallback M',\s*'SL JetBrains Mono Fallback C';/)
+  })
 })
 
 describe('프리뷰 읽기 전용 안내(오너 11-20)', () => {
