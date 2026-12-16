@@ -28,7 +28,7 @@ describe('전시실 모델', () => {
     const ws = galleryWorlds(levels, starsMap({}))
     expect(ws.map((w) => w.cells.length)).toEqual(ws.map((w) => levels.filter((l) => l.world === w.world).length))
     const last = ws[ws.length - 1]
-    expect(last.soon).toBe(Math.min(SOON_MAX, WORLD_SIZE - last.cells.length))
+    expect(last.soon).toBe(Math.min(SOON_MAX, Math.max(0, WORLD_SIZE - last.cells.length)))
     expect(ws[0].soon).toBe(0)
     expect(ws.flatMap((w) => w.cells.map((c) => c.id))).toEqual(levels.map((l) => l.id))
   })
@@ -118,9 +118,15 @@ describe('PlayWorlds 정적 HTML(기록 없음 상태)', () => {
     for (const c of cells) expect(html).toContain(`aria-label="${c.id} ${c.name}, `)
   })
   it('곧 공개 칸은 링크·이미지 없이 lock + Soon', () => {
-    expect(html).toContain('coming soon')
+    const soonOf = (ls: PlayGalleryLevel[]) => galleryWorlds(ls, () => 0).reduce((n, w) => n + w.soon, 0)
     expect(html).toContain('sl-pg-msg')
-    expect(html.match(/sl-pg-soon"/g)?.length).toBe(galleryWorlds(levels, () => 0).reduce((n, w) => n + w.soon, 0))
+    expect(html.match(/sl-pg-soon"/g)?.length ?? 0).toBe(soonOf(levels))
+    // W2가 WORLD_SIZE(10) 이상이면 곧 공개 칸이 0이다(D-1216-02) — 칸 렌더는 W2가 10판 미만인 목록(W1 + 2-1)으로 본다
+    const fewer = levels.filter((l) => l.world === 1 || l.id === '2-1')
+    const h = renderToStaticMarkup(<PlayWorlds levels={fewer} />)
+    expect(soonOf(fewer)).toBeGreaterThan(0)
+    expect(h).toContain('coming soon')
+    expect(h.match(/sl-pg-soon"/g)?.length).toBe(soonOf(fewer))
   })
   it('이모지·별 기호 없음(아이콘은 스프라이트)', () => {
     expect(html).not.toMatch(/[★☆🔒▶]/u) // lint-ui-allow: 기호가 없는지 검사

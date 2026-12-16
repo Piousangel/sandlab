@@ -84,7 +84,7 @@ export const spillReactionRules: Article = {
     {
       heading: 'Reading levels through the table',
       paragraphs: [
-        'Most World 2 levels, the second set of ten puzzles, are a single row of this table made into a scene. 2-1 Wooden Door is fire against plank: the level note warns that nothing seems to happen for a couple of seconds after the spark lands, and the measurement above is that pause. 2-2 Fuse gives you one spark and two plank doors, and the 90 percent fuse rule is the road that carries the fire from the first door to the second. 2-6 Acid Test is built on a blank cell of the chart: acid has a rule for stone and none for dirt, so of nine plugged wells only the stone one can be opened.',
+        'Most World 2 levels, the second set of puzzles, are a single row of this table made into a scene. 2-1 Wooden Door is fire against plank: the level note warns that nothing seems to happen for a couple of seconds after the spark lands, and the measurement above is that pause. 2-2 Fuse gives you one spark and two plank doors, and the 90 percent fuse rule is the road that carries the fire from the first door to the second. 2-6 Acid Test is built on a blank cell of the chart: acid has a rule for stone and none for dirt, so of nine plugged wells only the stone one can be opened.',
         'The inert materials matter just as much. Dirt is there to be dug and never reacts. Steam and smoke are products that react with nothing, so a reaction cannot set off a second reaction through its own exhaust. When a new level is designed, the question is usually which single rule it should teach, and whether every other rule it touches is one the player has already met.',
       ],
       links: [
