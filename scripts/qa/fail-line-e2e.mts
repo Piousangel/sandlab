@@ -9,8 +9,11 @@
  *  11 2-7 수 없이 Run → dry, 산을 x31에 → acid-*(물/돌), 두 L1이 다르다
  *  12 375×667·1440: 모든 판의 원인 문장(causeSamples L1·Last run·L2)을 실제 글꼴로 판에 넣어 잘림 0(vitest 글자 수 상한의 실측판)
  *  14 Retry 뒤 L1이 'Last run:'으로 시작하고 직전 사실을 담는다, aria-live 밖, data-cause 없음, 다음 Run에서 한 프레임(17ms) 안에 사라진다
- *     #299(D-1211-02): '…로 시작'으로 바꾸고 꼬리를 따로 맞춘다 — 2줄·card는 꼬리 0·L2 = 힌트 > '1 move kept'(우선순위), 1줄 띠(360×640)는 꼬리 ' · 1 move kept'
+ *     #299(D-1211-02): '…로 시작'으로 바꾸고 꼬리를 따로 맞춘다 — 2줄·card는 꼬리 0, 1줄 띠(360×640)는 꼬리 ' · 1 move kept'
  *     (L2가 없어 L1 뒤, 꼬리는 잘림 0·판 안, Undo 뒤 사라짐). --mutate tail = L1 문장 뒤에 글자를 덧붙인다 → '…로 시작'은 초록 그대로, 꼬리 단언이 빨개야 정상(오답 검사, exit 1)
+ *     #458(D-1216-02 안 B): 2줄·card L2 = Retry 직후 '1 move kept'(토스트 > 유지 > 힌트) → 첫 손대기(Undo) 뒤 자동 힌트(1-3 intro), 잘림 0.
+ *     화면 읽기 알림(aria-live)도 L2와 같은 때 — Retry 직후 힌트 0, 첫 손대기 뒤 힌트.
+ *     순서를 되돌린 빌드(main 45dbafd)에 돌리면 'Retry 직후 L2' 4칸이 빨개야 정상(오답 검사)
  *  15 실패 화면 Hint: pull(mid 이상) 판이 있으면 실패 2회 뒤 실패 화면에 Hint가 보이고 44×44(데스크톱 포함). pull 판이 없는 빌드는 건너뛴다
  *     (--mid <id>: 그 판을 tier mid로 임시 빌드한 out/이라고 보고 잰다 — board-size-e2e --mid와 같은 방식)
  *  16 실패 화면에서 이름(접근 이름) 첫 단어가 같은 보이는 버튼 0 — Retry/Reset
@@ -178,12 +181,24 @@ async function retryCheck(page: any, tag: string, lastL1: string, one: boolean) 
   const tail = one ? ` · ${KEEP}` : ''
   check('14', `${tag} Retry 뒤 L1 꼬리 = ${one ? `"${tail}"(1줄 띠, #299)` : '없음(2줄·card)'} — 다른 글자 0`, !!r.l1 && l1.slice(last.length) === tail, `꼬리 "${l1.slice(last.length)}"`)
   if (!one) {
-    // L2 우선순위(D-1211-02): 토스트 > 힌트 > 유지 n개 > 동사 — 1-3(intro)은 실패 1회 뒤 자동 힌트가 있으면 힌트, 없으면 유지 n개
-    const want = level('1-3').hint ?? KEEP
-    check('14', `${tag} Retry 뒤 L2 = ${level('1-3').hint ? '힌트(힌트 > 유지 n개)' : `"${KEEP}"`}`, !!r.l2 && r.l2.text === want, `"${r.l2?.text}"`)
+    // L2 우선순위(#458, D-1216-02 안 B): 토스트 > 유지 n개 > 힌트 > 동사 — 1-3(intro)은 실패 1회 뒤 자동 힌트가 있어도 첫 손대기 전엔 유지 n개
+    check('14', `${tag} Retry 직후 L2 = "${KEEP}"(유지 > 자동 힌트, #458)`, !!r.l2 && r.l2.text === KEEP, `"${r.l2?.text}"`)
+    check('14', `${tag} Retry 직후 화면 읽기 알림에 힌트 0(L2에 아직 없음, #458)`, !r.live.some((t: string) => t.includes(level('1-3').hint ?? '\u0000')), `live ${JSON.stringify(r.live)}`)
   }
   check('14', `${tag} Retry 뒤 "Last run" 줄은 aria-live 밖, data-cause 없음`, !r.live.some((t: string) => /Last run|kept/.test(t)) && r.anyCause === 0, `live ${JSON.stringify(r.live)} cause ${r.anyCause}`)
   return r
+}
+/** [14] #458: 첫 손대기(Undo) 뒤 2줄·card L2 = 자동 힌트(1-3 intro), 유지 n개는 사라지고 Last run은 남는다 */
+async function touchCheck(page: any, tag: string) {
+  const hint = level('1-3').hint
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.clock.runFor(300)
+  const u = await snap(page)
+  await shot(page, `${tag}-1-3-retry-touch`)
+  const ut = (u.l1?.text ?? '').replace(/\s+/g, ' ')
+  check('14', `${tag} 첫 손대기(Undo) 뒤 L2 = 자동 힌트(#458)`, !!hint && !!u.l2 && u.l2.text === hint, `"${u.l2?.text}" / 힌트 "${hint}"`)
+  check('14', `${tag} 첫 손대기 뒤 화면 읽기 알림 = 자동 힌트(L2와 같은 때, #458)`, u.live.some((t: string) => t.trim() === hint), `live ${JSON.stringify(u.live)}`)
+  check('14', `${tag} 첫 손대기 뒤 유지 n개 사라짐·Last run은 남음·줄 잘림 0`, ut.startsWith('Last run: ') && !/kept/.test(`${ut} ${u.l2?.text ?? ''}`) && !cut(u.l1) && !cut(u.l2), `"${ut}" · L2 ${u.l2?.sw}/${u.l2?.cw} ${u.l2?.sh}/${u.l2?.ch}`)
 }
 async function nextRunCheck(page: any, tag: string) {
   await run(page)
@@ -215,6 +230,7 @@ for (const view of VIEWS) {
     // 14: Retry 뒤
     const r = await retryCheck(page, tag, f.l1?.text ?? '', false)
     check('14', `${tag} Retry 뒤 줄 잘림 0`, !cut(r.l1) && !cut(r.l2), `L1 ${r.l1?.sw}/${r.l1?.cw}`)
+    await touchCheck(page, tag)
     await nextRunCheck(page, tag)
     await ctx.close()
   }
