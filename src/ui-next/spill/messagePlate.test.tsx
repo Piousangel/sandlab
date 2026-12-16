@@ -116,7 +116,7 @@ describe('실패 판(#216, D-1203-03)', () => {
   })
 })
 
-// #299(D-1204-03 O4, D-1211-02): Retry 뒤 '놓은 수 n개 유지' — 기본 자리 L2(토스트 > 힌트 > 유지 > 동사), 1줄 띠만 L1 뒤 꼬리
+// #299(D-1204-03 O4) · #458(D-1216-02 안 B): Retry 뒤 '놓은 수 n개 유지' — 기본 자리 L2(토스트 > 유지 > 힌트 > 동사), 1줄 띠만 L1 뒤 꼬리
 describe('Retry 뒤 유지 n개(#299) — 2줄·1줄·inline·card', () => {
   const fail = { cause: 'dry-split' as const, text: 'The left pot took it all', watch: 'Watch where the stream splits' }
   const at = (over: Partial<Parameters<typeof plateView>[0]> = {}) =>
@@ -172,16 +172,35 @@ describe('Retry 뒤 유지 n개(#299) — 2줄·1줄·inline·card', () => {
       expect(h).not.toContain('sl-sp-kept')
     }
   })
-  it('오답 검사: 유지 0(손댄 뒤·수 없음)이면 5폭 어디에도 "kept" 0 · 힌트가 있으면 2줄·card L2는 힌트', () => {
+  it('오답 검사: 유지 0(손댄 뒤·수 없음)이면 5폭 어디에도 "kept" 0 · 손댄 뒤 힌트가 있으면 2줄·card L2는 힌트', () => {
     for (const v of [390, 360, 1024, 1366, 1440] as const) {
       expect(text(frame('1-3', v, { plate: at({ kept: 0 }) }))).not.toContain('kept')
       expect(text(frame('1-3', v, { plate: at({ moves: 0, kept: 0 }) }))).not.toContain('kept')
     }
     for (const v of [390, 1366] as const) {
-      const h = frame('1-3', v, { plate: at({ hintText: 'One stream per pot.' }) })
+      const h = frame('1-3', v, { plate: at({ kept: 0, hintText: 'One stream per pot.' }) })
       expect(h).toContain('One stream per pot.')
       expect(text(h)).not.toContain('kept')
     }
+  })
+  // #458(D-1216-02 안 B): intro 판은 Retry 뒤 자동 힌트가 늘 있다 — 첫 손대기 전엔 L2 = 유지 n개(힌트는 안 보임), 손댄 뒤(kept 0) L2 = 힌트
+  it('Retry 직후 힌트가 있어도 2줄·inline·card L2 = "1 move kept", 첫 손대기 뒤 L2 = 힌트(#458)', () => {
+    const HINT = 'One stream per pot.'
+    const l2Of = (h: string) => text(h.match(/<p class="sl-sp-l2"[^>]*>[\s\S]*?<\/p>/)?.[0] ?? '')
+    for (const v of [390, 375, 1024, 1366, 1440] as const) {
+      const before = frame('1-3', v, { plate: at({ hintText: HINT }) })
+      expect(l2Of(before), `${v} Retry 직후`).toBe('1 move kept')
+      expect(text(before), `${v} Retry 직후`).not.toContain(HINT)
+      const after = frame('1-3', v, { plate: at({ moves: 0, kept: 0, hintText: HINT }) })
+      expect(l2Of(after), `${v} 첫 손대기 뒤`).toBe(HINT)
+      expect(text(after), `${v} 첫 손대기 뒤`).not.toContain('kept')
+    }
+    // 토스트는 여전히 유지보다 먼저
+    expect(l2Of(frame('1-3', 390, { plate: at({ hintText: HINT, toastText: 'Dig only through dirt' }) }))).toBe('Dig only through dirt')
+    // 360 1줄 띠는 그대로: L2 없음, 꼬리 " · 1 move kept", 힌트 글자 0
+    const one = frame('1-3', 360, { plate: at({ hintText: HINT }) })
+    expect(text(l1Of(one))).toBe(`${LAST} · 1 move kept`)
+    expect(one).not.toContain('sl-sp-l2')
   })
 })
 
