@@ -7,13 +7,14 @@
  * 1440: 오른쪽 옆 패널(Field notes 자리) — 보드는 그대로.
  * 별 판 = 사암 판의 오목 홈 3개(Clear·Gem·Par, HUD 별 조건 칩과 같은 순서·같은 별 모양 StarMark, 가운데 큼). 빛살·리본·광택 메달 없음.
  * 기록 3칸(수·시간·보석, par 대비 표식). 주 행동 = 'Next room · <id> <이름>'(Ember 하나, 마지막 방이면 데일리). 보조 = Share·Copy·Retry(깎은 사암 블록, 이름은 별 수·화면 폭과 상관없이 Retry 하나 — 카드 #173).
+ * 레벨 모드는 그 아래 오늘 데일리 줄 하나(#463): 안 풀었으면 /daily 보조 pill, 풀었으면 'Next daily in HH:MM'. 마지막 방은 주 행동이 데일리라 없음.
  * 공유 이미지·텍스트는 그대로(종료 보드를 처음 그려질 때 한 번 숨은 캔버스에 복사 → shareImage). reduced-motion이면 처음부터 최종.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PRESETS } from '@/lib/sand/materials'
 import { strataMaterial } from '@/lib/strata'
 import { levelShareText } from '@/lib/spill/client/share'
-import type { DailyRec } from '@/lib/spill/client/daily'
+import { dayNumber, loadDaily, type DailyRec } from '@/lib/spill/client/daily'
 import { formatMoves, formatSecs } from '@/lib/spill/play/score'
 import { trackEvent } from '@/lib/sand/gallery'
 import { Icon } from '../icons/Icon'
@@ -22,7 +23,7 @@ import { StarMark, TallyMark } from '../spill/HudArt'
 import { msUntilUtcMidnight } from '../shell/dailyPill'
 import type { SpillResultProps } from '../shell/spillTypes'
 import {
-  SHARE_FORMATS, caption, keepRects, nextAction, officialNote, veilBoard, practiceLabel, revealPlan, shareFileName, sheetStars, shareRoute, standingLine, statCells, type ShareFormat,
+  SHARE_FORMATS, caption, dailySide, keepRects, nextAction, officialNote, veilBoard, practiceLabel, revealPlan, shareFileName, sheetStars, shareRoute, standingLine, statCells, type ShareFormat,
   missedGemLine, savedStatus, shareSurface,
 } from './model'
 import { loadShareFonts, renderSharePng, type ShareCard } from './shareImage'
@@ -89,6 +90,12 @@ export function SpillResult(p: SpillResultProps) {
   const [fmt, setFmt] = useState<ShareFormat>('square')
   const [status, setStatus] = useState<Status>(null)
   const [until, setUntil] = useState('')
+  // #463 레벨 결과 판 보조 줄 — 오늘 데일리 기록은 읽기만(loadDaily, 쓰기 0). 결과 판은 클리어 뒤 클라이언트에서만 그려진다(SpillPlayer)
+  const [side] = useState(() => {
+    if (daily || p.solution) return null
+    const n = dayNumber(Date.now())
+    return dailySide(p.nextHref, { n, solved: !!loadDaily(n) })
+  })
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rootRef = useRef<HTMLElement>(null)
   const primaryRef = useRef<HTMLButtonElement & HTMLAnchorElement>(null)
@@ -170,12 +177,12 @@ export function SpillResult(p: SpillResultProps) {
   }, [])
 
   useEffect(() => {
-    if (!daily) return
+    if (!daily && side?.kind !== 'until') return
     const tick = () => setUntil(untilText(Date.now()))
     tick()
     const id = window.setInterval(tick, 15_000)
     return () => window.clearInterval(id)
-  }, [daily])
+  }, [daily, side])
 
   // 공유 PNG는 미리 만들어 둔다 — 누른 순간 바로 navigator.share를 불러야 사용자 활성화(iOS)가 살아 있다. 크기는 data 속성으로 남긴다(QA 실측).
   // P7 스포일러 가림: 데일리는 그 퍼즐의 UTC 날짜 안이면 보드 모자이크(목표 칸만 선명), 다음 날부터 원본. 레벨 모드는 늘 원본
@@ -410,6 +417,15 @@ export function SpillResult(p: SpillResultProps) {
               {replay}
               {share}
             </div>
+            {side?.kind === 'link' && (
+              <div className="sl-rs-sec">
+                <a className="sl-rs-btn" data-rs-daily="1" href={side.href} aria-label={side.name}>
+                  <Icon name="daily" size={18} />
+                  <span>{side.label}</span>
+                </a>
+              </div>
+            )}
+            {side?.kind === 'until' && <p className="sl-rs-until" data-rs-daily="1">{`Next daily in ${until || untilText(Date.now())}`}</p>}
           </>
         )}
         {note && <p className="sl-rs-note">{note}</p>}
