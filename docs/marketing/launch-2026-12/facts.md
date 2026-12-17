@@ -1,4 +1,4 @@
-# 사실 확인표 — 런칭 키트·SNS 초안의 모든 수치·주장 (2026-12-12, main d41c217)
+# 사실 확인표 — 런칭 키트·SNS 초안의 모든 수치·주장 (2026-12-12, main d41c217 · 12-17 현행화 main ff43353: F17·F19)
 
 초안(show-hn·reddit·itch·faq·sns)에 쓴 주장은 아래 ID로만 쓴다. 여기 없는 수치는 초안에 넣지 않는다. 코드가 바뀌면 이 표부터 고친다.
 
@@ -20,9 +20,9 @@
 | F14 | water + lava → steam + stone (70% per check) | `materials.ts` water |
 | F15 | acid eats metal (25%), stone (15%), wood (30%); acid + water → steam | `materials.ts` acid |
 | F16 | puzzles run on a separate CPU simulation in TypeScript, so they work without WebGPU | `src/lib/spill/sim/*.ts`(GPU 호출 없음), `docs/team/OPS.md` 5장 |
-| F17 | 17 puzzle levels are public | 라이브 `/play` 링크 1-1~1-10·2-1~2-7(12-12 GET) |
+| F17 | 19 puzzle levels are public | `src/lib/spill/levels/w1`·`w2` id 1-1~1-10·2-1~2-9(12-17 main, 2-8·2-9는 12-14 공개 D-1213-02). 2-10(#439)이 12-21에 머지되면 20 — 12-22 15:30 고정 칸에서 라이브로 다시 센다 |
 | F18 | every level is replayed by a script before it ships (16 seeds, shifted moves, shortcuts) | `src/content/learn/how-spill-puzzles-are-checked.ts` description |
-| F19 | daily: same puzzle for everyone on a UTC date; today it rotates through 9 first-world levels | `src/lib/spill/client/daily.ts`(`DAILY_POOL_IDS` 9개, UTC) |
+| F19 | daily: same puzzle for everyone on a UTC date; from 2026-12-20 UTC (No.73) it rotates through 16 levels from both worlds (before that, 9 first-world levels) | `src/lib/spill/client/daily.ts`(`DAILY_POOL_V2` = v1 9판 + 2-1~2-7, `DAILY_V2_START = 73`, 보폭 9, UTC). 런칭 첫 글(12-22)부터는 16판 |
 | F20 | a scene can travel inside the link (run-length + deflate + base64url); publishing gives a short `/s/<id>` link | `src/lib/sand/urlState.ts` 머리말·`shareUrl` |
 | F21 | no signup, no install | 라이브 홈·`/privacy`('without an account') |
 | F22 | usage counts carry a random device id made in the browser; votes/uploads store a shortened IP hash | 라이브 `/privacy` |
@@ -34,7 +34,7 @@
 
 ## 쓰면 안 되는 표현
 - "A headless browser cannot run WebGPU"(learn 글 문장): 맥 헤드리스 Chrome(Metal)에서는 돈다. 이번 클립도 그렇게 찍었다. 초안에는 "CI can't run the shader"만 쓴다.
-- "new puzzle every day": 데일리는 9판을 돌린다(F19). "a daily puzzle, same for everyone"까지만 쓴다.
+- "new puzzle every day": 데일리는 판을 돌린다(12-19 UTC까지 9판, 12-20 UTC부터 16판, F19). "a daily puzzle, same for everyone"까지만 쓴다.
 - "never loses a grain": 검사는 JS 사본 기준이다(F8). "only swaps, so counts are conserved by construction"까지만 쓴다.
 - "no ads": 지금 꺼져 있을 뿐이다(F23).
 - 미공개·출시 전 판, 경쟁작 이름, 원작 게임명·상표.

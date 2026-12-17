@@ -28,8 +28,8 @@ EN: A small scene fits inside the link itself: the grid is run-length encoded, d
 KO: 작은 장면은 링크 안에 들어가고, 갤러리에 발행하면 짧은 /s/ 링크가 생긴다.
 
 **7. "Is the daily puzzle new every day?"**
-EN: It's the same puzzle for everyone on a given UTC date. Right now it rotates through 9 levels from the first world, so it repeats; widening the pool is planned. (F19)
-KO: 날마다 전 세계가 같은 판을 받는다. 다만 지금은 9판을 돌려서 반복된다. 확대는 계획 단계라고만 말하고 날짜는 약속하지 않는다.
+EN: It's the same puzzle for everyone on a given UTC date. Since Dec 20 (UTC) it rotates through 16 levels from both worlds, so it repeats about every two weeks; newer levels are not in the daily pool yet. (F19)
+KO: 날마다 전 세계가 같은 판을 받는다. 12-20 UTC부터 두 월드 16판을 돌려서 16일마다 반복된다(그 전은 1월드 9판). 2-8 이후 판을 데일리에 넣는 날짜는 약속하지 않는다.
 
 **8. "Did you use AI to build this?"**
 EN (오너가 자기 말로): Yes. Most of the code is written by Claude Code agents working in shifts; I set the direction, write the rules and checks, and approve what ships. The repo README says this up front. (F25)
