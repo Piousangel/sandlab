@@ -38,12 +38,21 @@ describe('sitemap', () => {
       const d = String(e.lastModified ?? '')
       expect(d, id).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       expect(d <= today, `${id} 미래 날짜 ${d}`).toBe(true)
-      // 공통 본문 틀이 바뀐 날보다 이를 수 없고, 판 고유 날짜·공략 날짜보다도 이를 수 없다
+      // 공통 본문 틀이 바뀐 날보다 이를 수 없고, 판 고유 날짜·공략 링크가 생긴 날(공략 published)보다도 이를 수 없다.
+      // 레벨 화면에는 공략 글이 아니라 링크만 있다 — 공략 글 수정(updated)은 공략 URL만 바꾼다(#475, 아래 공략 lastmod 단언·lastmod-main-changes '안 바뀐 URL')
       expect(d >= PLAY_TEMPLATE_UPDATED, id).toBe(true)
       const own = PLAY_LEVEL_UPDATED[id]
       if (own) expect(d >= own, id).toBe(true)
       const g = guideFor(id)
-      if (g) expect(d >= g.updated, id).toBe(true)
+      if (g) expect(d >= g.published, id).toBe(true)
+    }
+  })
+  it('공략 /play/<id>/guide lastmod는 그 공략 글 updated보다 이르지 않다(글을 고친 날 공략 URL 날짜가 따라 오른다)', () => {
+    for (const l of LEVELS) {
+      const g = guideFor(l.id)!
+      const e = sitemap().find((x) => x.url === `${SITE}/play/${l.id}/guide`)
+      expect(String(e?.lastModified ?? ''), l.id).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(String(e?.lastModified ?? '') >= g.updated, l.id).toBe(true)
     }
   })
   it('판 고유 날짜 표는 있는 레벨 id만 쓰고 날짜 형식이 맞다', () => {

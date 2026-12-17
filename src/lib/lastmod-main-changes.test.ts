@@ -38,15 +38,29 @@ const OBSERVED: ReadonlyArray<{ date: string; changed: readonly string[]; create
     ],
     created: ['/learn/measuring-puzzle-difficulty'],
   },
+  // #475 copy-audit-1217(12-17 머지 전제): 공개 글 사실 정정. 로컬 build:prod pr4-gate --main-only(main 7e05af3 → b3d77f4) changed 15 · added 0 · removed 0
+  {
+    date: '2026-12-17',
+    changed: [
+      '/daily', '/learn',
+      '/learn/acid-versus-stone', '/learn/how-spill-puzzles-are-checked', '/learn/how-water-flows-in-spill',
+      '/learn/margolus-falling-sand', '/learn/spill-reaction-rules',
+      '/play/1-1/guide', '/play/1-5/guide', '/play/1-7', '/play/1-7/guide',
+      '/play/2-2', '/play/2-2/guide', '/play/2-8', '/play/2-9/guide',
+    ],
+    created: [],
+  },
 ]
 
 // 12-09 run ~ 12-17 run 내내(+ #245 로컬 빌드) `<main>` 바뀜 0 — 이 URL들의 날짜를 올리면 신선도 조작이다(lastmod가 있으면 12-14보다 앞이어야 한다)
+// 그 뒤 관측 표(OBSERVED)에 바뀐 것으로 올라간 URL만 뺀다 — 나머지(예: 공략만 고친 /play/1-1·1-5 레벨 화면)는 계속 날짜가 그대로여야 한다
 const OLD_LEVELS = ['1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8', '1-9', '1-10', '2-1']
+const CHANGED_LATER = new Set(OBSERVED.flatMap((o) => [...o.changed, ...o.created]))
 const UNCHANGED_SINCE_1209 = [
   '/gallery',
   ...OLD_LEVELS.map((id) => `/play/${id}`),
   ...[...OLD_LEVELS, '2-2', '2-3', '2-4', '2-5', '2-6'].map((id) => `/play/${id}/guide`),
-]
+].filter((p) => !CHANGED_LATER.has(p))
 
 afterEach(() => {
   vi.useRealTimers()
@@ -62,6 +76,7 @@ describe('관측된 `<main>` 변경 → sitemap lastmod', () => {
   }
 
   it('그 창 내내 안 바뀐 URL은 날짜가 올라가지 않았다', () => {
+    expect(UNCHANGED_SINCE_1209.length).toBe(23) // 28개 중 #475가 바꾼 5개(/play/1-7, 공략 1-1·1-5·1-7·2-2)를 뺀 수 — 빼는 URL이 늘면 여기서 드러난다
     const bumped = UNCHANGED_SINCE_1209.filter((p) => !m.has(p) || (m.get(p) ?? '') >= '2026-12-14').map((p) => `${p}=${m.get(p)}`)
     expect(bumped).toEqual([])
   })

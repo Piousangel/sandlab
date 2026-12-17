@@ -6,7 +6,7 @@
  * 공략 `<main>` = 공략 글(updated) + 레벨 사실 줄(describeLevel: 목표·피할 것·동사·par) + 앞·뒤 판 공략 링크(판 id·이름).
  * 그래서 새 판이 공개되면 그 판 화면·공략이 생기고, **앞 판의 화면(다음 판 링크)과 앞 판 공략(next 링크)도 그날 바뀐다**
  * (12-14 2-8·2-9 공개 때 /play/2-7·/play/2-7/guide가 실측으로 바뀜). 판을 순서 중간에 넣으면 뒤 판 공략의 prev 링크도 바뀐다.
- *  - /play/<id>       = max(공통 틀 날짜, 판 고유 날짜, 공략 updated, 그 판 공개일, 다음 판 공개일)
+ *  - /play/<id>       = max(공통 틀 날짜, 판 고유 날짜, 공략 published(공략 링크가 생긴 날), 그 판 공개일, 다음 판 공개일)
  *  - /play/<id>/guide = max(공략 updated, 공략 화면 날짜, 그 판 공개일, 앞 판·다음 판 공개일)
  * 공략 `updated`·`published`(글에 찍히는 날짜)는 여기서 올리지 않는다 — 이웃 링크 변경은 sitemap 날짜에만 반영한다(D-1209-13 'updated 더 올리기 금지').
  *
@@ -19,7 +19,7 @@
  *  - 일부 판의 화면만 바뀌는 PR(Notes·이름·힌트·보드, 특정 판에만 보이는 절) → PLAY_LEVEL_UPDATED[id]를 머지일로.
  *    목표·par가 바뀌면 그 판 GUIDE_PAGE_UPDATED[id]도. 판 이름을 바꾸면 앞 판 화면(PLAY_LEVEL_UPDATED[앞 판])과
  *    그 판·앞 판·뒤 판 공략(GUIDE_PAGE_UPDATED 세 칸)도 바뀐다.
- *  - 한 공략 글만 바뀌는 PR → 그 공략의 updated(글 날짜)를 머지일로. 여기 표는 그대로.
+ *  - 한 공략 글만 바뀌는 PR → 그 공략의 updated(글 날짜)를 머지일로. 여기 표는 그대로(레벨 화면 날짜는 안 움직인다).
  * 머지 전 확인: `node scripts/qa/pr4-gate/gate.mjs --a <main 빌드 out> --b out`의 changed 목록에 있는 /play/** URL이 위 규칙으로 모두 그 날짜가 되는지 본다.
  */
 import { guideFor } from '@/lib/spill/guide/guides'
@@ -40,12 +40,15 @@ export const PLAY_TEMPLATE_UPDATED = '2026-12-09'
  * 'What this level tests' 절을 실패 문 안으로 옮김(LevelAside). 노트 없는 1-x·2-1은 그대로다.
  */
 export const PLAY_LEVEL_UPDATED: Readonly<Record<string, string>> = {
-  '2-2': '2026-12-14', // #443 4452ad4
+  '2-2': '2026-12-17', // #475 copy-audit-1217 Notes 정정(그 전 12-14 #443 4452ad4)
   '2-3': '2026-12-14', // #443 4452ad4
   '2-4': '2026-12-14', // #443 4452ad4
   '2-5': '2026-12-14', // #443 4452ad4
   '2-6': '2026-12-14', // #443 4452ad4
   '2-7': '2026-12-14', // #443 4452ad4 (같은 날 #218이 다음 판 링크도 바꿈 — LEVEL_RELEASED['2-8']로도 잡힌다)
+  // 12-17 #475 copy-audit-1217: Notes 문장 정정(1-7 stuck 게이트 표현, 2-2 failSite 정체 판정·솔버 수(위 줄), 2-8 솔버 수)
+  '1-7': '2026-12-17',
+  '2-8': '2026-12-17',
 }
 
 /**
@@ -87,7 +90,9 @@ function prevId(id: string): string | undefined {
 
 /** /play/<id>의 lastmod(YYYY-MM-DD) */
 export function playLastmod(id: string, released: Readonly<Record<string, LevelRelease>> = LEVEL_RELEASED): string {
-  return latest([PLAY_TEMPLATE_UPDATED, PLAY_LEVEL_UPDATED[id], guideFor(id)?.updated, ...releaseDates(id, released)])
+  // 레벨 화면에는 공략 글이 아니라 'Read the <id> guide' 링크만 있다 — 링크가 생긴 날(공략 published)만 화면을 바꾼다.
+  // 공략 updated(글 수정)는 공략 URL만 바꾸므로 여기 넣지 않는다(#475: 1-1·1-5·2-9 공략만 고친 날 /play/<id> 날짜가 안 바뀐 채 올라가지 않게).
+  return latest([PLAY_TEMPLATE_UPDATED, PLAY_LEVEL_UPDATED[id], guideFor(id)?.published, ...releaseDates(id, released)])
 }
 
 /** /play/<id>/guide의 lastmod(YYYY-MM-DD) — 공략이 없으면 undefined */
