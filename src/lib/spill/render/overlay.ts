@@ -5,7 +5,7 @@ import { tilePath } from '../sim/actions'
 import { TILE, TW } from '../sim/grid'
 import { M } from '../sim/materials'
 import type { CellRect } from '../sim/sensors'
-import { boardHex, boardStyle, isBackdropTarget } from './canvas'
+import { boardHex, boardStyle, isBackdropTarget, isLayeredStyle } from './canvas'
 import { GEM_COLOR, GEM_FACETS, POT_COLOR } from './board'
 import { POT2 } from './terrain'
 import type { Fx, Particle } from './fx'
@@ -517,7 +517,7 @@ export class OverlayRenderer {
     const glow = fx && t.latched && !bad ? fx.rimGlow(t.id) : 0
     if (skipTargetStroke(t, v.backdrop)) {
       // v2: 냄비 테에 붙인 작은 표식(위에 뜬 원 배지는 스티커로 읽혔다 — 혹평 R1·R2)
-      const b = boardStyle() === 'v2' ? rimBadgeBox(t.rect, cpc, v.cssW, v.cssH) : badgeBox(t.rect, cpc, v.cssW, v.cssH)
+      const b = isLayeredStyle() ? rimBadgeBox(t.rect, cpc, v.cssW, v.cssH) : badgeBox(t.rect, cpc, v.cssW, v.cssH)
       this.drawBadge(b, glyphFor(t.kind), color, ringProgress(t), false, look)
       return
     }

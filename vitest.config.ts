@@ -14,6 +14,11 @@ const SIM_TESTS = [
 // 로컬: 다른 세션과 머신을 나눠 써 같은 테스트가 377초·스윕 469초까지 걸렸다(load 45) → 15분.
 const SIM_TIMEOUT = process.env.CI ? 180_000 : 900_000
 
+// 스타일 인자 render 테스트(카드 #363, D-1210-09): 기존 render 5파일 + 스타일 가드를 새 BoardStyle 값(#297 ② 시안)으로 **그대로** 다시 돈다.
+// 새 기준이 아니다 — 같은 테스트를 플래그 값만 바꿔 적용한다. `pnpm test`(verify·deploy)는 전 프로젝트라 같이 돈다.
+// PR CI matrix(ci.yml unit·sim)에는 아직 없다 — 이 브랜치 토큰이 workflow 범위가 없어 머지 PR에서 matrix에 `render-v2r2`를 더한다.
+const RENDER_STYLE_TESTS = ['board-v2', 'board-v3', 'legibility', 'material', 'backdrop', 'style'].map((f) => `src/lib/spill/render/${f}.test.ts`)
+
 // tsconfig의 `@/*` → `./src/*` 별칭을 테스트에서도 쓴다(Next 페이지·sitemap이 @/ 경로로 import).
 export default defineConfig({
   oxc: { jsx: { runtime: 'automatic' } },
@@ -33,6 +38,10 @@ export default defineConfig({
       {
         extends: true,
         test: { name: 'sim', include: SIM_TESTS, testTimeout: SIM_TIMEOUT, hookTimeout: SIM_TIMEOUT },
+      },
+      {
+        extends: true,
+        test: { name: 'render-v2r2', include: RENDER_STYLE_TESTS, env: { NEXT_PUBLIC_BOARD_STYLE: 'v2r2' } },
       },
     ],
   },
