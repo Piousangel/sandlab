@@ -9,14 +9,14 @@ export const howSpillPuzzlesAreChecked: Article = {
     'Explains the thirteen checks a Spill level must pass before it ships: the designer\'s solution under sixteen seeds, moves nudged by one tile, taps shifted in time, and a search for any shorter answer. It also says plainly what the solver cannot judge, such as whether a level is interesting.',
   cover: { src: '/ui-next/levels/2-6.png', alt: 'The starting board of Spill level 2-6 Acid Test: a dark basin over a row of narrow sealed holes', width: 160, height: 240 },
   published: '2026-12-02',
-  updated: '2026-12-04',
+  updated: '2026-12-17', // copy-audit-1217 사실 정정
   sections: [
     {
       heading: 'Why a physics puzzle needs a proof',
       paragraphs: [
         'Spill is the puzzle mode of Sandlab. Each level is a small falling-sand world, 160 cells wide and 240 tall, with water, sand, dirt and a few special materials. You get a short list of verbs: dig a line through dirt, drop a stamp of ice or acid or a spark, draw a line of fuse or plank, or tap a gate open while the water runs. You plan, press Run, and the simulation plays out. If enough of the right material settles in the target pots, you clear the level.',
         'A puzzle like this can go wrong in ways a hand-drawn puzzle cannot. The same plan may clear on one run and fail on the next if the simulation has hidden randomness. A level that took the designer five minutes to solve may have a one-move shortcut nobody saw. A gate tap may have to land on one exact frame, which is a reflex test, not a puzzle. And a Par time can be wrong if the designer\'s own solution was slow.',
-        'So no Spill level ships on the designer\'s word. Every level in the repository goes through one script, pnpm spill:verify, which loads the level, replays it many times with variations and either passes all thirteen checks or fails the build. The same command runs in continuous integration on every pull request. The current seventeen levels in Worlds 1 and 2 all pass, and the run takes between about five seconds and twenty minutes per level, depending on how many plans the solver has to try.',
+        'So no Spill level ships on the designer\'s word. Every level in the repository goes through one script, pnpm spill:verify, which loads the level, replays it many times with variations and either passes all thirteen checks or fails the build. The same command runs in continuous integration on every pull request. Every level in Worlds 1 and 2 passes, and the run takes between about five seconds and twenty minutes per level, depending on how many plans the solver has to try.',
       ],
     },
     {
@@ -88,7 +88,7 @@ export const SOLVER_LIMIT = 5000`,
         'Par has two parts, moves and seconds. The moves come from the dev solution, protected by the solver check. The seconds are computed. While running all the variations above, the verifier remembers every plan that cleared within Par moves, at a human pace and inside the declared windows. The fastest of those becomes the best known time. Par seconds is that time plus fifteen percent, rounded up to a tenth of a second. On 1-1 the best known clear is 244 ticks, so Par is 4.7 seconds. If a level file says anything else, the par check fails and prints the value it should be.',
         'Sometimes the search finds a faster answer than the designer did. In 1-7 Two Taps, tapping g1 at tick 30 and g2 at tick 52 clears in 380 ticks, while the dev solution takes 394. The script reports this as a warning. Par is already computed from the faster plan, so a player who finds it is rewarded rather than told they beat the designer by accident.',
         'For one-move levels there is an extra check, par1-slow. When Par is one move, the solver has nothing shorter to look for, so the question becomes whether Par time means anything. The verifier tries every single move and requires that at least one clear is slower than Par. On 1-1, 58 of 206 possible moves clear, and 49 of those are too slow for the time star. The level is easy to clear and harder to clear well, which is the intended shape for a first level.',
-        'gem-bypass handles the third star. If a level has gems, there must be a Par-move clear that misses at least one, so collecting the gem is a real choice. Levels without gems pass trivially.',
+        'gem-bypass handles the gem star. If a level has gems, there must be a Par-move clear that misses at least one, so collecting the gem is a real choice. Levels without gems pass trivially.',
       ],
     },
     {

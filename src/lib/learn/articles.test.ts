@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ARTICLES, articleBySlug } from './articles'
+import { PRESS } from '@/lib/spill/sim/spread'
+import { LIQ_MOM_MAX, M } from '@/lib/spill/sim/materials'
 
 const words = (a: (typeof ARTICLES)[number]) =>
   a.sections.flatMap((s) => [s.heading, ...s.paragraphs]).join(' ').split(/\s+/).filter(Boolean).length
@@ -64,5 +66,15 @@ describe('learn 기사', () => {
   it('articleBySlug는 없는 slug에 undefined', () => {
     expect(articleBySlug('nope')).toBeUndefined()
     expect(articleBySlug('materials-as-data')?.title).toBeTruthy()
+  })
+})
+
+// 공개 글 사실 점검(copy-audit-1217)에서 고친 숫자 중 코드 상수로 바로 대조되는 것 — 상수가 바뀌면 글도 같이 고쳐야 한다
+describe('장문 숫자 = 엔진 상수(copy-audit-1217)', () => {
+  const text = (slug: string) => JSON.stringify(articleBySlug(slug)?.sections ?? [])
+  const WORD = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+  it('물 장문: 압력 탐색은 목적 칸을 포함해 PRESS칸(같은 액체를 지나), 관성은 LIQ_MOM_MAX', () => {
+    expect(text('how-water-flows-in-spill')).toContain(`looks up to ${WORD[PRESS[M.water]]} cells along its row, past cells of that same liquid`)
+    expect(text('how-water-flows-in-spill')).toContain(`has its counter set to ${LIQ_MOM_MAX}`)
   })
 })

@@ -9,7 +9,7 @@ export const howWaterFlowsInSpill: Article = {
     'Measures how water in the puzzle simulator falls, spreads and stops: hole flow that grows with width but barely with depth, a pressure rule that collapses a water column in seconds, and the gentle staircase the surface settles into instead of a level floor.',
   cover: { src: '/learn/how-water-flows-in-spill/dam-break.svg', alt: 'Four frames of a water column collapsing across a dark floor in the Spill simulator', width: 676, height: 450 },
   published: '2026-12-03',
-  updated: '2026-12-03',
+  updated: '2026-12-17', // copy-audit-1217 사실 정정
   sections: [
     {
       heading: 'Two simulations, two kinds of water',
@@ -54,7 +54,7 @@ export const howWaterFlowsInSpill: Article = {
       heading: 'Pressure: why a column collapses',
       paragraphs: [
         'A cell buried inside a body of water is surrounded by more water. It cannot fall, and it cannot step sideways into another water cell. Without help, a tall column of water would only spread from its surface, and it would settle into a 45-degree heap that keeps creeping for a long time. Measurements from the original review put the front of such a heap at 16 to 22 cells per second, still sliding after twenty seconds.',
-        'The answer is a short pressure rule. If the cell directly above a liquid cell holds another liquid or a powder such as sand, it counts as pressed. A pressed cell that is blocked by the same liquid looks along its row, through up to eight cells of that liquid, for the first empty cell, and moves there. The effect is that a column empties its middle into the row ahead of it, which is roughly what pressure does in a real fluid.',
+        'The answer is a short pressure rule. If the cell directly above a liquid cell holds another liquid or a powder such as sand, it counts as pressed. A pressed cell that is blocked by the same liquid looks up to eight cells along its row, past cells of that same liquid, for the first empty cell, and moves there. The effect is that a column empties its middle into the row ahead of it, which is roughly what pressure does in a real fluid.',
         'The panels below show a 20 by 82 cell column released on a flat floor. Half a second in, the front is at column 73. At two seconds it is at 130, and by about six seconds it reaches the far wall. At the one-second mark the front is at column 115. On the same run with pressure transfer switched off, it is only at column 79 after one second, and thirty seconds in, 52 cells are still moving on every tick.',
       ],
       figures: [
@@ -72,7 +72,7 @@ export const howWaterFlowsInSpill: Article = {
       heading: 'Momentum runs out, and the floor is not level',
       paragraphs: [
         'Remembering a direction created its own problem. A lone droplet on a wide floor would slide back and forth forever, and Spill needs things to stop. Its failure check, the code that ends an unsuccessful run, declares a run stalled when fewer than 64 cells have moved and nothing has progressed for 90 ticks, and declares the sources stopped when the spouts are empty and nothing moves at all. Water that never settles would make both checks unreliable.',
-        'So momentum decays. A cell that falls, or is pressed from above, has its counter set to 40. Every spread pass without pressure takes one off, and a cell at zero does not move sideways. The surface layer of a puddle has nothing on top of it, so its cells coast for at most 40 passes and then stop where they are.',
+        'So momentum decays. A cell that drops by extra fall, or is pressed from above, has its counter set to 40. Every spread pass without pressure takes one off, and a cell at zero does not move sideways. The surface layer of a puddle has nothing on top of it, so its cells coast for at most 40 passes and then stop where they are.',
         'The result is visible if you measure the depth of the water across the floor after it settles. It is not flat. In the shipped simulation, the 1,640 cells from the column end up 18 cells deep at the left wall and 6 deep at the right, falling one cell every 12 or 13 columns. With pressure transfer off, the slope is steeper, 23 cells down to 3. Real water would be about 10.5 cells deep everywhere.',
       ],
       figures: [
@@ -88,7 +88,7 @@ export const howWaterFlowsInSpill: Article = {
     {
       heading: 'What this means when you play',
       paragraphs: [
-        'Water in Spill goes down first, then sideways, and never up. A related test makes the last part plain: in a U-shaped pipe with one arm full and the other empty, real water would rise in the empty arm until both surfaces matched. In Spill the full arm stays 120 cells higher indefinitely, because no rule moves liquid upward. Every channel puzzle relies on this: the escape route the water takes is always the lowest open one, and a pool only climbs when every lower exit is blocked. That is the whole idea of 2-5 Cold Plug, where you seal the floor hole with ice so the pool rises to the window above.',
+        'Water in Spill goes down first, then sideways, and never up on its own: it only rises when something heavier sinks beneath it. A U-shaped pipe would show the last part: with one arm full and the other empty, real water would rise in the empty arm until both surfaces matched. In Spill the full arm stays higher, because no rule pushes liquid upward by itself. Every channel puzzle relies on this: the escape route the water takes is always the lowest open one, and a pool only climbs when every lower exit is blocked. That is the whole idea of 2-5 Cold Plug, where you seal the floor hole with ice so the pool rises to the window above.',
         'The hole measurements give a practical rule too. If a pot fills too slowly, widen the opening rather than looking for a deeper source. And because the surface settles on a slight staircase, the far end of a long flat gutter gets less water than the near end. In 1-1 First Drop, where the column lands on a long shelf decides how much runs toward the pot, which is why its level note suggests shifting the cut one tile inward when the gem stays dry.',
         'You can try all of this in the levels themselves: 1-1 and 1-2 are pure flow, 2-5 is about the lowest exit, and 2-6 shows a one-tile drain filling a pot. Each has a written guide under its level page if you want the measured solutions.',
       ],
