@@ -40,7 +40,7 @@ import { ShellFooter } from '../shell/ShellFooter'
 import { PREVIEW_READ_ONLY, READ_ONLY_NOTE } from '../shell/ReadOnlyNote'
 import { isSandlabPick, SANDLAB_CREATOR } from '../gallery/picks'
 import { Rack } from './Rack'
-import { StartCard, StrataBand, TodayCard, WallPreview } from './HomeSections'
+import { ContinueRoom, StartCard, StrataBand, TodayCard, WallPreview } from './HomeSections'
 import { HomeAbout } from './HomeAbout'
 import {
   BRUSH_SIZES,
@@ -675,6 +675,8 @@ export function HomePour() {
             </div>
             <div className="sl-home-below">
               <TodayCard />
+              {/* #464: 레벨 기록 있는 기기만 마운트 뒤(SSR·첫 방문 0) */}
+              <ContinueRoom />
               <StrataBand />
               <WallPreview />
             </div>

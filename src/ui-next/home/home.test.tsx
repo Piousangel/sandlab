@@ -1,18 +1,24 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PRESETS } from '@/lib/sand/materials'
 import { sceneIdFromHash } from '@/lib/sand/urlState'
 import type { Stratum } from '@/lib/strata'
+import { LEVELS } from '@/lib/spill/levels'
+import { levelUnlocked, ordered } from '@/lib/spill/client/catalog'
+import { KEY_PREFIX } from '@/lib/spill/play/progress'
 import atlas from '../../../public/ui-next/posters/atlas.json'
 import { URL_BUDGET, encodeScene } from '@/lib/sand/urlState'
 import { PICKS, pickThumb } from '../gallery/picks'
 import { HomePour } from './HomePour'
-import { StartCard, TodayCard } from './HomeSections'
+import { ContinueCard, ContinueRoom, StartCard, TodayCard } from './HomeSections'
 import { TUBE_GLASS } from './Rack'
 import {
   BRUSH_SIZES,
+  CONTINUE_ALL_HREF,
   DEFAULT_BRUSH,
+  continueFrom,
+  continueTarget,
   DEMO_MS,
   FIRST_LEVEL_ID,
   HEADLINE,
@@ -293,5 +299,105 @@ describe('P11 재료·도크 툴바 키보드(로빙)', () => {
     expect(btns).toHaveLength(5)
     expect(btns.filter((b) => b.includes('tabindex="0"'))).toHaveLength(1)
     expect(btns[0]).toContain('tabindex="0"')
+  })
+})
+
+// ── #464(D-1217-01 리텐션 2순위) 홈 'Continue · 다음 방' ──
+// 다시 온 사람(레벨 기록 = 깬 판이 하나라도 있는 기기)만, 마운트 뒤 클라이언트에서만 링크 하나. 서버 HTML·첫 렌더 변화 0(sitemap lastmod #467·AdSense ⑥).
+// 다음 방 = ordered 순서의 첫 '열림(catalog.levelUnlocked)·미클리어' 판, 다 깼으면 /play. 저장 키(spill.v1.lvl.*)는 읽기만.
+describe('#464 홈 Continue · 다음 방', () => {
+  const LIST = ordered(LEVELS)
+  const nameOf = (id: string) => LIST.find((l) => l.id === id)!.name
+  const cleared = (...ids: string[]) => (id: string) => (ids.includes(id) ? 1 : 0)
+  const REC = (stars: number) => JSON.stringify({ v: 1, stars, best: null, clears: 1 })
+  /** 레벨 기록 저장소 가짜 — 읽기는 map, 쓰기(setItem·removeItem·clear)는 전부 writes로 센다 */
+  const fake = (map: Record<string, string>) => {
+    const writes = vi.fn()
+    return { writes, storage: { getItem: (k: string) => map[k] ?? null, setItem: writes, removeItem: writes, clear: writes, key: () => null, length: 0 } }
+  }
+  const anchors = (html: string) =>
+    [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map(([, attrs, inner]) => ({
+      href: /href="([^"]*)"/.exec(attrs)?.[1] ?? null,
+      cls: /class="([^"]*)"/.exec(attrs)?.[1] ?? '',
+      text: inner.replace(/<[^>]+>/g, ''),
+    }))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('no record -> no continue (DOM 변화 0)', () => {
+    const empty = fake({})
+    // 첫 단언 하나에 세 길을 묶는다 — 계산·저장소 읽기·서버/첫 렌더 중 어느 하나라도 기록 없이 그리면 여기서 빨강(오답 검사)
+    expect({
+      model: continueTarget(LEVELS, () => 0),
+      read: continueFrom(LEVELS, empty.storage),
+      ssr: renderToStaticMarkup(<ContinueRoom />),
+    }).toEqual({ model: null, read: null, ssr: '' })
+    // 저장소 막힘(null)·깨진 기록·별 0 기록도 '기록 없음'
+    expect(continueFrom(LEVELS, null)).toBeNull()
+    expect(continueFrom(LEVELS, fake({ [`${KEY_PREFIX}1-1`]: '{not json' }).storage)).toBeNull()
+    expect(continueFrom(LEVELS, fake({ [`${KEY_PREFIX}1-1`]: REC(0) }).storage)).toBeNull()
+    // 기록이 있어도 서버 HTML(SSR)·첫 렌더에는 없다 — 마운트 뒤에만 그린다(서버 `<main>` 해시 변화 0)
+    const withRec = fake({ [`${KEY_PREFIX}1-1`]: REC(1) })
+    vi.stubGlobal('localStorage', withRec.storage)
+    expect(renderToStaticMarkup(<ContinueRoom />)).toBe('')
+    const home = renderToStaticMarkup(<HomePour />)
+    vi.unstubAllGlobals()
+    expect(home).toBe(renderToStaticMarkup(<HomePour />))
+    expect(home).not.toContain('sl-cont')
+    expect(home).not.toContain('Continue')
+    expect(empty.writes).not.toHaveBeenCalled()
+    expect(withRec.writes).not.toHaveBeenCalled()
+  })
+
+  it('record -> one continue, href = first open uncleared', () => {
+    // 1-1만 깸 → 1-2
+    expect(continueTarget(LEVELS, cleared('1-1'))).toEqual({ href: '/play/1-2', label: `Continue · 1-2 ${nameOf('1-2')}` })
+    // 마지막으로 깬 판 다음이 아니라 순서상 첫 미클리어(1-3 건너뛰고 1-4를 깼어도 1-3)
+    expect(continueTarget(LEVELS, cleared('1-1', '1-2', '1-4'))?.href).toBe('/play/1-3')
+    // 데일리로 W2 판만 깬 기기(W1 0판) — 기록은 있다, 다음 방은 W1 첫 판
+    expect(continueTarget(LEVELS, cleared('2-2'))?.href).toBe('/play/1-1')
+    // W1을 다 깨면 W2 첫 판
+    const w1 = LIST.filter((l) => l.world === 1).map((l) => l.id)
+    expect(continueTarget(LEVELS, cleared(...w1))?.href).toBe('/play/2-1')
+    // 어떤 기록이든: 고른 판은 열림·미클리어이고, 그 앞 판은 전부 깼거나 잠김(levelUnlocked 그대로)
+    for (const ids of [['1-1'], ['1-1', '1-2', '1-4'], ['2-2'], w1, [...w1, '2-1', '2-3']]) {
+      const of = cleared(...ids)
+      const t = continueTarget(LEVELS, of)!
+      const id = t.href.replace('/play/', '')
+      expect(of(id), ids.join()).toBe(0)
+      expect(levelUnlocked(id, LEVELS, of), ids.join()).toBe(true)
+      for (const l of LIST.slice(0, LIST.findIndex((x) => x.id === id))) expect(of(l.id) > 0 || !levelUnlocked(l.id, LEVELS, of), l.id).toBe(true)
+    }
+    // 저장소 길: 1-1 기록(별 마스크 1) → 1-2, 쓰기 0
+    const f = fake({ [`${KEY_PREFIX}1-1`]: REC(1) })
+    expect(continueFrom(LEVELS, f.storage)).toEqual(continueTarget(LEVELS, cleared('1-1')))
+    expect(f.writes).not.toHaveBeenCalled()
+    // 그리는 모양: 링크 하나(보조 모양 — 주 CTA ember는 오늘 카드의 Solve today 하나), 글자 'Continue · <id> <name>'
+    const html = renderToStaticMarkup(<ContinueCard target={continueTarget(LEVELS, cleared('1-1'))!} />)
+    const links = anchors(html)
+    expect(links).toHaveLength(1)
+    expect(links[0].href).toBe('/play/1-2')
+    expect(links[0].text).toBe(`Continue · 1-2 ${nameOf('1-2')}`)
+    expect(links[0].cls.split(' ')).toEqual(expect.arrayContaining(['sl-cta', 'sl-cta-quiet']))
+  })
+
+  it('all cleared -> /play', () => {
+    const all = continueTarget(LEVELS, () => 1)
+    expect(all).toEqual({ href: CONTINUE_ALL_HREF, label: 'Continue · Puzzles' })
+    expect(CONTINUE_ALL_HREF).toBe('/play')
+    // 마지막 판 하나만 남으면 그 판(데일리로 빠지지 않는다)
+    const last = LIST[LIST.length - 1]
+    expect(continueTarget(LEVELS, (id) => (id === last.id ? 0 : 1))?.href).toBe(`/play/${last.id}`)
+    const links = anchors(renderToStaticMarkup(<ContinueCard target={all!} />))
+    expect(links.map((a) => a.href)).toEqual(['/play'])
+  })
+
+  it('storage write 0 — 어떤 기록 상태로 읽어도 setItem·removeItem·clear 0', () => {
+    const w1 = LIST.filter((l) => l.world === 1).map((l) => l.id)
+    const maps: Record<string, string>[] = [{}, { [`${KEY_PREFIX}1-1`]: REC(7) }, Object.fromEntries(LIST.map((l) => [KEY_PREFIX + l.id, REC(3)])), Object.fromEntries(w1.map((id) => [KEY_PREFIX + id, REC(1)]))]
+    for (const m of maps) {
+      const f = fake(m)
+      continueFrom(LEVELS, f.storage)
+      expect(f.writes).not.toHaveBeenCalled()
+    }
   })
 })
