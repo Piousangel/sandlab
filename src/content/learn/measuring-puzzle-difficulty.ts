@@ -7,7 +7,7 @@ export const measuringPuzzleDifficulty: Article = {
     'How Sandlab puts a number on puzzle difficulty: 1,000 random plans, a scripted player who knows the idea, and an exhaustive search one move short of Par.',
   summary:
     'Explains the numbers used to grade a puzzle level: the share of a thousand random plans that clear, the share of plans a player who knows the idea would try, an exhaustive search one move short of Par, decoys and solution clusters.',
-  cover: { src: '/learn/measuring-puzzle-difficulty/random-clear-rate.svg', alt: 'Bar chart of the random-plan clear rate for each of the seventeen Spill levels published as of 2 December 2026', width: 680, height: 436 },
+  cover: { src: '/learn/measuring-puzzle-difficulty/random-clear-rate.svg', alt: 'Bar chart of the random-plan clear rate for each of the seventeen Spill levels published as of 2 December 2026', width: 680, height: 536 },
   published: '2026-12-17',
   updated: '2026-12-17',
   sections: [
@@ -54,7 +54,7 @@ export const measuringPuzzleDifficulty: Article = {
           alt: 'Bar chart of random-plan clear rates for the 17 levels published as of 2 December, from 92.3 percent for 1-6 Displacement down to 0 percent for 2-2 Fuse, with seven levels at or under the dashed 5 percent mid-tier line.',
           caption: 'From the committed report src/lib/spill/levels/difficulty.json (measured 2026-12-02). Orange bars are at or under the 5 percent ceiling for the mid tier. In brackets: clears out of legal random plans.',
           width: 680,
-          height: 436,
+          height: 536,
         },
       ],
     },
