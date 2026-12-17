@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import sitemap from '@/app/sitemap'
 import { SITE } from '@/lib/site'
-import { HUB_MAIN_UPDATED, HUB_PATHS, hubLastmod } from './hub-lastmod'
+import { HUB_MAIN_UPDATED, HUB_PATHS, PRIVACY_MAIN_UPDATED, hubLastmod } from './hub-lastmod'
 import { PLAY_TEMPLATE_UPDATED } from './play-lastmod'
 
 const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10)
@@ -19,9 +19,9 @@ describe('허브 lastmod — 근거 있는 날짜만', () => {
     for (const p of HUB_PATHS) expect(p in HUB_MAIN_UPDATED, p).toBe(true)
   })
 
-  it('날짜가 있으면 근거 커밋(7자 이상 SHA)·PR이 붙고, 유효한 KST 날짜이며 미래가 아니다', () => {
-    for (const p of HUB_PATHS) {
-      const e = HUB_MAIN_UPDATED[p]
+  it('날짜가 있으면 근거 커밋(7자 이상 SHA)·PR이 붙고, 유효한 KST 날짜이며 미래가 아니다(/privacy 표 포함, #477)', () => {
+    for (const p of [...HUB_PATHS, '/privacy' as const]) {
+      const e = p === '/privacy' ? PRIVACY_MAIN_UPDATED : HUB_MAIN_UPDATED[p]
       if (!e) continue
       expect(e.date, p).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       expect(Number.isNaN(Date.parse(e.date)), p).toBe(false)

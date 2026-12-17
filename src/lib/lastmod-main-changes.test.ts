@@ -50,6 +50,8 @@ const OBSERVED: ReadonlyArray<{ date: string; changed: readonly string[]; create
     ],
     created: [],
   },
+  // #478(#477, 12-17 머지 전제): /privacy 전송·저장 목록 정정 + /daily 클리어·방문자 수 문장. pr4-gate --main-only(main 224a6f5 → 5c96dba) changed 2 · added 0 · removed 0
+  { date: '2026-12-17', changed: ['/daily', '/privacy'], created: [] },
 ]
 
 // 12-09 run ~ 12-17 run 내내(+ #245 로컬 빌드) `<main>` 바뀜 0 — 이 URL들의 날짜를 올리면 신선도 조작이다(lastmod가 있으면 12-14보다 앞이어야 한다)
