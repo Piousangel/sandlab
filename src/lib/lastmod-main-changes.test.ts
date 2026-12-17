@@ -8,8 +8,8 @@ import { ARTICLES } from '@/lib/learn/articles'
 import { LEVELS } from '@/lib/spill/levels'
 import { ordered } from '@/lib/spill/client/catalog'
 import { hubLastmod } from './hub-lastmod'
-import { LEVEL_RELEASED, guideLastmod, playLastmod, type LevelRelease } from './play-lastmod'
-import { articleLastmod, learnListUpdated } from './learn-lastmod'
+import { GUIDE_PAGE_UPDATED, LEVEL_RELEASED, guideLastmod, playLastmod, type LevelRelease } from './play-lastmod'
+import { LEARN_LIST_EDITED, articleLastmod, learnListUpdated } from './learn-lastmod'
 
 const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10)
 const lastmods = () => new Map(sitemap().map((e) => [e.url.slice(SITE.length) || '/', e.lastModified === undefined ? undefined : String(e.lastModified)]))
@@ -27,9 +27,20 @@ const OBSERVED: ReadonlyArray<{ date: string; changed: readonly string[]; create
     ],
     created: ['/play/2-8', '/play/2-8/guide', '/play/2-9', '/play/2-9/guide', '/learn/acid-versus-stone'],
   },
+  // #245(9225894, 12-17 10:06 KST 머지): 로컬 build:prod `<main>` 해시 vs 12-17 07:41 라이브 run 49923222901 — 다른 URL은 이 11개뿐
+  {
+    date: '2026-12-17',
+    changed: [
+      '/learn',
+      '/learn/acid-versus-stone', '/learn/history-of-falling-sand-games', '/learn/how-sand-piles-in-spill',
+      '/learn/how-spill-puzzles-are-checked', '/learn/how-water-flows-in-spill', '/learn/ice-steam-and-lava',
+      '/learn/margolus-falling-sand', '/learn/materials-as-data', '/learn/spill-reaction-rules',
+    ],
+    created: ['/learn/measuring-puzzle-difficulty'],
+  },
 ]
 
-// 12-09 run ~ 12-17 run 내내 `<main>` 바뀜 0 — 이 URL들의 날짜를 올리면 신선도 조작이다(lastmod가 있으면 12-14보다 앞이어야 한다)
+// 12-09 run ~ 12-17 run 내내(+ #245 로컬 빌드) `<main>` 바뀜 0 — 이 URL들의 날짜를 올리면 신선도 조작이다(lastmod가 있으면 12-14보다 앞이어야 한다)
 const OLD_LEVELS = ['1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8', '1-9', '1-10', '2-1']
 const UNCHANGED_SINCE_1209 = [
   '/gallery',
@@ -71,14 +82,18 @@ describe('관측된 `<main>` 변경 → sitemap lastmod', () => {
 describe('레벨 공개 → 새 판·앞 판 화면·공략·/play 허브', () => {
   const ids = ordered(LEVELS).map((l) => l.id)
 
-  it('LEVEL_RELEASED는 있는 판 id만, 유효한 KST 날짜(미래 아님)·PR 번호', () => {
-    for (const [id, r] of Object.entries(LEVEL_RELEASED)) {
+  it('LEVEL_RELEASED·GUIDE_PAGE_UPDATED는 있는 판 id만, 유효한 KST 날짜(미래 아님)·PR 번호', () => {
+    const dates: [string, string][] = [
+      ...Object.entries(LEVEL_RELEASED).map(([id, r]): [string, string] => [id, r.date]),
+      ...Object.entries(GUIDE_PAGE_UPDATED),
+    ]
+    for (const [id, d] of dates) {
       expect(ids, id).toContain(id)
-      expect(r.date, id).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-      expect(Number.isNaN(Date.parse(r.date)), id).toBe(false)
-      expect(r.date <= kstToday(), `${id} 미래 날짜 ${r.date}`).toBe(true)
-      expect(r.pr, id).toMatch(/^#\d+$/)
+      expect(d, id).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(Number.isNaN(Date.parse(d)), id).toBe(false)
+      expect(d <= kstToday(), `${id} 미래 날짜 ${d}`).toBe(true)
     }
+    for (const [id, r] of Object.entries(LEVEL_RELEASED)) expect(r.pr, id).toMatch(/^#\d+$/)
   })
 
   it('첫 공개일 행 뒤의 판은 모두 공개일이 있다 — 레벨 공개 PR이 한 줄을 빠뜨리면 빨강', () => {
@@ -93,13 +108,14 @@ describe('레벨 공개 → 새 판·앞 판 화면·공략·/play 허브', () =
     expect((hubLastmod('/play') ?? '') >= newest, `/play ${hubLastmod('/play')} < ${newest}`).toBe(true)
   })
 
-  it('공개일 하나가 새 판 화면·공략과 앞 판 화면·공략(다음 판 링크)만 올린다', () => {
+  it('공개일 하나가 새 판 화면·공략, 앞 판 화면·공략(다음 판 링크), 뒤 판 공략(prev 링크)만 올린다', () => {
     const t: Record<string, LevelRelease> = { '2-5': { date: '2026-12-16', pr: '#1' } }
     expect(playLastmod('2-5', t)).toBe('2026-12-16')
     expect(guideLastmod('2-5', t)).toBe('2026-12-16')
     expect(playLastmod('2-4', t)).toBe('2026-12-16') // 앞 판 화면의 다음 판 링크
     expect(guideLastmod('2-4', t)).toBe('2026-12-16') // 앞 판 공략의 next 링크
-    expect(guideLastmod('2-6', t)).toBe(guideLastmod('2-6', {})) // 뒤 판 공략의 prev 판은 원래 있던 판 — 그대로
+    expect(guideLastmod('2-6', t)).toBe('2026-12-16') // 순서 중간에 넣은 판 → 뒤 판 공략의 prev 링크
+    expect(playLastmod('2-6', t)).toBe(playLastmod('2-6', {})) // 레벨 화면에는 앞 판 링크가 없다
     expect(playLastmod('2-3', t)).toBe(playLastmod('2-3', {}))
     expect(guideLastmod('2-3', t)).toBe(guideLastmod('2-3', {}))
     expect(guideLastmod('no-such-level', t)).toBeUndefined()
@@ -115,8 +131,9 @@ describe('장문 공개 → 모든 장문(다른 글 목록)·/learn 허브', ()
     }
   })
 
-  it('/learn 허브 ≥ 모든 장문 published — 장문 공개 PR이 hub-lastmod.ts /learn을 빠뜨리면 빨강', () => {
-    expect((hubLastmod('/learn') ?? '') >= learnListUpdated(), `/learn ${hubLastmod('/learn')} < ${learnListUpdated()}`).toBe(true)
+  it('/learn 허브 ≥ 모든 장문 published·updated(목록에 글마다 updated가 찍힌다) — 장문 공개·수정 PR이 hub-lastmod.ts /learn을 빠뜨리면 빨강', () => {
+    const newest = ARTICLES.reduce((d, a) => [a.published, a.updated, d].reduce((x, y) => (y > x ? y : x)), learnListUpdated())
+    expect((hubLastmod('/learn') ?? '') >= newest, `/learn ${hubLastmod('/learn')} < ${newest}`).toBe(true)
   })
 
   it('새 글 하나가 목록 날짜를 그 글 published로 올리고, 그보다 늦은 updated는 그대로 둔다', () => {
@@ -124,5 +141,12 @@ describe('장문 공개 → 모든 장문(다른 글 목록)·/learn 허브', ()
     expect(learnListUpdated(all)).toBe('2026-12-17')
     expect(articleLastmod({ updated: '2026-12-04' }, all)).toBe('2026-12-17')
     expect(articleLastmod({ updated: '2026-12-20' }, all)).toBe('2026-12-20')
+    // 기존 글 제목·순서만 바뀐 날(LEARN_LIST_EDITED)도 목록 날짜다
+    expect(learnListUpdated(all, '2026-12-21')).toBe('2026-12-21')
+    // 표 값은 비었거나 유효한 KST 날짜(미래 아님)
+    if (LEARN_LIST_EDITED !== null) {
+      expect(LEARN_LIST_EDITED).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(LEARN_LIST_EDITED <= kstToday()).toBe(true)
+    }
   })
 })

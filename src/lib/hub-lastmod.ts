@@ -9,9 +9,10 @@
  * commit 칸은 그 PR 브랜치의 마지막 커밋 SHA(7자)를 적는다 — squash SHA는 머지 뒤에야 생긴다. 다음 실측 PR이 main SHA로 바로잡는다.
  *  - /learn: **장문 공개 PR**(새 글 = /learn 목록에 한 칸). 새 글 published·updated도 머지일로 적는다(D-1209-13).
  *    다른 글들의 lastmod는 src/lib/learn-lastmod.ts가 최신 published로 따라 올린다(글마다 손댈 것 없음).
+ *    /learn 목록에는 글마다 updated 날짜·읽는 시간·설명이 찍힌다 → **기존 글을 고쳐 updated를 올리는 PR도** '/learn'을 머지일로.
  *  - /play: **레벨 공개 PR(2-10·2-11 …)**(목록에 새 칸) — src/lib/play-lastmod.ts LEVEL_RELEASED 한 줄과 함께. #212·#228처럼 목록 문장·칸을 바꾸는 PR도.
  *  - /·/daily·/gallery: 홈·데일리·갤러리 서버 `<main>` 문장·구성을 바꾸는 PR(예: 12-14 #423·#429·#315).
- * 빠뜨림 막이: lastmod-main-changes.test.ts가 '/learn 허브 ≥ 모든 장문 published', '/play 허브 ≥ 모든 LEVEL_RELEASED'를 본다.
+ * 빠뜨림 막이: lastmod-main-changes.test.ts가 '/learn 허브 ≥ 모든 장문 published·updated', '/play 허브 ≥ 모든 LEVEL_RELEASED'를 본다.
  * 머지 전 확인: `node scripts/qa/pr4-gate/gate.mjs --a <main 빌드 out> --b out`의 changed 목록에 허브가 있으면 여기 날짜도 바뀌어야 한다.
  */
 
@@ -34,6 +35,8 @@ export interface HubEvidence {
  *    (12-13 22:05 배포 aea7c8f는 DECISIONS.md만). 그 뒤 12-17 run까지 바뀜 0. 커밋은 그날 그 허브의 서버 `<main>` 입력을 마지막으로 바꾼 머지:
  *    / ·/daily = #315 2eeec03(오늘 카드·DAILY_LEDE, 커밋 본문 '<main> 변경 URL은 / · /daily'), /play = #445 a4c82c6(2-9 칸), /learn = #244 7d5e055(새 글 칸).
  *  - /gallery: 14 run 내내 바뀜 0 → 12-03 그대로.
+ *  - /learn 12-17: #245(9225894, 10:06 KST 머지)가 새 글 칸을 더했다. 로컬 build:prod `<main>` 해시를 12-17 07:41 라이브 run 49923222901과 비교해
+ *    /learn·장문 9편이 바뀌고 새 글 1편이 생긴 것 말고는 71 URL이 같음을 확인했다(#371 PR 본문).
  * /play 허브는 /play/<id>(src/lib/play-lastmod.ts)와 다른 쪽이다 — #256(12-09)은 레벨 화면만 바꿨다.
  */
 export const HUB_MAIN_UPDATED: Readonly<Record<HubPath, HubEvidence | null>> = {
@@ -41,7 +44,7 @@ export const HUB_MAIN_UPDATED: Readonly<Record<HubPath, HubEvidence | null>> = {
   '/gallery': { date: '2026-12-03', commit: '3684557', pr: '#237' },
   '/daily': { date: '2026-12-14', commit: '2eeec03', pr: '#315' },
   '/play': { date: '2026-12-14', commit: 'a4c82c6', pr: '#445' },
-  '/learn': { date: '2026-12-14', commit: '7d5e055', pr: '#244' },
+  '/learn': { date: '2026-12-17', commit: '9225894', pr: '#245' },
 }
 
 /** 허브의 lastmod(YYYY-MM-DD) — 증명 못 했으면 undefined(sitemap에 lastmod를 쓰지 않는다) */
