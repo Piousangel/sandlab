@@ -50,7 +50,7 @@ const OBSERVED: ReadonlyArray<{ date: string; changed: readonly string[]; create
     ],
     created: [],
   },
-  // #478(#477, 12-17 머지 전제): /privacy 전송·저장 목록 정정 + /daily 클리어·방문자 수 문장. pr4-gate --main-only(main 224a6f5 → 5c96dba) changed 2 · added 0 · removed 0
+  // #479(#477, 12-17 머지 전제): /privacy 전송·저장 목록 정정 + /daily 클리어·방문자 수 문장. pr4-gate --main-only(main 224a6f5 → 5c96dba) changed 2 · added 0 · removed 0
   { date: '2026-12-17', changed: ['/daily', '/privacy'], created: [] },
 ]
 
