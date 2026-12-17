@@ -39,7 +39,7 @@ export const howSpillPuzzlesAreChecked: Article = {
           caption:
             'Check names and thresholds are imported from src/lib/spill/verify/verify.ts when the figure is drawn. A single failing check fails the build.',
           width: 640,
-          height: 530,
+          height: 756,
         },
       ],
       code: `export const CHECK_IDS = [
@@ -78,7 +78,7 @@ export const SOLVER_LIMIT = 5000`,
           caption:
             'Thresholds from verify.ts: 60 percent of legal one-tile shifts, every tick within ±10, a continuous window of at least 42 ticks inside a ±90 scan, and taps delayed by 45 ticks. Not drawn from any real level.',
           width: 640,
-          height: 318,
+          height: 642,
         },
       ],
     },

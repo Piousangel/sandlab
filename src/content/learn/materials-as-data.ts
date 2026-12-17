@@ -47,7 +47,7 @@ export const materialsAsData: Article = {
           caption:
             'Values read from packMaterials(PRESETS). Packed = movement + density × 10 + lifetime × 100; chanceQ = chance × 65535, so 0.9 becomes 58982 and 0.7 becomes 45875.',
           width: 640,
-          height: 426,
+          height: 636,
         },
       ],
       code: `fn packedOf(mat : u32) -> u32 { return u32(props[mat * 2u].w); }
@@ -87,7 +87,7 @@ fn lifespanOf(mat : u32) -> u32 { return packedOf(mat) / 100u; }`,
           caption:
             'Every reaction in PRESETS, in table order, with the partner material and its chance per check. 25 of 76 slots are used; acid and lava are at the four-slot ceiling.',
           width: 640,
-          height: 514,
+          height: 606,
         },
       ],
     },

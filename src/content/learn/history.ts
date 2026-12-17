@@ -76,7 +76,7 @@ export const history: Article = {
           caption:
             'Schematic only. Left: a classic CPU loop, where each cell sees the moves made before it. Middle: Noita\'s four checkered passes over 64 × 64 chunks. Right: Sandlab\'s Margolus blocks, whose grid alternates between two positions.',
           width: 640,
-          height: 344,
+          height: 452,
         },
       ],
     },

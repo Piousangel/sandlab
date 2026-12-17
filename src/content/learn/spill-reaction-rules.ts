@@ -7,7 +7,7 @@ export const spillReactionRules: Article = {
     'The whole chemistry of Sandlab\'s puzzle mode is 15 rules and a burn timer. What each one does, why the numbers are what they are, and measured burn times.',
   summary:
     'Reads the fifteen reaction rules of the puzzle simulator one by one, explains why each chance has the value it does, and times how long one spark takes to open a plank or wood plug and how fast a fuse burns.',
-  cover: { src: '/learn/spill-reaction-rules/reaction-table.svg', alt: 'Grid of the fifteen Spill reactions with the chance of each one', width: 782, height: 304 },
+  cover: { src: '/learn/spill-reaction-rules/reaction-table.svg', alt: 'Grid of the fifteen Spill reactions with the chance of each one', width: 782, height: 715 },
   published: '2026-12-03',
   updated: '2026-12-03',
   sections: [
@@ -31,7 +31,7 @@ export const spillReactionRules: Article = {
           caption:
             'Drawn directly from the RULES array. Fire and lava do not turn wood, plank or fuse into anything at once; they start a burn timer, explained below.',
           width: 782,
-          height: 304,
+          height: 715,
         },
       ],
     },
