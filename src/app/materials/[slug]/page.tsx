@@ -9,6 +9,9 @@ import { seoMetadata } from '@/lib/seo-meta'
 import { PRESETS } from '@/lib/sand/materials'
 // 리디자인 P10: 새 셸(프리뷰)은 Bone 재료 화면(MaterialPage), classic(prod)은 null → 아래 지금 화면 그대로
 import { MaterialPage } from '@ui-shell'
+import { puzzlesWith } from '@/lib/guide/material-puzzles'
+import MaterialPuzzles from './MaterialPuzzles'
+import { insertAfterMain } from './afterMain'
 
 export const dynamicParams = false
 
@@ -50,6 +53,8 @@ export default async function Page({ params }: Props) {
   const { causes, undergoes } = reactionsOf(slug)
   const lower = m.name.toLowerCase()
   const crumbsLd = breadcrumbs(SITE, [{ name: 'Materials', path: '/materials' }, { name: m.name, path: `/materials/${slug}` }])
+  // #483: 그 재료를 쓰는 공개 퍼즐 줄 — `</main>` 뒤 형제 aside(`<main>` 글자 0 변경). 쓰는 판이 없으면 null
+  const puzzles = <MaterialPuzzles material={lower} puzzles={puzzlesWith(slug)} />
   if (MaterialPage) {
     // 이전/다음 = 전용 페이지가 있는 재료끼리, 재료 표(PRESETS) 순서
     const order = PRESETS.filter((p) => pageSlugs.has(p.slug))
@@ -57,7 +62,7 @@ export default async function Page({ params }: Props) {
     const link = (p: (typeof order)[number] | undefined) => (p ? { href: `/materials/${p.slug}`, label: p.name } : null)
     const rows = (list: ReactionLine[]) =>
       list.map((r) => ({ text: r.text, chance: chanceLabel(r.chance), percent: Math.round(r.chance * 100), partner: r.partner, href: hrefOf(r.partner) }))
-    return (
+    return insertAfterMain(
       <MaterialPage
         material={{ slug: m.slug, name: m.name, color: m.color }}
         summary={copy.summary}
@@ -81,7 +86,8 @@ export default async function Page({ params }: Props) {
         next={link(order[i + 1])}
       >
         <JsonLd data={crumbsLd} />
-      </MaterialPage>
+      </MaterialPage>,
+      puzzles,
     )
   }
   const row = (r: ReactionLine) => (
@@ -95,7 +101,7 @@ export default async function Page({ params }: Props) {
       </Link>
     </li>
   )
-  return (
+  return insertAfterMain(
     <ContentShell>
       <JsonLd data={crumbsLd} />
       <p style={{ margin: '0 0 8px', fontSize: 14 }}>
@@ -166,6 +172,7 @@ export default async function Page({ params }: Props) {
           Try {lower} in the sandbox
         </a>
       </p>
-    </ContentShell>
+    </ContentShell>,
+    puzzles,
   )
 }
