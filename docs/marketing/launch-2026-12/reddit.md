@@ -74,13 +74,13 @@
 - 제목: `Sandlab – falling-sand physics puzzles: make one cut, then the water and sand decide`
 - 첫 댓글:
 
-> Made this. Each level is a small falling-sand simulation: you get a tool like Dig and a few moves, then press Run and the water, sand or lava does the rest. 17 levels plus a daily puzzle that is the same for everyone on a given day (UTC). Runs on the CPU, so it works on phones; no signup.
+> Made this. Each level is a small falling-sand simulation: you get a tool like Dig and a few moves, then press Run and the water, sand or lava does the rest. 19 levels plus a daily puzzle that is the same for everyone on a given day (UTC). Runs on the CPU, so it works on phones; no signup.
 >
 > There's also a free sandbox with 18 materials (lava + water makes stone and steam, acid eats metal), but that part needs a browser with WebGPU: https://sandlab.app/?ref=reddit
 >
 > Feedback on the first two levels is especially useful — whether it's clear what to do without reading anything.
 
-한국어 요약: 플레이어용으로 퍼즐을 앞세웠다. 도구 하나와 수 제한, Run, 17판, 데일리(UTC 기준 모두 같은 판), 폰 가능을 쓰고, 샌드박스는 WebGPU가 필요하다고 밝혔다. 근거 F11·F14·F15·F16·F17·F19·F21.
+한국어 요약: 플레이어용으로 퍼즐을 앞세웠다. 도구 하나와 수 제한, Run, 19판, 데일리(UTC 기준 모두 같은 판), 폰 가능을 쓰고, 샌드박스는 WebGPU가 필요하다고 밝혔다. 근거 F11·F14·F15·F16·F17·F19·F21.
 
 ---
 

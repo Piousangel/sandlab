@@ -35,19 +35,18 @@ main 머지마다 배포된다(`deploy.yml:5-8`). 그래서 HN 앞뒤로 무엇�
 
 | KST | 무엇 | 그동안 머지 |
 |---|---|---|
-| 12-19 09:00~15:00 | `PREVIEW_LOCK=<출시 후보 SHA>` PR 머지 → 2-8 배치 측정 시작 | 평소대로 |
-| 잠금 ~12-22 15:00(≤72h) | 오너 배치 슬롯은 12-21 12:00까지 | 세 경로(`src/lib/spill`·`src/ui-next`·`src/components`) 0. 잠금 중 세 경로 핫픽스 = 출시 검사 실패(`scripts/checks/pr-guard.mjs:294`) → 아래 '안 되면' |
-| 12-22 09:00~15:00 | #218 칸(오너 12-22 버튼 뒤 머지) | #218 |
-| **12-22 15:00** | **컷.** main `PREVIEW_LOCK=1`. 안 되면(#218 미완·무응답, 잠금 중 핫픽스가 필요) 미리 리뷰해 둔 LOCK=1 PR을 머지하고(핫픽스는 그 뒤) 2-8은 다음 배치 | LOCK=1 PR |
+| 12-21 | 2-10(#439) 레벨 PR 머지 날(D-1214-01, 그날 09시에 PR을 연다). 머지되면 공개 판 19 → 20 | 평소대로 |
+| 12-22 00:00~12-23 12:00 | 레벨 머지 0(D-1214-01) | 레벨 외 평소대로(15:00까지) |
+| 12-22 15:00 | 동결 시작. ~~2-8 배치·`PREVIEW_LOCK` 컷~~은 없어졌다 — 2-8·2-9는 12-14에 먼저 공개됐다(D-1213-02) | — |
 | 12-22 15:00~12-23 12:00 | **동결.** Show HN 22:30이 이 안에 있다 | revert·단일 원인 핫픽스·문서만. CF 롤백 뒤에는 revert 전 머지 0 |
 | 12-22 15:30 | 사실표 고정 칸(아래) | 다르면 문서 PR 1건 |
 | 12-23 12:00~ | D-1211-02 '12-22 뒤' 대기열을 연다 | 평소대로 |
 
 ### 사실표 고정 칸 (12-22 15:30, 15:00 머지의 deploy가 끝난 뒤)
 - 먼저 `gh run list -R Piousangel/sandlab --workflow deploy.yml -L 1`이 success인지 본다.
-- F17(공개 판 수) = 라이브 `/play` 판 링크 수: `curl -sL "https://sandlab.app/play?ref=qa" | grep -oE 'href="/play/[0-9]+-[0-9]+/?"' | sort -u | wc -l` (12-13: 17)
-- F19·faq 7(데일리 풀 길이) = 그날 main의 `src/lib/spill/client/daily.ts` 풀: `git fetch -q origin main && git show origin/main:src/lib/spill/client/daily.ts | grep -E "^export const DAILY_POOL_[A-Z0-9]+ = \[" | grep -oE "'[0-9]+-[0-9]+'" | sort -u | wc -l` (12-13: 9, #421이 들어가면 16)
-- 다르면 그 자리에서 문서 PR 1건(동결 창 허용): facts.md F17·F19, faq 7, 초안의 같은 숫자. 고칠 곳 찾기: `grep -rnE '17 (puzzle )?levels|17판|9판|9 (first-world )?levels' docs/marketing/launch-2026-12 --exclude=APPROVAL.md`
+- F17(공개 판 수) = 라이브 `/play` 판 링크 수: `curl -sL "https://sandlab.app/play?ref=qa" | grep -oE 'href="/play/[0-9]+-[0-9]+/?"' | sort -u | wc -l` (12-13: 17 · 12-17 main: 19, 2-10 머지 뒤 20)
+- F19·faq 7(데일리 풀 길이) = 그날 main의 `src/lib/spill/client/daily.ts` 풀: `git fetch -q origin main && git show origin/main:src/lib/spill/client/daily.ts | grep -E "^export const DAILY_POOL_[A-Z0-9]+ = \[" | grep -oE "'[0-9]+-[0-9]+'" | sort -u | wc -l` (12-13: 9 · 12-17 main: 16 — `DAILY_POOL_V2`, 12-20 UTC부터)
+- 다르면 그 자리에서 문서 PR 1건(동결 창 허용): facts.md F17·F19, faq 7, 초안의 같은 숫자. 고칠 곳 찾기: `grep -rnE '1[0-9] (puzzle )?levels|1[0-9]판|2[0-9]판|16판|16 levels' docs/marketing/launch-2026-12 --exclude=APPROVAL.md`
 
 ## 게시 뒤 2시간 응대 요령
 1. 게시 후 5분 안에 첫 댓글을 단다. **HN은 글·답글 모두 오너가 직접 쓴다**(AI 글 금지 규칙). [faq.md](faq.md)는 사실 확인용 메모다.
