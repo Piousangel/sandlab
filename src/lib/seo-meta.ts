@@ -6,7 +6,8 @@ import { CONTACT_EMAIL, SITE, shareMeta } from '@/lib/site'
  * 왜 따로 두나: 쪽의 h1·`<main>` 본문·JSON-LD는 지금 문자열(공략 제목, 글 제목, 재료 요약)을 그대로 쓴다.
  * 그 문자열을 고치면 `<main>` 해시가 바뀌어 AdSense T가 다시 시작된다(D-1204-02). 그래서 `<title>`·description·og만 여기서 바꾼다.
  * q = 겨냥한 검색어(자동완성·비슷한 사이트 제목으로 고른 것, PR #409 표). 내부 이름 'Spill'은 검색 수요가 없어 쓰지 않는다.
- * 표에 없는 새 레벨·공략·글·재료는 페이지가 넘긴 fallback(데이터 제목)을 쓴다 — 새 쪽을 낼 때 한 줄 추가하면 된다.
+ * 표에 없는 쪽은 페이지가 넘긴 fallback(데이터 제목)을 쓰지만, sitemap의 쪽은 모두 행이 있어야 한다(seo-meta.test.ts 빠짐 검사, #480).
+ * 새 판·공략·글을 내는 PR이 여기 행과 OG 카드(scripts/og/cards.mts → src/lib/og-cards.json)를 같이 넣는다.
  * 길이: title 30~60자, description 70~160자(seo-meta.test.ts).
  */
 export type Seo = { title: string; description: string; q?: string }
@@ -122,6 +123,17 @@ export const SEO: Readonly<Record<string, Seo>> = {
     title: 'Dry Well (2-7): melt stone before water cancels acid',
     description: 'Acid and water cancel each other out in a puff of steam. In level 2-7 you must strike the stone where the water arrives last, or your one drop is wasted.',
   },
+  // 2-8·2-9(#480): 판에 이미 보이는 이름·목표·Par만 쓴다 — 장치·지형·풀이는 넣지 않는다
+  '/play/2-8': {
+    q: 'logic water puzzle game',
+    title: 'Rain Check (2-8): a two-move water puzzle' + T,
+    description: 'Level 2-8 Rain Check asks for 250 cells of water in the pot and not one drop in the skull pot. Par is two moves in 12.9 seconds. Free to play, no download.',
+  },
+  '/play/2-9': {
+    q: 'water puzzle game two moves',
+    title: 'Low Door (2-9): fill the pot, keep the skull pot dry',
+    description: 'In level 2-9 Low Door the pot needs 250 cells of water while the skull pot must stay dry. Plan two moves, press Run and try to match par: 12.7 seconds.',
+  },
 
   // 공략 — '<이름> <id> walkthrough/solution'(자동완성 'sand puzzle game walkthrough'·'level N walkthrough' 꼴)
   '/play/1-1/guide': {
@@ -209,6 +221,17 @@ export const SEO: Readonly<Record<string, Seo>> = {
     title: 'Dry Well 2-7 solution: open the hole water reaches last',
     description: 'Dry Well 2-7 walkthrough: water turns acid into steam, so skip the five holes under the faucet and melt the lone plug at the far end of the tunnel.',
   },
+  // 2-8·2-9 공략(#480): 검색 결과에 답이 보이지 않게 쪽의 짜임(힌트 → 답)만 쓴다
+  '/play/2-8/guide': {
+    q: 'Rain Check 2-8 walkthrough',
+    title: 'Rain Check 2-8 walkthrough: hints, then the answer' + T,
+    description: 'Stuck on 2-8 Rain Check? This walkthrough starts with hints that open one at a time, so you can stop before the answer. Then the two-move solution for par.',
+  },
+  '/play/2-9/guide': {
+    q: 'Low Door 2-9 solution',
+    title: 'Low Door 2-9 solution: hints first, full answer after',
+    description: 'How to clear 2-9 Low Door: open one hint at a time if a nudge is enough, or read on for the full answer and the way to reach par in 12.7 seconds.',
+  },
 
   // learn
   '/learn': {
@@ -255,6 +278,16 @@ export const SEO: Readonly<Record<string, Seo>> = {
     q: 'what happens when lava touches water · lava and water make stone',
     title: 'Lava meets water: phase changes in a falling sand game',
     description: 'What happens when lava touches water in a simulation with no temperature: ice, steam and stone come from contact rules and timers. Measured crusts and melts.',
+  },
+  '/learn/acid-versus-stone': {
+    q: 'acid dissolve stone simulation · cellular automaton randomness',
+    title: 'Acid versus stone: how much rock one drop of acid eats',
+    description: 'Each acid cell eats about four stone cells before it is used up. Why that average decides whether one drop bores through a slab, measured over 32 random seeds.',
+  },
+  '/learn/measuring-puzzle-difficulty': {
+    q: 'how to measure puzzle difficulty · puzzle difficulty rating',
+    title: 'How to measure puzzle difficulty: random plans to Par−1',
+    description: 'How Sandlab puts a number on puzzle difficulty: 1,000 random plans, a scripted player who knows the idea, and an exhaustive search one move short of Par.',
   },
 
   // 재료 — 원소마다 실제로 치는 질문(자동완성 'does acid dissolve stone'·'oil floats on water'·'lava and water make stone' 등)
