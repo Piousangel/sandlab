@@ -481,15 +481,16 @@ export function Frame(p: SpillFrameProps) {
             // 헤더 칩(#288, D-1209-04): 이름 없는 칩(390과 같은 규칙 — 목표 1개면 이름, 피할 칩은 늘 이름) — 별 묶음은 진행 줄 오른쪽으로(아래).
             // 900~1300폭에서 이름 칩 + 별이 제목·소리·메뉴를 덮었다(900 1-3 제목 108px, 별이 메뉴 44px — 클릭 가로챔)
             <div className="sl-sp-strip">
-              <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} nameBad avoid live={ready} />
+              <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} nameBad avoid />
               {starsAt === 'hdr' && <StarConds conds={conds} hidden={p.toolsHidden} />}
             </div>
           )}
         </SpillHeader>
         {!desk && (
           <div className="sl-sp-strip" style={{ height: d.strip }}>
-            {/* 피할 칩 이름(PR4 #316 — hud-text 390 Retry 뒤·Run 틱 '피할 것'): 칩이 2개 이하(1-5·2-5 등)일 때만 'Skull pot' 글자를 둔다.
-                3개 이상(1-8)은 이름을 넣으면 마지막 수량 칩이 가로 스크롤 밖으로 밀린다 — 그 판은 준비 판 L1 문장이 피할 것을 말한다 */}
+            {/* 피할 칩 이름(PR4 #316 — hud-text 390 Retry 뒤·Run 틱 '피할 것'): 칩이 2개 이하(1-5·2-5 등)일 때만 'Avoid skull pot' 글자를 둔다.
+                3개 이상(1-8)은 이름을 넣으면 마지막 수량 칩이 가로 스크롤 밖으로 밀린다 — 그 판은 준비 판 L1 문장이 피할 것을 말한다.
+                live: 서버 그림은 이 띠(390 배치)라 마운트 전엔 속성으로만 그린다(서버 `<main>` 글자 diff 0). 데스크톱 헤더 칩은 서버 그림에 없어 그대로 */}
             <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} nameBad={p.goals.length + (p.gems.total > 0 ? 1 : 0) <= 2} avoid live={ready} />
             {/* 결과 판이 뜨면 별 묶음은 자리만 남기고 숨긴다(D-1203-07 — 별은 결과 판이 말한다) */}
             <StarConds conds={conds} hidden={p.toolsHidden} />
