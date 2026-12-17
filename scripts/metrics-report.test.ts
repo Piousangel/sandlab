@@ -17,6 +17,8 @@ import {
   qaDevices,
   qaLine,
   QA_LANDING_REFS,
+  RECENT_DAYS,
+  recentWindow,
   withoutDevices,
   relitigate,
   top3Share,
@@ -662,5 +664,72 @@ describe('#312 QA 기기 — #344 퍼널 제외 전·후 두 판정', () => {
     const tagged = [ev('landing', 'k0', '2026-11-30T01:00:00Z', { ref: 'tag-qa', v: 1 })]
     expect(funnelLines(parseRows(many), NOW).join('\n')).toContain('데일리 조회 기기 N=10(≥10) → 발동')
     expect(funnelLines(parseRows([...many, ...tagged]), NOW).join('\n')).toContain('데일리 조회 기기 N=9(≥10) → 미발동')
+  })
+})
+
+// ── #344 남은 몫: 기간 병기(카드 정의 그대로 + 최근 7일) ──────────────────────
+// 카드(12-10 작성)의 비교 창 12-07~13은 지났다. 판정 규칙·문턱·기준선(11-20~12-06)은 그대로 두고,
+// 비교 창만 '최근 7일'(오늘 빼고 어제까지 완결된 UTC 7일)로 바꾼 판정을 한 줄 더 적는다.
+describe('#344 기간 병기 — 카드 정의 그대로 + 최근 7일', () => {
+  const NOW = Date.parse('2026-12-17T00:53:00Z') // 정기 지표 실행 시각 — 오늘(12-17)은 아직 거의 빈 날
+  const lines = (rows: ReturnType<typeof ev>[]) => funnelLines(parseRows(rows), NOW)
+  const recent = (L: string[]) => L.find((l) => l.startsWith('- 판정(D-1210-03, 최근 7일')) ?? ''
+  const cardBefore = (L: string[]) => L.find((l) => l.startsWith('- 판정(D-1210-03, QA 제외 전)')) ?? ''
+  const homes = (p: string, k: number, day: string) => Array.from({ length: k }, (_, i) => flow(`${p}${i}`, day, ['home', 'fs'])).flat()
+  // 기준선(12-04): 홈→보드 12/12 = 100% → 절반 50%
+  const base = Array.from({ length: 12 }, (_, i) => flow(`b${i}`, '2026-12-04', ['home', 'fs', 'pl', 'cs'])).flat()
+  // 카드 비교 창(12-08): 홈 landing 20기기·보드 0 → 카드 정의 '동선'(상한 3/20 = 15% < 50%)
+  const card = homes('c', 20, '2026-12-08')
+  // 최근 7일(12-10~16): 홈 landing 19기기(첫날 10·끝날 9)·보드 0 + 비홈만 1기기. 창 밖: 12-09 홈 1(카드 창에만), 12-17 오늘 홈 1
+  const rec19 = [...homes('r', 10, '2026-12-10'), ...homes('s', 9, '2026-12-16'), ...flow('n0', '2026-12-15', ['nonhome'])]
+  const outside = [...homes('o', 1, '2026-12-09'), ...homes('t', 1, '2026-12-17')]
+
+  it('최근 7일 = 오늘 빼고 어제까지 완결된 UTC 7일, 기준선(~12-06)과 겹치면 기준선 다음 날부터', () => {
+    expect(RECENT_DAYS).toBe(7)
+    expect(recentWindow('2026-12-17')).toEqual(['2026-12-10', '2026-12-16'])
+    expect(recentWindow('2026-12-14')).toEqual(['2026-12-07', '2026-12-13']) // 카드 정의 창과 같아지는 날
+    expect(recentWindow('2026-12-09')).toEqual(['2026-12-07', '2026-12-08'])
+  })
+  it('판정은 세 줄 — 카드 정의 그대로 두 줄(QA 제외 전·후) + 최근 7일 한 줄, 창 요약에도 최근 7일 줄', () => {
+    const L = lines([...base, ...card, ...rec19, ...outside])
+    expect(L.filter((l) => l.startsWith('- 판정(D-1210-03'))).toHaveLength(3)
+    // 카드 창 12-07~13 = 12-08 20 + 12-09 1 + 12-10 10(두 창이 겹치는 날) = 31
+    expect(cardBefore(L)).toMatch(/^- 판정\(D-1210-03, QA 제외 전\): 동선 — 홈→보드 진입 0\/31/)
+    expect(L).toContain('- 비교 12-07~12-13 (7일): 방문 31 → 홈 landing 31/31 = 100% → 첫 붓기 31/31 = 100% · 보드 진입 0/31 = 0% · 상한 10% → Run 0/0 (표본 부족) → 클리어 0/0 (표본 부족)')
+    // 최근 7일: 12-10·12-16 양끝 포함, 12-09·12-17(오늘) 제외 → 홈 19, 비홈 1
+    expect(L.join('\n')).toContain('- 최근 7일 12-10~12-16 (7일): 방문 20 → 홈 landing 19/20 = 95% (방향만) → 첫 붓기 19/19 = 100% (방향만) · 보드 진입 0/19 = 0% (방향만) · 상한 16%')
+    expect(recent(L)).toBe('- 판정(D-1210-03, 최근 7일 12-10~12-16 · 기준선·문턱 그대로, QA 제외 후 · 기기 0): 판정 불가 — 홈 landing 기기-일 19 < 20 · 홈→보드 상한 16% · 기준선 100% · 비홈 감소 -0.14/puzzle_land 감소 0.71 (제외 전 판정 불가 — 같음)')
+    expect(L.join('\n')).not.toMatch(/\b[bcrsnot]\d+\b/) // 기기 id 미출력
+  })
+  it('최근 7일 N 경계: 홈 landing 20이면 동선, 19면 판정 불가(n=0 상한 3/N)', () => {
+    expect(recent(lines([...base, ...rec19]))).toContain('): 판정 불가 — 홈 landing 기기-일 19 < 20')
+    expect(recent(lines([...base, ...rec19, ...homes('x', 1, '2026-12-13')]))).toContain('): 동선 — 홈→보드 진입 0/20, 95% 상한 15% < 기준선 100%의 절반')
+  })
+  it('① 계측은 최근 7일 창에서 센다 — 카드 창이 깨끗하면 카드 줄은 계측이 아니다', () => {
+    const L = lines([...base, ...card, ...flow('k0', '2026-12-15', ['home', 'cs'])])
+    expect(recent(L)).toContain('): 계측 — 비교 창에 puzzle_land 없는 challenge_start 기기-일 1')
+    expect(cardBefore(L)).toContain('): 동선')
+  })
+  it('② 기준선 오염은 기준선만 본다 — 점유율 70%면 두 창 모두 해당', () => {
+    const top = [ev('puzzle_land', 'a', '2026-11-25T01:00:00Z', { w: 5 }), ...['b', 'c', 'd', 'e', 'f'].map((d) => ev('puzzle_land', d, '2026-11-25T01:00:00Z'))] // 상위 3 = 7/10
+    const L = lines([...top, ...rec19])
+    expect(cardBefore(L)).toContain('): 기준선 오염 — 기준선 상위 3기기 점유율 70% (7/10건)')
+    expect(recent(L)).toContain('): 기준선 오염 — 기준선 상위 3기기 점유율 70% (7/10건)')
+  })
+  it('③ 유입 구성 변화: 최근 7일 하루 평균 비홈 감소가 puzzle_land 감소의 정확히 70%면 해당(카드 창은 아님)', () => {
+    // 기준선 17일: puzzle_land 10기기-일, 비홈 7. 최근 7일: 둘 다 0 → 감소 10/17 대 7/17 = 70%. 카드 창(12-08): 비홈+puzzle_land 7 → 감소 음수
+    const b = Array.from({ length: 10 }, (_, i) => flow(`p${i}`, '2026-11-25', i < 7 ? ['nonhome', 'pl'] : ['pl'])).flat()
+    const c = Array.from({ length: 7 }, (_, i) => flow(`q${i}`, '2026-12-08', ['nonhome', 'pl'])).flat()
+    const L = lines([...b, ...c, ...homes('h', 5, '2026-12-14')])
+    expect(recent(L)).toContain('): 유입 구성 변화 — 하루 평균 비홈 landing 기기 감소 0.41 ≥ puzzle_land 기기 감소 0.59의 70%')
+    expect(cardBefore(L)).toContain('): 판정 불가')
+    // 최근 7일에 비홈 1기기-일이면 (7/17 − 1/7)/(10/17) ≈ 46% → 아님
+    expect(recent(lines([...b, ...c, ...flow('h0', '2026-12-14', ['nonhome'])]))).toContain('): 판정 불가')
+  })
+  it('QA 기기가 최근 7일 판정을 바꾸면 제외 후 값과 제외 전 값을 한 줄에 적는다(#312)', () => {
+    const qa = [ev('landing', 'q0', '2026-11-22T01:00:00Z', { ref: 'tag-qa', v: 1 }), ...flow('q0', '2026-12-12', ['home', 'fs'])]
+    const line = recent(lines([...base, ...rec19, ...qa]))
+    expect(line).toContain('QA 제외 후 · 기기 1): 판정 불가 — 홈 landing 기기-일 19 < 20')
+    expect(line).toContain('(제외 전 동선 — 다름)')
   })
 })
