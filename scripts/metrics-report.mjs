@@ -353,6 +353,8 @@ export function failRetryLines(all, now, funnel = funnelLines) {
 export const FUNNEL_BASE = ['2026-11-20', '2026-12-06']
 export const FUNNEL_BASE_LATE = ['2026-12-03', '2026-12-06']
 export const FUNNEL_CMP = ['2026-12-07', '2026-12-13']
+/** '최근 7일' 비교 창 일수. 카드(12-10)의 비교 창은 지났으니 판정 규칙·문턱·기준선은 그대로 두고 비교 창만 바꿔 한 줄 병기한다. */
+export const RECENT_DAYS = 7
 /** 상위 3기기 점유율 구간(카드 #344 범위 5). 마지막 구간 끝은 오늘. */
 export const SHARE_SEGMENTS = [['2026-11-20', '2026-12-01'], ['2026-12-02', '2026-12-03'], ['2026-12-04', '2026-12-06'], ['2026-12-07', null]]
 /** 판정 문턱(D-1210-03). 퍼센트 정수로 두고 정수 교차곱으로 비교한다(0.7을 곱하면 70% 경계가 부동소수 오차로 흔들린다). */
@@ -561,14 +563,21 @@ export function relitigate(rows, now) {
   return { repeat, dailyN, fired: repeat >= RELITIGATE_REPEAT || dailyN >= RELITIGATE_N }
 }
 
-function verdictFor(rows, today) {
+/** 최근 7일 = 오늘 빼고 어제까지 완결된 UTC 7일(양끝 포함). 기준선과 겹치면 기준선 다음 날부터 자른다. */
+export function recentWindow(today) {
+  const from = addDays(today, -RECENT_DAYS)
+  const afterBase = addDays(FUNNEL_BASE[1], 1)
+  return [from < afterBase ? afterBase : from, addDays(today, -1)]
+}
+
+function verdictFor(rows, today, cmpWindow = FUNNEL_CMP) {
   const base = windowFunnel(rows, ...FUNNEL_BASE, today)
-  const cmp = windowFunnel(rows, ...FUNNEL_CMP, today)
+  const cmp = windowFunnel(rows, ...cmpWindow, today)
   return funnelVerdict({ instr: cmp.instr, baseTop3: top3Share(rows, ...FUNNEL_BASE), base, cmp })
 }
 
 /**
- * 지표 파일 #344 덩어리: 일별 표(11-20~오늘), 창 요약, 상위 3기기 점유율, 판정 한 줄, 재론 트리거 한 줄. 기기 id·경로는 적지 않는다.
+ * 지표 파일 #344 덩어리: 일별 표(11-20~오늘), 창 요약, 상위 3기기 점유율, 판정(카드 정의 비교 창 + 최근 7일), 재론 트리거 한 줄. 기기 id·경로는 적지 않는다.
  * @param {ReturnType<typeof parseRows>} all
  * @param {number} now epoch ms
  */
@@ -584,7 +593,8 @@ export function funnelLines(all0, now) {
   }
   L.push('- 보드 진입 = 같은 날 daily_start 또는 puzzle_land(/play·데일리 보드). Run = challenge_start, 클리어 = challenge_clear. 홈→보드 30분은 보조 열이다.')
   L.push('', '**창 요약(기기-일)**')
-  const windows = [['기준선', ...FUNNEL_BASE], ['기준선(병기)', ...FUNNEL_BASE_LATE], ['비교', ...FUNNEL_CMP]]
+  const recent = recentWindow(today)
+  const windows = [['기준선', ...FUNNEL_BASE], ['기준선(병기)', ...FUNNEL_BASE_LATE], ['비교', ...FUNNEL_CMP], [`최근 ${RECENT_DAYS}일`, ...recent]]
   for (const [name, from, to] of windows) {
     const w = windowFunnel(all, from, to, today)
     const full = dayDiff(from, to) + 1
@@ -614,6 +624,13 @@ export function funnelLines(all0, now) {
   const same = before.branch === after.branch ? '같음' : '다름'
   L.push('', `- 판정(D-1210-03, QA 제외 전): ${before.branch} — ${before.why}${partial}`)
   L.push(`- 판정(D-1210-03, QA 제외 후 · 기기 ${qa.size}): ${after.branch} — ${after.why} (제외 전과 ${same})`)
+  // 위 두 줄 = 카드 정의 그대로(비교 12-07~13). 아래 한 줄 = 같은 규칙·문턱·기준선, 비교 창만 최근 7일(QA 제외 후, 제외 전 값 병기).
+  const rBefore = verdictFor(all0, today, recent)
+  const rAfter = verdictFor(all, today, recent)
+  L.push(
+    `- 판정(D-1210-03, 최근 ${RECENT_DAYS}일 ${recent.map((d) => d.slice(5)).join('~')} · 기준선·문턱 그대로, QA 제외 후 · 기기 ${qa.size}): ${rAfter.branch} — ${rAfter.why}` +
+      ` (제외 전 ${rBefore.branch} — ${rBefore.branch === rAfter.branch ? '같음' : '다름'})`,
+  )
   const rl = relitigate(all, now)
   L.push(
     `- 재론 트리거(D-1210-04, ${RELITIGATE_DAYS}일): 번호 차이 ${CYCLE}로 같은 판 재조회 기기 ${rl.repeat}(≥${RELITIGATE_REPEAT}) · 데일리 조회 기기 N=${rl.dailyN}(≥${RELITIGATE_N}) → ${rl.fired ? '발동 — D2 회의에 새 근거로' : '미발동'}`,
