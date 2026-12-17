@@ -1968,3 +1968,19 @@
   background: none;
   box-shadow: none;
 }
+/* 피할 것 글자(5초 판독 1회차 뒤): 칩 줄은 이름 앞 'Avoid'(warn-text — 사암 돌 칩 위 ≥5.5:1), 레벨 카드는 따로 'Avoid' 칸 + 붉은 막대 */
+.sl-sp-goal-a {
+  color: var(--sl-warn-text);
+}
+.sl-sp-card-sec[data-avoid] .sl-sp-goal {
+  --bar: var(--sl-warn);
+}
+/* 서버 그림(마운트 전)의 피할 이름 — 글자 노드 없이 속성으로 같은 글자(SpillHud GoalJar shadow). 마운트 뒤 글자 노드와 같은 폭 */
+.sl-sp-goal-l[data-n]::before {
+  content: attr(data-a);
+  color: var(--sl-warn-text);
+}
+.sl-sp-goal-l[data-n]::after {
+  content: attr(data-n);
+  white-space: pre;
+}
