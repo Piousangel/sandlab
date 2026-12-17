@@ -30,6 +30,9 @@ import { loadShareFonts, renderSharePng, type ShareCard } from './shareImage'
 
 type Status = { text: string; manual?: boolean } | null
 
+/** 통계 타일 아이콘(PR4 #316) — 보석 칸은 GemRuby(보드 루비와 같은 물건) */
+const CELL_ICON = { moves: 'hand', time: 'speed' } as const
+
 const pad = (x: number) => String(x).padStart(2, '0')
 function untilText(nowMs: number): string {
   const mins = Math.ceil(msUntilUtcMidnight(nowMs) / 60_000)
@@ -343,12 +346,13 @@ export function SpillResult(p: SpillResultProps) {
 
       <ul className="sl-rs-stats" aria-label="Record">
         {cells.map((c) => (
-          <li key={c.key} className="sl-rs-cell" data-ok={c.ok === null ? undefined : c.ok ? '1' : '0'}>
-            <span className="sl-rs-cell-k">{c.label}</span>
-            <span className="sl-rs-cell-v">
-              {c.key === 'gem' && p.gems.total > 0 && <GemRuby size={16} dim={p.gems.got < p.gems.total} className="sl-rs-gem" />}
-              {c.value}
+          <li key={c.key} className="sl-rs-cell" data-k={c.key} data-ok={c.ok === null ? undefined : c.ok ? '1' : '0'}>
+            {/* 통계 타일 아이콘(PR4 #316): 수 = 손, 시간 = 계기 바늘, 보석 = 보드와 같은 루비. 재질 6종 글리프(돌·벽·얼음·산·문·해골)와 닮은 모양 0 */}
+            <span className="sl-rs-cell-k">
+              {c.key === 'gem' ? <GemRuby size={16} dim={p.gems.total === 0 || p.gems.got < p.gems.total} className="sl-rs-cell-i" /> : <Icon name={CELL_ICON[c.key]} size={16} className="sl-rs-cell-i" />}
+              {c.label}
             </span>
+            <span className="sl-rs-cell-v">{c.value}</span>
             {c.note && (
               <span className="sl-rs-cell-n">
                 {c.ok !== null && <TallyMark ok={c.ok} />}

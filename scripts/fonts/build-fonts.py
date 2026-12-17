@@ -7,12 +7,14 @@ ext(나머지 라틴 — 악센트 문자 등). CSS(src/ui-next/fonts.css)의 un
 ext를 받는다 — 영어 페이지 첫 화면은 core만(서체 3개 47.4KB → 약 30KB). 실행 끝에 찍는 unicode-range를 fonts.css에 그대로 쓴다.
   - Bricolage Grotesque 400 (opsz 14, 본문·UI) / 700 (opsz 48, 제목·디스플레이), wdth 100
   - JetBrains Mono 500 (라벨·계기 숫자)
+  - Baloo 2 800 (게임 디스플레이 — /play HUD 제목·숫자 전용, PR4 #316). 글자 범위는 core 한 파일만(ext 없음, '서브셋 woff2 1개')
 
 준비(저장소 의존성과 분리한 가상환경):
   python3 -m venv /tmp/venv-fonts && /tmp/venv-fonts/bin/pip install "fonttools[woff]==4.55.3"
 원본 받기(빈 폴더에, 아래 SOURCES의 sha256과 대조):
   curl -L -o <dir>/Bricolage.ttf 'https://github.com/google/fonts/raw/main/ofl/bricolagegrotesque/BricolageGrotesque%5Bopsz,wdth,wght%5D.ttf'
   curl -L -o <dir>/JBMono.ttf    'https://github.com/google/fonts/raw/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf'
+  curl -L -o <dir>/Baloo2.ttf    'https://github.com/google/fonts/raw/main/ofl/baloo2/Baloo2%5Bwght%5D.ttf'
 실행(받은 파일 폴더 안에서 실행하지 말 것, -I로 격리):
   /tmp/venv-fonts/bin/python -I scripts/fonts/build-fonts.py <dir> src/ui-next/fonts
 """
@@ -27,6 +29,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 SOURCES = {
     "Bricolage.ttf": "413e7357809ddd12fd80a96a8a396de0e401638d4acd3cb3e37532f0472ac682",  # v1.001
     "JBMono.ttf": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",  # v2.211
+    "Baloo2.ttf": "d47a6852548059b1db49a1319d06d499d546c3fa2237cf9eee9c43c8abb025c2",  # v1.700
 }
 
 # Google Fonts 'latin' 서브셋과 같은 범위
@@ -46,10 +49,12 @@ CORE = sorted(
 EXT = sorted(set(LATIN) - set(CORE))
 
 OUTPUTS = [
-    # (원본, 축 고정값, 출력 파일 접두, 레이아웃 기능)
+    # (원본, 축 고정값, 출력 파일 접두, 레이아웃 기능[, 글자 범위 — 없으면 core·ext 둘])
     ("Bricolage.ttf", {"wght": 400, "opsz": 14, "wdth": 100}, "bricolage-grotesque-400", ["kern", "liga", "calt", "tnum", "case"]),
     ("Bricolage.ttf", {"wght": 700, "opsz": 48, "wdth": 100}, "bricolage-grotesque-700", ["kern", "liga", "calt", "tnum", "case"]),
     ("JBMono.ttf", {"wght": 500}, "jetbrains-mono-500", ["kern", "tnum", "zero"]),  # 모노는 리거처(=> 등) 끔
+    # 게임 디스플레이(#316): /play 전용 한 파일 — 데바나가리는 버리고 영문 core만. tnum = 칩 숫자가 차오를 때 폭이 흔들리지 않게
+    ("Baloo2.ttf", {"wght": 800}, "baloo2-800", ["kern", "tnum"], ["core"]),
 ]
 PARTS = [("core", CORE), ("ext", EXT)]
 
@@ -71,7 +76,7 @@ def sha256(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-STYLE = {400: "Regular", 500: "Medium", 700: "Bold"}
+STYLE = {400: "Regular", 500: "Medium", 700: "Bold", 800: "ExtraBold"}
 
 
 def rename(font: TTFont, wght: int) -> None:
@@ -99,7 +104,8 @@ def main() -> None:
         got = sha256(src / name)
         if got != want:
             sys.exit(f"{name}: sha256 불일치 {got} (원본이 바뀌었으면 SOURCES를 갱신하고 실측표를 다시 잰다)")
-    for (name, axes, prefix, features), (part, cps) in [(o, p) for o in OUTPUTS for p in PARTS]:
+    jobs = [(o[:4], p) for o in OUTPUTS for p in PARTS if len(o) < 5 or p[0] in o[4]]
+    for (name, axes, prefix, features), (part, cps) in jobs:
         out = f"{prefix}-{part}.woff2"
         font = TTFont(src / name)
         static = instantiateVariableFont(font, axes, updateFontNames=False)
