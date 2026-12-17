@@ -73,11 +73,27 @@ export function statCells(o: { moves: number; ticks: number; par: { moves: numbe
   ]
 }
 
+/** 오늘의 데일리로 가는 글자 — 마지막 방 주 행동과 레벨 결과 판 보조 줄(#463)이 같이 쓴다. */
+const DAILY_CTA = 'Play today’s daily'
+
 /** 주 행동 — 다음 방(레벨 id + 이름). 마지막 방이면 오늘의 데일리. */
 export function nextAction(nextHref: string | null, nextName: string | null): { href: string; label: string } {
-  if (!nextHref) return { href: '/daily', label: 'Play today’s daily' }
+  if (!nextHref) return { href: '/daily', label: DAILY_CTA }
   const id = nextHref.split('/').pop() ?? ''
   return { href: nextHref, label: `Next room · ${id}${nextName ? ` ${nextName}` : ''}` }
+}
+
+export type DailySide = { kind: 'link'; href: '/daily'; label: string; name: string } | { kind: 'until' }
+
+/**
+ * #463(D-1217-01) 레벨 결과 판 보조 줄 — 방을 깬 사람에게 내일 다시 올 이유. 주 행동(다음 방)은 그대로 두고 그 아래 한 줄.
+ * 오늘 데일리를 안 풀었으면 /daily 링크(접근 이름 = 보이는 글자 + Daily No.N, label-in-name), 풀었으면 남은 시간 글줄(링크 0).
+ * 마지막 방(주 행동이 이미 /daily)이면 null — 같은 곳으로 가는 줄을 두 번 두지 않는다. 데일리의 레벨 id는 넣지 않는다(P2).
+ */
+export function dailySide(nextHref: string | null, today: { n: number; solved: boolean }): DailySide | null {
+  if (!nextHref) return null
+  if (today.solved) return { kind: 'until' }
+  return { kind: 'link', href: '/daily', label: DAILY_CTA, name: `${DAILY_CTA}, Daily No.${today.n}` }
 }
 
 /** "오늘 클리어한 사람 중 상위 N%" — 데이터가 없거나 믿을 수 없으면 null(줄 자체를 렌더하지 않는다, 가짜 수치 금지). */

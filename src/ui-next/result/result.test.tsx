@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { computeLayout } from '@/lib/spill/render/layout'
 import { POT_LEVEL } from '@/lib/spill/play/fixtures'
 import { LEVELS } from '@/lib/spill/levels'
-import { DAILY_POOL_IDS, dailyIdFor } from '@/lib/spill/client/daily'
+import { DAILY_KEY, DAILY_POOL_IDS, dailyIdFor, dayNumber } from '@/lib/spill/client/daily'
+import { nextLevel } from '@/lib/spill/client/catalog'
 import { levelShareText, shareTextV2 } from '@/lib/spill/client/share'
 import { findViolations } from '../../../scripts/lint-ui-rules.mjs'
 import { spillChrome } from '../spill/chrome'
@@ -199,13 +200,16 @@ describe('SpillResult 렌더(SSR)', () => {
     expect(html).toContain('Copy today&#x27;s result')
     expect(html.match(/class="sl-rs-go"/g)?.length).toBe(1)
   })
-  it('레벨 모드: 주 행동 Next room 링크 + Share·Copy·Retry, 데일리 문구 없음, 마지막 방이면 데일리', () => {
+  it('레벨 모드: 주 행동 Next room 링크 + Share·Copy·Retry, 데일리 모드 문구 없음(#463 보조 링크 1곳뿐), 마지막 방이면 데일리', () => {
     const html = renderToStaticMarkup(<SpillResult {...base} />)
     expect(html).toContain('href="/play/t-gate"')
     expect(html).toContain('Next room · t-gate Gate')
     expect(html).toContain('aria-label="Retry for 3 stars"')
     expect(html).toContain('aria-label="Share image"')
-    expect(html).not.toContain('Daily No.')
+    // #463: 데일리 모드 문구(키커 'Daily No.N cleared'·stratum)는 없다. 'Daily No.'는 오늘 데일리 보조 링크의 접근 이름 한 곳뿐(아래 '#463' 묶음)
+    expect(html).not.toMatch(/Daily No\.\d+ cleared/)
+    expect(html.match(/Daily No\./g)?.length).toBe(1)
+    expect(html).toMatch(/<a[^>]*href="\/daily"[^>]*aria-label="Play today’s daily, Daily No\.\d+"/)
     expect(html).not.toContain('stratum')
     const last = renderToStaticMarkup(<SpillResult {...base} nextHref={null} nextName={null} />)
     expect(last).toContain('href="/daily"')
@@ -225,6 +229,119 @@ describe('SpillResult 렌더(SSR)', () => {
     const glyphs = [0x2605, 0x2606, 0x25cf, 0x25cb].map((c) => String.fromCodePoint(c))
     expect(/\p{Extended_Pictographic}/u.test(html)).toBe(false)
     for (const g of glyphs) expect(html.includes(g), g).toBe(false)
+  })
+})
+
+// ── #463(D-1217-01) 레벨 결과 판 → 오늘 데일리 보조 줄 ──
+// 오늘 데일리를 안 풀었으면 'Play today’s daily' 링크(/daily, 접근 이름에 Daily No.N), 풀었으면 'Next daily in HH:MM' 글줄(링크 0).
+// 주 행동(.sl-rs-go = 다음 방)은 그대로, 데일리 결과 판 변화 0, 마지막 방(주 행동이 이미 /daily)이면 보조 줄 0. 데일리 저장 키는 읽기만.
+describe('#463 레벨 결과 판의 오늘 데일리 보조 줄', () => {
+  const NOW = Date.UTC(2026, 11, 17, 21, 30) // 다음 UTC 자정까지 02:30
+  const TODAY = dayNumber(NOW)
+  const REC = { stars: 2, moves: 3, ticks: 400, mask: 3 }
+  let writes: ReturnType<typeof vi.fn>
+  /** 데일리 저장 키(DAILY_KEY)에 날짜별 기록 맵을 둔 가짜 저장소 — 쓰기는 전부 writes로 센다 */
+  const storage = (map: Record<number, unknown>) =>
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => (k === DAILY_KEY ? JSON.stringify(map) : null),
+      setItem: writes,
+      removeItem: writes,
+      clear: writes,
+      key: () => null,
+      length: 0,
+    })
+  const solvedToday = () => storage({ [TODAY - 1]: REC, [TODAY]: REC })
+  const notSolvedToday = () => storage({ [TODAY - 1]: REC }) // 어제 기록은 오늘 푼 것이 아니다
+  const levelProps = (id: string): SpillResultProps => {
+    const level = LEVELS.find((x) => x.id === id)!
+    const nx = nextLevel(LEVELS, id)
+    return { ...base, level, nextHref: nx ? `/play/${nx.id}` : null, nextName: nx?.name ?? null }
+  }
+  const anchors = (html: string) =>
+    [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map(([, attrs, inner]) => ({
+      href: /href="([^"]*)"/.exec(attrs)?.[1] ?? null,
+      cls: /class="([^"]*)"/.exec(attrs)?.[1] ?? '',
+      aria: /aria-label="([^"]*)"/.exec(attrs)?.[1] ?? null,
+      text: inner.replace(/<[^>]+>/g, ''),
+    }))
+  const primary = (html: string) => anchors(html).filter((a) => a.cls.split(' ').includes('sl-rs-go'))
+  const LAST = LEVELS.find((l) => !nextLevel(LEVELS, l.id))!
+
+  beforeEach(() => {
+    writes = vi.fn()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('level sheet daily link — 오늘 안 풂: /daily 링크 1개(Play today’s daily, 접근 이름에 Daily No.N), 주 행동은 다음 방 그대로', () => {
+    notSolvedToday()
+    const nx = nextLevel(LEVELS, '1-1')!
+    const html = renderToStaticMarkup(<SpillResult {...levelProps('1-1')} />)
+    // 주 행동 먼저: .sl-rs-go 하나, href = nextLevel 그대로(보조 줄을 주 행동으로 바꾸면 여기서 빨강)
+    const go = primary(html)
+    expect(go).toHaveLength(1)
+    expect(go[0].href).toBe(`/play/${nx.id}`)
+    expect(html.match(/class="sl-rs-go"/g)?.length).toBe(1)
+    // 보조 줄: /daily 링크 하나
+    const daily = anchors(html).filter((a) => a.href === '/daily')
+    expect(daily).toHaveLength(1)
+    expect(daily[0].text).toBe('Play today’s daily')
+    // 접근 이름은 보이는 글자로 시작(label-in-name) + 오늘 번호
+    expect(daily[0].aria).toBe(`Play today’s daily, Daily No.${TODAY}`)
+    expect(daily[0].cls.split(' ')).not.toContain('sl-rs-go')
+    expect(html).not.toContain('Next daily in')
+    expect(writes).not.toHaveBeenCalled()
+  })
+
+  it('level sheet countdown — 오늘 풂: /daily 링크 0, Next daily in HH:MM 글줄 1개(기존 .sl-rs-until)', () => {
+    solvedToday()
+    const nx = nextLevel(LEVELS, '1-1')!
+    const html = renderToStaticMarkup(<SpillResult {...levelProps('1-1')} />)
+    expect(anchors(html).filter((a) => a.href === '/daily')).toHaveLength(0)
+    expect(html).not.toContain('Play today’s daily')
+    expect(html.match(/Next daily in \d\d:\d\d/g)).toEqual(['Next daily in 02:30'])
+    expect(html).toMatch(/<p class="sl-rs-until"[^>]*>Next daily in 02:30<\/p>/)
+    const go = primary(html)
+    expect(go).toHaveLength(1)
+    expect(go[0].href).toBe(`/play/${nx.id}`)
+    expect(writes).not.toHaveBeenCalled()
+  })
+
+  it('daily sheet unchanged — 데일리 결과 판(공식·연습)은 오늘 기록이 있든 없든 같은 마크업, 보조 줄 0', () => {
+    for (const official of [true, false]) {
+      notSolvedToday()
+      const a = renderToStaticMarkup(<SpillResult {...dailyProps(official)} />)
+      solvedToday()
+      const b = renderToStaticMarkup(<SpillResult {...dailyProps(official)} />)
+      vi.unstubAllGlobals()
+      const c = renderToStaticMarkup(<SpillResult {...dailyProps(official)} />)
+      expect(b, `official=${official}`).toBe(a)
+      expect(c, `official=${official}`).toBe(a)
+      expect(a).not.toContain('Play today’s daily')
+      expect(a).not.toContain('Next daily in')
+      expect(a).not.toContain('href="/daily"')
+      expect(a.match(/class="sl-rs-until"/g)?.length).toBe(1)
+      expect(a).toContain('Next puzzle at midnight UTC')
+    }
+    expect(writes).not.toHaveBeenCalled()
+  })
+
+  it('last room no duplicate — 마지막 방: 주 행동만 /daily, 보조 줄 0(안 풂·풂 모두)', () => {
+    for (const set of [notSolvedToday, solvedToday]) {
+      set()
+      const html = renderToStaticMarkup(<SpillResult {...levelProps(LAST.id)} />)
+      const daily = anchors(html).filter((a) => a.href === '/daily')
+      expect(daily, set.name).toHaveLength(1)
+      expect(daily[0].cls.split(' '), set.name).toContain('sl-rs-go')
+      expect(html.match(/Play today’s daily/g)?.length, set.name).toBe(1)
+      expect(html, set.name).not.toContain('Next daily in')
+      expect(html, set.name).not.toContain('Daily No.')
+    }
+    expect(writes).not.toHaveBeenCalled()
   })
 })
 
