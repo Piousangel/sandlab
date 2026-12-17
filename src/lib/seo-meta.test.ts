@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import sitemap from '@/app/sitemap'
 import { SITE } from '@/lib/site'
+import ogCards from './og-cards.json'
 import { SEO, SITE_JSON_LD, ogTitleOf, seoMetadata } from './seo-meta'
 
 // 카드 #409 오답 검사: title 30~60자, description 70~160자 밖인 쪽 0. 내부 이름 'Spill'은 검색어가 아니다(D-1212-01).
@@ -47,6 +49,30 @@ describe('검색 제목·설명 표(SEO)', () => {
 
   it('고정 쪽이 표에 없으면 빌드에서 실패한다(fallback 없이 부를 때)', () => {
     expect(() => seoMetadata('/nope')).toThrow(/nope/)
+  })
+})
+
+// 카드 #480 빠짐 검사: 새 판·공략·글이 표·카드 없이 나가면 fallback(155자 자른 설명·'Spill'·기본 og.png)으로 공개된다.
+// 위 '표 → sitemap'의 반대 방향. 허용 목록 없음 — 새 쪽을 내는 PR이 SEO 행과 OG 카드(scripts/og/cards.mts)를 같이 넣는다.
+describe('빠짐 검사: sitemap의 쪽은 모두 표·카드를 가진다(#480)', () => {
+  const paths = sitemap().map((e) => e.url.slice(SITE.length) || '/')
+  const cards: Record<string, { url: string; alt: string }> = ogCards
+  // 쪽별 카드 대상 = 레벨 /play/<id>, 공략 /play/<id>/guide, learn 글 /learn/<slug>(허브·재료·정책은 기본 카드)
+  const cardPaths = paths.filter((p) => /^\/play\/[^/]+(\/guide)?$|^\/learn\/[^/]+$/.test(p))
+
+  it('sitemap의 모든 쪽이 SEO 표에 행을 가진다', () => {
+    expect(paths.filter((p) => !(p in SEO))).toEqual([])
+  })
+
+  it('레벨·공략·learn 글은 모두 쪽별 OG 카드를 가진다(기본 og.png 0)', () => {
+    for (const re of [/^\/play\/[^/]+$/, /^\/play\/[^/]+\/guide$/, /^\/learn\/[^/]+$/]) expect(cardPaths.some((p) => re.test(p))).toBe(true)
+    expect(cardPaths.filter((p) => !(p in cards))).toEqual([])
+  })
+
+  it('카드 매니페스트의 쪽은 sitemap에 있고, 이미지 파일이 public/에 있다', () => {
+    expect(Object.keys(cards).filter((p) => !paths.includes(p))).toEqual([])
+    const pub = new URL('../../public', import.meta.url)
+    expect(Object.values(cards).map((c) => c.url).filter((u) => !existsSync(new URL(`.${u}`, `${pub.href}/`)))).toEqual([])
   })
 })
 

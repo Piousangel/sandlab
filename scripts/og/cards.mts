@@ -13,7 +13,8 @@
  *  - learn 글: 글의 도식 한 칸(LEARN_FIGURES, 없으면 표지 cover) + 제목 + 읽는 시간.
  * 생성 이미지(AI)는 쓰지 않는다 — 장면·보드·도식은 전부 실엔진·시뮬이 그린 것이다.
  *
- * 블라인드 판(D-1208-03 출시 조건)은 카드를 만들지 않는다 → 매니페스트에 없으니 기본 카드로 떨어진다.
+ * 블라인드 판(BLIND)은 카드를 만들지 않는다 → 매니페스트에 없으니 기본 카드로 떨어진다. 단 sitemap에 오른 레벨·공략·learn 글은
+ * 카드가 있어야 seo-meta.test.ts 빠짐 검사(#480)가 통과한다 — 새 판·글 PR은 이 스크립트를 돌려 카드와 매니페스트를 같이 넣는다.
  * 판·공략·글 문구가 바뀌면 이 스크립트를 다시 돌린다(카드 글자는 생성 때 굽는다). 크기 예산 ≤ 300KB(카드 #412 오답 검사)는
  * pnpm check:og가 빌드 산출물에서 본다. 도구: playwright(scripts/qa/lib/deps.mjs 캐시 설치) · sharp(next 의존성).
  */
@@ -37,7 +38,8 @@ const opt = (k: string) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : null)
 export const CARD_W = 1200
 export const CARD_H = 630
 const BUDGET = 300 * 1024
-const BLIND = new Set(['2-8'])
+// 블라인드 판 id(카드를 만들지 않는다). 2-8은 D-1213-02로 12-14에 공개돼 뺐다(#480) — 공개 전 판만 넣는다
+const BLIND = new Set<string>([])
 const HERO = join(ROOT, 'scripts/og/hero.png')
 
 /** learn 글별 도식 한 칸 — 썸네일 크기에서도 읽히는 시뮬 패널(작은 글자 없는 영역)만 잘라 쓴다. crop = SVG 좌표 [x, y, w, h] */
