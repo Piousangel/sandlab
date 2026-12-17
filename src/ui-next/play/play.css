@@ -4,6 +4,38 @@
  * 재질은 상태마다 다르다(R1 r2 #2 '금박 템플릿' 반복 금지): 금빛(3별) · 구운 사암(1~2별) · 들린 사암+앰버 테(지금 방) · 납작한 생모래(안 깬 방) · 흐린 회사암(잠김).
  * 사암 색은 여기서만 쓰는 재질 값(토큰 아님 — 글자는 ink/ink-2만 올린다, 대비는 밝은 사암 위 ink ≥ 9:1).
  */
+
+/*
+ * 게임 디스플레이 서체(PR4 #316, D-1209-12) — Baloo 2 ExtraBold, OFL. /play 전용: 이 파일은 area-play만 불러온다(전역 layout·fonts.css 아님).
+ * 파일은 scripts/fonts/build-fonts.py가 만든 core 한 파일(10.5KB, 영문 기본 글자 — unicode-range는 fonts.css core와 같다). preload 0(쪽당 2 그대로).
+ * 세로 메트릭 덮어쓰기: 원본(ascent 1078·descent 524, 데바나가리용)을 Bricolage와 같은 내용 높이 1.2em에 대문자가 가운데 오게(대문자 높이 0.602) —
+ * 줄 높이·칸 위치가 Bricolage 때와 같다. 대체 글꼴은 Arial Bold 폭 보정(size-adjust = HUD 글자 평균 폭 비, 아래 값 = 원본 메트릭 ÷ size-adjust) — swap 때 폭·줄이 거의 안 변한다(CLS).
+ * 쓰는 곳은 spill.css·result.css의 var(--sl-font-game, …) — /daily 등 이 파일이 없는 쪽은 Bricolage로 남는다.
+ */
+@font-face {
+  font-family: 'SL Baloo';
+  src: url('../fonts/baloo2-800-core.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0, U+00A9, U+00B7, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026, U+2212;
+  ascent-override: 90.1%;
+  descent-override: 29.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'SL Baloo Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 800;
+  size-adjust: 93.83%;
+  ascent-override: 96.03%;
+  descent-override: 31.87%;
+  line-gap-override: 0%;
+}
+:root {
+  --sl-font-game: 'SL Baloo', 'SL Baloo Fallback', var(--sl-font-bricolage), ui-sans-serif, system-ui, sans-serif;
+}
+
 .sl-pg-page {
   /* 모래 알갱이 텍스처(절차 SVG 노이즈, 160·120px 타일 — 이미지 파일·외부 요청 0) */
   --sl-pg-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .22 0 0 0 0 .08 1.6 0 0 0 -.78'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");

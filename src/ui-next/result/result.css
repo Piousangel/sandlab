@@ -473,3 +473,14 @@
     transition: none !important;
   }
 }
+
+/* ---------- PR4(#316) 게임 디스플레이 서체 — 판 제목·머리글·기록 수치만(spill.css 같은 절과 한 벌, /play 밖은 Bricolage) ---------- */
+.sl-rs-title,
+.sl-rs-kicker > span,
+.sl-rs-cell-v {
+  font-family: var(--sl-font-game, var(--sl-font-display));
+  font-weight: 800;
+}
+.sl-rs-title {
+  letter-spacing: 0;
+}
