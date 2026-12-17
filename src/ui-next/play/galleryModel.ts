@@ -3,7 +3,7 @@
  * 잠금 규칙은 목록(LevelIndex)·직접 URL 띠(LockBand)와 같은 catalog 함수 하나(levelUnlocked·worldLock)를 그대로 쓴다(#413).
  * 안내 문구만 여기서 말로 만든다(새 셸 규칙: 기호 아이콘 금지).
  */
-import { clearsNeeded, groupByWorld, levelUnlocked, worldLock, worldUnlocked } from '@/lib/spill/client/catalog'
+import { THINK_PATH, clearsNeeded, groupByWorld, levelUnlocked, lockInfo, viaText, worldLock, worldUnlocked } from '@/lib/spill/client/catalog'
 import type { PlayGalleryLevel } from '../shell/playTypes'
 
 /** 마지막 월드가 이 수보다 적으면 '곧 공개' 칸을 붙인다(월드 1 = 10칸 기준). */
@@ -26,6 +26,12 @@ export interface GalleryCell {
   open: boolean
   guide: boolean
   state: CellState
+  /** tier mid 이상 — 명판 아래 'Think' 글줄(D-1217-01). 서버가 계산한 refs의 think 그대로 */
+  think: boolean
+  /** 'New' 표 — 빌드 시점 목록 마지막 1판, 걸쇠 칸·잠긴 월드 작은 칸에는 0(날짜 기반 0, D-1217-01) */
+  isNew: boolean
+  /** 잠긴 칸 안내 — Think path 레인 규칙이 걸린 칸은 남은 레슨 판('Clear 2-5 first …'), 나머지는 월드 문장(GalleryWorld.lock) */
+  lock: string
 }
 
 /** 월드 간판 한 줄 소개(#162, 시안 A2) — 없는 월드는 빈 문자열(간판에서 줄을 그리지 않는다). */
@@ -51,6 +57,11 @@ export interface GalleryWorld {
   sealed: { need: number; have: number; from: string[] } | null
   /** 방이 다 3별(더 할 일 없음) — 화면은 간판 + 요약 한 줄로 접는다(펼치기 가능, 접힘 상태는 저장하지 않는다) */
   done: boolean
+  /**
+   * Think path 표시 칸 id(상수 THINK_PATH 3칸, D-1217-01) — 이 월드가 잠겼고 세 판이 다 이 월드에 있을 때만, 아니면 null.
+   * 화면은 간판 바로 아래 한 줄로 그리고 선반에서는 뺀다(같은 칸 두 번 0). 월드가 열리면 null(지도에 그대로 있다).
+   */
+  path: string[] | null
 }
 
 /** 잠긴 칸 안내 — 조건은 catalog.worldUnlocked와 같다(앞 월드 클리어 수, #413). */
@@ -76,9 +87,15 @@ export function clampStars(n: number | undefined): number {
   return Math.max(0, Math.min(3, Math.round(n ?? 0)))
 }
 
+/** 잠긴 칸 안내 문장 — 레인 규칙이 걸린 칸(via)은 남은 레슨 판, 나머지는 월드 문장. */
+export function cellLockText(via: readonly string[] | undefined, world: number, levels: readonly { id: string; world: number }[]): string {
+  return via ? `${viaText(via)} to open this room.` : lockText(world, levels)
+}
+
 export function galleryWorlds(levels: readonly PlayGalleryLevel[], starsOf: (id: string) => number): GalleryWorld[] {
   const of = (id: string) => clampStars(starsOf(id))
   const groups = groupByWorld(levels)
+  const newest = groups[groups.length - 1]?.levels.at(-1)?.id
   const worlds = groups.map((g, gi) => {
     const open = worldUnlocked(g.world, levels, of)
     const lock = open ? null : worldLock(g.world, levels, of)
@@ -92,12 +109,24 @@ export function galleryWorlds(levels: readonly PlayGalleryLevel[], starsOf: (id:
       cells: g.levels.map((l, i): GalleryCell => {
         const o = levelUnlocked(l.id, levels, of)
         const stars = of(l.id)
-        return { id: l.id, name: l.name, n: i + 1, stars, open: o, guide: l.guide, state: !o ? 'locked' : stars > 0 ? 'clear' : 'open' }
+        return {
+          id: l.id,
+          name: l.name,
+          n: i + 1,
+          stars,
+          open: o,
+          guide: l.guide,
+          state: !o ? 'locked' : stars > 0 ? 'clear' : 'open',
+          think: !!l.think,
+          isNew: o && !lock && l.id === newest,
+          lock: o ? '' : cellLockText(lockInfo(l.id, levels, of)?.via, g.world, levels),
+        }
       }),
       soon: last && g.world > 1 ? Math.min(SOON_MAX, Math.max(0, WORLD_SIZE - g.levels.length)) : 0,
       lock: lockText(g.world, levels),
       sealed: lock && { need: lock.need, have: lock.have, from: lock.from },
       done: g.levels.length > 0 && g.levels.every((l) => of(l.id) === 3),
+      path: lock && THINK_PATH.every((id) => g.levels.some((l) => l.id === id)) ? [...THINK_PATH] : null,
     }
   })
   const nx = nextRoom(worlds)

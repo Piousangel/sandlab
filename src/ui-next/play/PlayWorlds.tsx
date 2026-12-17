@@ -10,6 +10,8 @@
  *  next   = 하나뿐. 들린 액자 + 꽂힌 천 깃발 + 아래 빛, aria-current="step"
  *  open   = 음각 빈 별 + 납작한 모래 받침
  *  locked = 링크 없는 버튼 + 놋쇠 걸쇠판 + 흐린 실루엣 + 점선 길(잠긴 월드는 작은 액자 한 줄로 접는다)
+ * Think path(#212, D-1217-01): 잠긴 W2 간판 바로 아래 한 줄 3칸(상수) — 같은 칸·길 문법, 선반에서는 그 칸을 뺀다.
+ * tier mid 이상 칸은 명판 아래 'Think' 글줄, 목록 마지막 1판은 'New'(걸쇠 칸·작은 칸 0).
  * 썸네일은 scripts/gen-level-thumbs.mts가 구운 정적 PNG(라이브 캔버스 없음), 액자는 CSS.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -19,7 +21,7 @@ import { Icon } from '../icons/Icon'
 import type { PlayGalleryLevel } from '../shell/playTypes'
 import { galleryWorlds, nextRoom, sealText, type GalleryCell, type GalleryWorld } from './galleryModel'
 import { BrassLatch, ClearStamp, Pennant, SandStar, Strata } from './SelectArt'
-import { trailSegments, type TrailBox, type TrailSeg } from './trail'
+import { trailKind, trailSegments, type TrailBox, type TrailKind, type TrailSeg } from './trail'
 import { thumbSrc } from './thumbSrc'
 
 /** 첫 화면(390에서 첫 두 줄 4칸)만 즉시 로드, 나머지는 lazy. */
@@ -134,16 +136,14 @@ export function WorldsView({
   return (
     <>
       {worlds.map((w) => {
-        const cells = w.cells.map((c) => (
-          <Cell
-            key={c.id}
-            c={c}
-            mini={!!w.sealed}
-            lock={w.lock}
-            eager={order++ < EAGER}
-            onLocked={() => onLocked(w.world, w.lock)}
-          />
-        ))
+        const path = w.path ?? []
+        const cell = (c: GalleryCell, road?: TrailKind) => (
+          <Cell key={c.id} c={c} mini={!!w.sealed} road={road} eager={order++ < EAGER} onLocked={() => onLocked(w.world, c.lock)} />
+        )
+        // Think path 칸은 간판 아래 한 줄에만 — 선반·지도에 두 번 그리지 않는다(data-id 하나)
+        const lane = path.map((id) => w.cells.find((c) => c.id === id)!).map((c, i) => cell(c, i > 0 ? trailKind(c.state) : undefined))
+        const rest = w.cells.filter((c) => !path.includes(c.id))
+        const cells = rest.map((c) => cell(c))
         const soon = Array.from({ length: w.soon }, (_, i) => (
           <li key={`soon-${i}`} className="sl-pg-soon">
             {/* 잠긴 칸과 다른 형태 — '별을 모으면 열린다'가 아니라 '아직 파는 중'(모래에 반쯤 묻힌 액자) */}
@@ -171,14 +171,22 @@ export function WorldsView({
             {!w.sealed && <script dangerouslySetInnerHTML={{ __html: foldScript(w.cells.map((c) => c.id)) }} />}
             <WorldSign w={w} folded={folded} mapId={mapId} onToggle={() => onToggle?.(w.world)} />
             {w.sealed ? (
-              <div className="sl-pg-seal">
-                {/* 열린 맛보기 방 → 잠긴 방 → 파는 중. 390은 가로로 넘기는 선반(높이 예산) */}
-                <ol className="sl-pg-seal-row">
-                  {cells.filter((_, i) => w.cells[i].state !== 'locked')}
-                  {cells.filter((_, i) => w.cells[i].state === 'locked')}
-                  {soon}
-                </ol>
-              </div>
+              <>
+                {lane.length > 0 && (
+                  <div className="sl-pg-path">
+                    <h3 className="sl-pg-lbl sl-pg-path-h">Think path</h3>
+                    <ol className="sl-pg-path-row">{lane}</ol>
+                  </div>
+                )}
+                <div className="sl-pg-seal">
+                  {/* 열린 맛보기 방 → 잠긴 방 → 파는 중. 390은 가로로 넘기는 선반(높이 예산) */}
+                  <ol className="sl-pg-seal-row">
+                    {cells.filter((_, i) => rest[i].state !== 'locked')}
+                    {cells.filter((_, i) => rest[i].state === 'locked')}
+                    {soon}
+                  </ol>
+                </div>
+              </>
             ) : (
               <>
                 <div className="sl-pg-map" id={mapId}>
@@ -333,7 +341,8 @@ function Trail({ world, children }: { world: GalleryWorld; children: React.React
   )
 }
 
-function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolean; lock: string; eager: boolean; onLocked(): void }) {
+/** road = Think path 한 줄에서 앞 칸에서 이 칸으로 오는 길의 종류(지도 길과 같은 문법: 밟힌 실선·점선·잠긴 점선). 지도·선반 칸은 없음. */
+function Cell({ c, mini, road, eager, onLocked }: { c: GalleryCell; mini: boolean; road?: TrailKind; eager: boolean; onLocked(): void }) {
   const locked = c.state === 'locked'
   const next = c.state === 'next'
   const starSize = mini ? 18 : 22
@@ -344,10 +353,13 @@ function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolea
       ))}
     </span>
   )
+  // 'New'는 목록 마지막 1판만 — 모델이 걸쇠 칸·잠긴 월드(작은 칸)를 이미 뺐지만 그리는 쪽도 한 번 더 막는다
+  const fresh = c.isNew && !locked && !mini
   const body = (
     <>
       {crown}
       <span className="sl-pg-frame">
+        {fresh && <span className="sl-pg-new">New</span>}
         {c.state === 'clear' && <ClearStamp />}
         {next && <span className="sl-pg-glow" aria-hidden />}
         {next && <Pennant />}
@@ -368,8 +380,11 @@ function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolea
       <span className="sl-pg-plate">
         <span className="sl-pg-n">{c.id}</span> <span className="sl-pg-pn">{c.name}</span>
       </span>
+      {c.think && <span className="sl-pg-tier">Think</span>}
     </>
   )
+  // 보이는 글자(Think·New)는 접근 이름에도(label-in-name)
+  const tags = `${c.think ? ', Think' : ''}${fresh ? ', new' : ''}`
   const status =
     c.state === 'next'
       ? `next room, ${c.stars} of 3 stars`
@@ -377,16 +392,16 @@ function Cell({ c, mini, lock, eager, onLocked }: { c: GalleryCell; mini: boolea
         ? `cleared, ${c.stars} of 3 stars`
         : 'not played yet'
   return (
-    <li className={`sl-pg-cell${mini ? ' is-mini' : ''}`} data-id={c.id} data-state={c.state} data-stars={c.stars}>
+    <li className={`sl-pg-cell${mini ? ' is-mini' : ''}`} data-id={c.id} data-state={c.state} data-stars={c.stars} data-road={road}>
       {locked ? (
-        <button type="button" className="sl-pg-card is-locked" aria-label={`${c.id} ${c.name}, locked. ${lock}`} onClick={onLocked}>
+        <button type="button" className="sl-pg-card is-locked" aria-label={`${c.id} ${c.name}, locked. ${c.lock}${c.think ? ' Think room.' : ''}`} onClick={onLocked}>
           {body}
         </button>
       ) : (
         <a
           className="sl-pg-card"
           href={`/play/${c.id}`}
-          aria-label={`${c.id} ${c.name}, ${status}`}
+          aria-label={`${c.id} ${c.name}, ${status}${tags}`}
           aria-current={next ? 'step' : undefined}
           data-stars={c.stars}
         >

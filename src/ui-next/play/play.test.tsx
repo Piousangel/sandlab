@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LEVELS } from '@/lib/spill/levels'
 import { levelHash } from '@/lib/spill/level/hash'
-import { ordered, worldUnlocked } from '@/lib/spill/client/catalog'
+import { THINK_LESSONS, THINK_PATH, ordered, worldUnlocked } from '@/lib/spill/client/catalog'
+import { isPull } from '@/lib/spill/client/coach'
 import { M } from '@/lib/spill/sim/materials'
 import { SOON_MAX, WORLD_SIZE, galleryWorlds, primaryAction, sealText } from './galleryModel'
 import { WorldsView, foldScript } from './PlayWorlds'
@@ -32,20 +33,20 @@ describe('전시실 모델', () => {
     expect(ws[0].soon).toBe(0)
     expect(ws.flatMap((w) => w.cells.map((c) => c.id))).toEqual(levels.map((l) => l.id))
   })
-  it('잠금 = catalog 규칙(#413): 월드 첫 칸은 늘 열림, 나머지는 앞 월드 5판 클리어, 이미 깬 칸은 열림', () => {
+  it('잠금 = catalog 규칙(#413·D-1217-01): 월드 첫 칸·Think path 첫 판은 늘 열림, 나머지는 앞 월드 5판 클리어, 이미 깬 칸은 열림', () => {
     // W2 둘째 칸(2-2 Fuse, 11-26 출시)이 실제로 있으니 가짜 레벨 없이 실제 목록으로 본다
     const extra: PlayGalleryLevel[] = levels
     expect(extra.filter((l) => l.world === 2).length).toBeGreaterThanOrEqual(2)
     const locked = galleryWorlds(extra, starsMap({}))
     const w2 = locked.find((w) => w.world === 2)!
-    expect(w2.cells.map((c) => c.open)).toEqual(w2.cells.map((_, i) => i === 0))
+    expect(w2.cells.map((c) => c.open)).toEqual(w2.cells.map((c, i) => i === 0 || c.id === THINK_LESSONS[0]))
     expect(w2.lock).toBe('Clear 5 rooms in World 1 to open this room.')
     const opened = galleryWorlds(extra, starsMap(all(2)))
     expect(opened.find((w) => w.world === 2)!.cells.every((c) => c.open)).toBe(true)
     // 경계: W1 4판(3별씩 12별) = 잠김, 5판(1별씩 5별) = 열림 — 별 수가 아니라 클리어 수
     const w1 = levels.filter((l) => l.world === 1).map((l) => l.id)
     const clears = (n: number, stars: number) => Object.fromEntries(w1.slice(0, n).map((id) => [id, stars]))
-    expect(galleryWorlds(extra, starsMap(clears(4, 3)))[1].cells.slice(1).some((c) => c.open)).toBe(false)
+    expect(galleryWorlds(extra, starsMap(clears(4, 3)))[1].cells.slice(1).filter((c) => c.open).map((c) => c.id)).toEqual([THINK_LESSONS[0]])
     expect(galleryWorlds(extra, starsMap(clears(5, 1)))[1].cells.every((c) => c.open)).toBe(true)
     // 데일리로 먼저 깬 W2 칸은 월드가 잠겨 있어도 열린 칸(clear)
     const pre = galleryWorlds(extra, starsMap({ '2-4': 1 }))[1]
@@ -196,11 +197,12 @@ describe('v3 레벨 선택 — 상태 4단(W1 4판 클리어, W2 봉인)', () =>
   const ws = galleryWorlds(levels, starsMap(PROG))
   const cells = ws.flatMap((w) => w.cells)
   const st = (id: string) => cells.find((c) => c.id === id)!.state
-  it('모델: next는 정확히 1개(1-5), 1-6~1-10 = open, 1-1~1-4 = clear, 2-1 = open, 2-2~ = locked', () => {
+  it('모델: next는 정확히 1개(1-5), 1-6~1-10 = open, 1-1~1-4 = clear, 2-1·2-5(Think path 첫 판) = open, 나머지 W2 = locked', () => {
     expect(cells.filter((c) => c.state === 'next').map((c) => c.id)).toEqual(['1-5'])
     for (const id of ['1-1', '1-2', '1-3', '1-4']) expect(st(id)).toBe('clear')
     expect(['1-6', '1-7', '1-8', '1-9', '1-10', '2-1'].map(st)).toEqual(['open', 'open', 'open', 'open', 'open', 'open'])
-    for (const c of cells.filter((x) => x.id.startsWith('2-') && x.id !== '2-1')) expect(c.state).toBe('locked')
+    expect(st(THINK_LESSONS[0])).toBe('open')
+    for (const c of cells.filter((x) => x.id.startsWith('2-') && x.id !== '2-1' && x.id !== THINK_LESSONS[0])) expect(c.state).toBe('locked')
     expect(primaryAction(ws).href).toBe('/play/1-5')
     expect(ws[1].sealed).toEqual({ need: 5, have: 4, from: ['1-5', '1-6', '1-7'] })
   })
@@ -388,5 +390,86 @@ describe('잠긴 월드(W1 4판 클리어) — 맛보기 방 -> 잠긴 방, 모�
     const c = w2.slice(w2.indexOf('data-id="2-1"'), w2.indexOf('data-id="2-2"'))
     expect(c.indexOf('sl-pg-crown')).toBeGreaterThan(-1)
     expect(c.indexOf('sl-pg-crown')).toBeLessThan(c.indexOf('sl-pg-frame'))
+  })
+})
+
+// ---------- Think path(#212, D-1217-01): 표시 3칸·Think 배지·NEW 마지막 1판 ----------
+describe('Think path 표시 — W2 잠김만 3칸, Think 배지 = tier mid 이상 판 수, NEW = 목록 마지막 1판', () => {
+  // think = 서버(page.tsx)와 같은 tier 유도(isPull) — 판 id 하드코딩 0
+  const T: PlayGalleryLevel[] = ordered(LEVELS).map((l) => ({ id: l.id, world: l.world, name: l.name, line: 'x', guide: true, ...(isPull(l) && { think: true }) }))
+  const thinkIds = T.filter((l) => l.think).map((l) => l.id)
+  const newest = T[T.length - 1].id
+  const w1 = T.filter((l) => l.world === 1).map((l) => l.id)
+  const five = Object.fromEntries(w1.slice(0, 5).map((id) => [id, 1]))
+  const [lesson1, lesson2] = THINK_LESSONS
+  const render = (m: Record<string, number>) => renderToStaticMarkup(<WorldsView worlds={galleryWorlds(T, starsMap(m))} msg={null} onLocked={() => {}} />)
+  const pathHtml = (html: string) => {
+    const i = html.indexOf('class="sl-pg-path"')
+    return i < 0 ? '' : html.slice(i, html.indexOf('</ol>', i))
+  }
+  const ids = (html: string) => [...html.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1])
+
+  it('전제: tier mid 이상 판이 있고 1-3·1-4·2-2는 Think가 아니다(M2만 통과한 판에 Think 0)', () => {
+    expect(thinkIds.length).toBeGreaterThanOrEqual(1)
+    for (const id of ['1-3', '1-4', '2-2']) expect(thinkIds).not.toContain(id)
+  })
+  it('모델: W2 잠김(기록 0) -> path = 상수 3칸, W2 열림 -> null', () => {
+    expect(galleryWorlds(T, starsMap({}))[1].path).toEqual([...THINK_PATH])
+    expect(galleryWorlds(T, starsMap({ [lesson1]: 1, [lesson2]: 1 }))[1].path).toEqual([...THINK_PATH])
+    expect(galleryWorlds(T, starsMap(five))[1].path).toBeNull()
+    expect(galleryWorlds(T, starsMap({}))[0].path).toBeNull()
+  })
+  it('화면: W2 잠김이면 간판 바로 아래(선반보다 앞) 한 줄 3칸, 열리면 레인 0 — 선반·지도와 같은 칸 두 번 0', () => {
+    const sealed = render({})
+    expect(ids(pathHtml(sealed))).toEqual([...THINK_PATH])
+    expect(pathHtml(sealed)).toContain('Think path')
+    const sign2 = sealed.indexOf('id="sl-pg-sign-2"')
+    expect(sealed.indexOf('class="sl-pg-path"')).toBeGreaterThan(sign2)
+    expect(sealed.indexOf('class="sl-pg-path"')).toBeLessThan(sealed.indexOf('class="sl-pg-seal"', sign2))
+    expect(ids(sealed)).toHaveLength(T.length)
+    expect(new Set(ids(sealed)).size).toBe(T.length)
+    const open = render(five)
+    expect(open).not.toContain('sl-pg-path')
+    expect(open).not.toContain('Think path')
+    expect(ids(open)).toHaveLength(T.length)
+  })
+  it('레인 길: 잠긴 단계는 점선 길 + 걸쇠, 깬 단계는 밟힌 길(지도 길과 같은 문법)', () => {
+    const fresh = pathHtml(render({}))
+    const cell = (h: string, id: string) => h.slice(h.indexOf(`data-id="${id}"`), h.indexOf('</li>', h.indexOf(`data-id="${id}"`)))
+    expect(fresh).toMatch(new RegExp(`data-id="${lesson2}"[^>]*data-road="dotted"`))
+    expect(cell(fresh, lesson2)).toContain('sl-pg-latch')
+    expect(cell(fresh, THINK_PATH[2])).toContain('sl-pg-latch')
+    expect(fresh).not.toMatch(new RegExp(`data-id="${lesson1}"[^>]*data-road`))
+    const done = pathHtml(render({ [lesson1]: 2, [lesson2]: 1 }))
+    expect(done).toMatch(new RegExp(`data-id="${lesson2}"[^>]*data-road="worn"`))
+    expect(cell(done, THINK_PATH[2])).not.toContain('sl-pg-latch')
+    expect(done).toContain(`href="/play/${THINK_PATH[2]}"`)
+  })
+  it('잠긴 레인 칸 안내 = 남은 레슨 판(누르면 그 문장), 레인 밖 잠긴 칸은 월드 문장 그대로', () => {
+    const w2 = galleryWorlds(T, starsMap({}))[1]
+    expect(w2.cells.find((c) => c.id === lesson2)?.lock).toBe(`Clear ${lesson1} first to open this room.`)
+    expect(w2.cells.find((c) => c.id === THINK_PATH[2])?.lock).toBe(`Clear ${lesson1} and ${lesson2} first to open this room.`)
+    expect(w2.cells.find((c) => c.id === '2-3')?.lock).toBe(w2.lock)
+    expect(render({})).toContain(`aria-label="${lesson2} ${T.find((l) => l.id === lesson2)!.name}, locked. Clear ${lesson1} first to open this room."`)
+  })
+  it('Think 배지 수 = tier mid 이상 판 수(W2 잠김·열림 모두), 그 칸에만 — 접근 이름에도 Think', () => {
+    for (const m of [{}, five, { [lesson1]: 1, [lesson2]: 1 }]) {
+      const html = render(m)
+      expect(html.match(/class="sl-pg-tier">Think</g)?.length).toBe(thinkIds.length)
+      for (const id of thinkIds) {
+        const c = html.slice(html.indexOf(`data-id="${id}"`), html.indexOf('</li>', html.indexOf(`data-id="${id}"`)))
+        expect(c, id).toContain('class="sl-pg-tier">Think<')
+        expect(c, id).toMatch(/aria-label="[^"]*Think/)
+      }
+    }
+  })
+  it('NEW: W2 열림 -> 목록 마지막 1판 1칸, W2 잠김(작은 칸·걸쇠 칸) -> 0', () => {
+    const open = render(five)
+    expect(open.match(/class="sl-pg-new"/g)?.length).toBe(1)
+    const c = open.slice(open.indexOf(`data-id="${newest}"`), open.indexOf('</li>', open.indexOf(`data-id="${newest}"`)))
+    expect(c).toContain('class="sl-pg-new">New<')
+    expect(galleryWorlds(T, starsMap(five)).flatMap((w) => w.cells).filter((x) => x.isNew).map((x) => x.id)).toEqual([newest])
+    expect(render({})).not.toContain('sl-pg-new')
+    expect(render({ [lesson1]: 1, [lesson2]: 1 })).not.toContain('sl-pg-new')
   })
 })
