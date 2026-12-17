@@ -9,13 +9,13 @@ export const acidVersusStone: Article = {
     'Works out why one acid drop eats about four stone cells per acid cell, checks the prediction on 32 random seeds, and measures how slab thickness and a narrow well decide whether a single drop bores all the way through.',
   cover: { src: '/learn/acid-versus-stone/through-by-thickness.svg', alt: 'Line chart of how often one acid drop bores through stone slabs of different thickness', width: 640, height: 300 },
   published: '2026-12-14',
-  updated: '2026-12-14',
+  updated: '2026-12-17', // copy-audit-1217 사실 정정
   sections: [
     {
       heading: 'Two numbers in one rule',
       paragraphs: [
         'Acid arrives in World 2 of Spill, Sandlab\'s puzzle mode, as a single drop: a 4 by 4 stamp of 16 acid cells that you place before pressing Run. Whether that drop opens the way or fizzles out comes down to one rule in the reaction table, and that rule carries two numbers. A few units recur below. The simulation advances in ticks, 60 per second. The board is made of cells; four by four cells make a tile, the unit you place moves on. A salt is the random seed each level carries, and rerunning a test on several salts shows how much of a result is luck.',
-        'The first is the bite. When an acid cell touches stone, metal, wood or plank, each contact check has a 5 percent chance of turning the solid cell into smoke. The second is the cost. Every time a bite succeeds, the acid cell itself is used up with a 25 percent chance and becomes empty. Acid is only used up when a bite succeeds, so it can sit against stone for as long as it takes. Dirt and wall appear in no acid rule, which is why acid poured on dirt simply lies there.',
+        'The first is the bite. When an acid cell touches stone, metal, wood or plank, each contact check has a 5 percent chance of turning the solid cell into smoke. The second is the cost. Every time a bite succeeds, the acid cell itself is used up with a 25 percent chance and becomes empty. Against stone, acid is only used up when a bite succeeds, so it can sit against stone for as long as it takes. Dirt and wall appear in no acid rule, which is why acid poured on dirt simply lies there.',
         'Those two dice settle how much an acid drop can do. The bite chance only decides how fast. The cost decides how much, because every acid cell keeps biting until a successful bite also costs it the cell. With a 25 percent chance per bite, the average number of bites before that happens is four. So, on average, each acid cell removes four solid cells, and a 16-cell drop removes 64.',
       ],
     },

@@ -3,6 +3,7 @@ import type { LevelGuide } from '@/lib/spill/guide/types'
 // 주장은 시뮬레이터로 확인한 것만 쓴다(2026-11-11, src/lib/spill/verify/evaluate로 레벨별 대안 수순 실행).
 // 레벨 맵·par가 바뀌면 이 글도 다시 확인한다. 수치(par·목표량)는 페이지가 레벨 정의에서 직접 그린다.
 const D = '2026-11-11'
+const COPYFIX = '2026-12-17' // 공개 글 사실 점검 정정(copy-audit-1217) 머지일 — 공략 글 문장이 바뀐 판만
 
 export const W1_GUIDES: LevelGuide[] = [
   {
@@ -10,7 +11,7 @@ export const W1_GUIDES: LevelGuide[] = [
     title: '1-1 First Drop guide: where to dig and how the gem gets wet',
     description: 'How the first Sandlab Spill level works: why a single dig is enough, where to cut so the water lands in the pot fast, and how the gem fills.',
     published: D,
-    updated: D,
+    updated: COPYFIX, // copy-audit-1217 사실 정정(조작 설명·별 문장)
     lesson: 'Water only moves once you give it a way down, and where it lands decides everything after.',
     sections: [
       {
@@ -31,7 +32,7 @@ export const W1_GUIDES: LevelGuide[] = [
       {
         heading: 'Getting all three stars',
         paragraphs: [
-          'This is the one level in the first world where a single run can earn everything: the clear, the gem and par. Par here asks for one move and a quick finish, so any extra dig costs you that star. Aim for a short vertical cut that sits over the pot but not over its outer wall.',
+          'A single run can earn everything here: the clear, the gem and par. Par here asks for one move and a quick finish, so any extra dig costs you that star. Aim for a short vertical cut that sits over the pot but not over its outer wall.',
           'If you miss, press Retry. Your dig stays where you put it, so you can nudge it one tile and run again without redrawing anything.',
         ],
       },
@@ -140,7 +141,7 @@ export const W1_GUIDES: LevelGuide[] = [
     title: '1-5 Gatekeeper guide: letting sand seal the skull pit first',
     description: 'Beat Sandlab Spill 1-5 Gatekeeper: why the skull pit fails the level, how falling sand plugs it, and when to open the gate.',
     published: D,
-    updated: D,
+    updated: COPYFIX, // copy-audit-1217 사실 정정(게이트 탭 설명)
     lesson: 'Some moves are about when, not where. Wait for the scene to make itself safe, then act.',
     sections: [
       {
@@ -154,7 +155,7 @@ export const W1_GUIDES: LevelGuide[] = [
         heading: 'Why waiting wins',
         paragraphs: [
           'Open the gate immediately and the water rushes across the floor and pours into the skull pit. The fix is already in the level: the sand spout is aimed straight at the pit. Give it a moment and the sand fills the pit to the brim, turning it into flat floor that water can run over.',
-          'The gate cannot be opened right away anyway. It stays dim until the sand has had time to do its job, then starts to blink. That blinking period is your window. Any tap inside it worked in our runs, but an early tap reaches the pot sooner, so the par star rewards opening as soon as the gate lights up.',
+          'The gate can be tapped at any moment once the run starts, so do not tap it at once. It stays dim until the sand has had time to do its job, then starts to blink. That blinking period is your window. Any tap inside it worked in our runs, but an early tap reaches the pot sooner, so the par star rewards opening as soon as the gate lights up.',
         ],
       },
       {
@@ -205,7 +206,7 @@ export const W1_GUIDES: LevelGuide[] = [
     title: '1-7 Two Taps guide: getting the order right',
     description: 'How to clear Sandlab Spill 1-7 Two Taps: two gates, a sand spout and a water spout, why the order matters and how long to wait between taps.',
     published: D,
-    updated: D,
+    updated: COPYFIX, // copy-audit-1217 사실 정정(게이트 탭 설명·실패 문구)
     lesson: 'When two things race, decide which one should arrive first.',
     sections: [
       {
@@ -219,7 +220,7 @@ export const W1_GUIDES: LevelGuide[] = [
         heading: 'Order of operations',
         paragraphs: [
           'Release the water first and it reaches the skull pit long before any sand arrives, and the run fails almost instantly. That happened in every water-first attempt we tried. Release the sand first and it buries the pit, so when the water comes along it rolls straight over the filled hole and down into the pot.',
-          'Once the sand gate is open, the water gate unlocks after a short delay. You do not have to wait long. In testing, opening the water gate shortly after the sand gave the quickest clears, comfortably under par.',
+          'Once the sand gate is open, the water gate starts to blink after a short delay. You do not have to wait long. In testing, opening the water gate shortly after the sand gave the quickest clears, comfortably under par. The blink is only a cue; the gate can be tapped before it.',
         ],
       },
       {
@@ -232,12 +233,12 @@ export const W1_GUIDES: LevelGuide[] = [
       {
         heading: 'Reading a failed run',
         paragraphs: [
-          'Spill tells you why a run ended, and on this level there are only two answers. “It reached the skull pot” means water got into the pit before the sand had filled it, so the sand needs a head start. “Everything settled” means the scene went quiet with the pot still short, usually because the water gate stayed shut too long, so open it sooner. Either way, Retry puts you back at the start with nothing to rebuild, because there was nothing to dig in the first place.',
+          'Spill tells you why a run ended, and on this level it comes down to two answers. If the line mentions the skull pot, water got into the pit before the sand had filled it, so the sand needs a head start. If it says the gate stayed shut, or that the pot got nothing, a trickle or only part of its fill, the scene went quiet with the pot still short, usually because the water gate stayed shut too long, so open it sooner. Either way, Retry puts you back at the start with nothing to rebuild, because there was nothing to dig in the first place.',
           'Roughly half of all the timing pairs we simulated cleared, which makes this one of the friendlier levels once the order clicks.',
         ],
       },
     ],
-    hints: ['One of the two spouts makes the skull pit safe.', 'Open the sand gate first, then open the water gate as soon as it unlocks.'],
+    hints: ['One of the two spouts makes the skull pit safe.', 'Open the sand gate first, then open the water gate the moment it starts to blink.'],
   },
   {
     id: '1-8',

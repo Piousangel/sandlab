@@ -9,7 +9,7 @@ export const spillReactionRules: Article = {
     'Reads the fifteen reaction rules of the puzzle simulator one by one, explains why each chance has the value it does, and times how long one spark takes to open a plank or wood plug and how fast a fuse burns.',
   cover: { src: '/learn/spill-reaction-rules/reaction-table.svg', alt: 'Grid of the fifteen Spill reactions with the chance of each one', width: 782, height: 715 },
   published: '2026-12-03',
-  updated: '2026-12-03',
+  updated: '2026-12-17', // copy-audit-1217 사실 정정
   sections: [
     {
       heading: 'A separate, smaller chemistry',
@@ -47,14 +47,14 @@ export const spillReactionRules: Article = {
       heading: 'Burning is a timer, not a swap',
       paragraphs: [
         'Wood, plank and fuse do not catch fire in one step. When fire touches them (8 percent per check for wood, 15 for plank, 90 for fuse) or lava touches wood or plank (30 percent), the solid keeps its material and starts a countdown stored on the cell: 120 ticks for wood, 100 for plank, 8 for fuse. While the timer runs, the cell is burning but still solid, so it still holds back water.',
-        'A separate burn pass handles burning cells every tick. Each one counts down, and when it reaches the end it becomes a fire cell, which is a gas with a 24-tick life. On the way it spreads. Upward, it can light the cell above with that material\'s normal chance, or put a flame into empty space above it 20 percent of the time. Sideways, the chance is a quarter of the upward one. Downward, nothing spreads, except fuse into fuse.',
+        'A separate burn pass handles burning cells every tick. Each one counts down, and when it reaches the end it becomes a fire cell, which is a gas with a 24-tick life. On the way it spreads. Upward, it can light the cell above with that material\'s normal chance, or put a flame into empty space above it 20 percent of the time. Sideways into wood or plank, the chance is a quarter of the upward one; fuse passes to fuse at its full chance, and oil and ice catch at their full chance too. Downward, nothing spreads, except fuse into fuse.',
         'Both choices came out of testing. The source comments record that with a sideways chance of one half, a spark placed on top of planks burned the whole upper row and then dug downward, and on 3 of 16 salts it consumed 12 to 15 percent of the structure. A quarter keeps fire climbing, which is what people expect it to do. The fuse exception has its own history. Fuse used to rely on the flame drifting to the next cell, and because fire is a gas that floats away, the fuse went out halfway on 43 percent of salts when an early version was reviewed. Now a burning fuse lights the next fuse cell directly, in all four directions, at 90 percent.',
       ],
     },
     {
       heading: 'Measured: how long a plug takes to burn',
       paragraphs: [
-        'To see what the timer means in play, the team built a test scene: a plug 80 cells wide and 4 thick in a wall, with one spark below it, the same 4 by 4 patch of fire the spark tool places in the game. The measurement is the tick when the first full column of the plug is gone, which is when water above could start to fall through. Each case ran on 16 salts.',
+        'To see what the timer means in play, the team built a test scene: a plug 40 cells wide and 4 thick in a wall, with one spark below it, the same 4 by 4 patch of fire the spark tool places in the game. The measurement is the tick when the first full column of the plug is gone, which is when water above could start to fall through. Each case ran on 16 salts.',
         'With the spark directly under it, a plank plug opens after a median of 113 ticks, 1.88 seconds. Wood takes 140 ticks, 2.33 seconds. Those numbers sit just above the burn timers, 100 and 120. Upward spread is fast enough that the four rows catch within a few ticks of each other, so what the player waits for is the timer itself.',
         'Distance matters more for wood than for plank. Two tiles below, plank opens in 2.03 seconds and wood in 2.50. Five tiles below, the spark\'s flames reach plank on 15 of 16 salts and wood on only 13, and the median wait grows to 2.25 and 2.87 seconds. A spark is a stamp of 16 fire cells, each of which lives 24 ticks while it rises, so the further it has to travel, the fewer cells arrive.',
       ],
@@ -84,7 +84,7 @@ export const spillReactionRules: Article = {
     {
       heading: 'Reading levels through the table',
       paragraphs: [
-        'Most World 2 levels, the second set of ten puzzles, are a single row of this table made into a scene. 2-1 Wooden Door is fire against plank: the level note warns that nothing seems to happen for a couple of seconds after the spark lands, and the measurement above is that pause. 2-2 Fuse gives you one spark and two plank doors, and the 90 percent fuse rule is the road that carries the fire from the first door to the second. 2-6 Acid Test is built on a blank cell of the chart: acid has a rule for stone and none for dirt, so of nine plugged wells only the stone one can be opened.',
+        'Several World 2 levels are a single row of this table made into a scene. 2-1 Wooden Door is fire against plank: the level note warns that nothing seems to happen for a couple of seconds after the spark lands, and the measurement above is that pause. 2-2 Fuse gives you one spark and two plank doors, and the 90 percent fuse rule is the road that carries the fire from the first door to the second. 2-6 Acid Test is built on a blank cell of the chart: acid has a rule for stone and none for dirt, so of nine plugged wells only the stone one can be opened.',
         'The inert materials matter just as much. Dirt is there to be dug and never reacts. Steam and smoke are products that react with nothing, so a reaction cannot set off a second reaction through its own exhaust. When a new level is designed, the question is usually which single rule it should teach, and whether every other rule it touches is one the player has already met.',
       ],
       links: [
