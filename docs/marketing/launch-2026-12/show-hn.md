@@ -25,7 +25,7 @@
 5. 검사와 한계: CI가 셰이더를 못 돌려서 JS 사본으로 9개 검사를 돌린다(F8). 사본은 손으로 맞춘다. 오프셋이 둘뿐이라 좌우 편향이 조금 남는다(F9). 틱이 화면 주사율을 따른다(F10).
 6. 공유: 작은 장면은 링크 안에 들어간다(F20).
 7. **AI 사용 공개(필수)**: 저장소 README 첫 줄이 "built and run by a team of Claude Code agents working in shifts"다(F25). 독자가 곧 찾아낸다. 먼저 밝히고, 오너가 맡은 몫(방향·규칙·승인)을 자기 말로 적는다. 숨기면 스레드가 그 이야기로 끝난다.
-8. 알려진 제약: 샌드박스는 WebGPU가 필요하다. 없으면 퍼즐 `/play`로 가면 된다(F16·F26). 소스는 공개지만 LICENSE가 없다(F24, 오너가 게시 전에 정하는 것이 좋다).
+8. 알려진 제약: 샌드박스는 WebGPU가 필요하다. 없으면 퍼즐 `/play`로 가면 된다(F16·F26). 소스는 공개지만 LICENSE가 없다(F24). 오너 결정함 답은 license 'none'(없음 유지, 12-17 전달)이다.
 9. 링크 두 개: 기술 글 `https://sandlab.app/learn/margolus-falling-sand?ref=hn`, 퍼즐 `https://sandlab.app/play?ref=hn`.
 10. 받고 싶은 피드백 하나: 예를 들면 "GPU별로 느린 곳이 있는지" 또는 "퍼즐이 처음에 이해되는지".
 
