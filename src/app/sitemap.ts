@@ -7,7 +7,7 @@ import { ordered } from '@/lib/spill/client/catalog'
 import { guideFor } from '@/lib/spill/guide/guides'
 import { guideLastmod, playLastmod } from '@/lib/play-lastmod'
 import { articleLastmod } from '@/lib/learn-lastmod'
-import { hubLastmod } from '@/lib/hub-lastmod'
+import { PRIVACY_MAIN_UPDATED, hubLastmod } from '@/lib/hub-lastmod'
 
 // 정적 export에 필요 — 빌드 때 sitemap.xml 파일로 굽는다.
 export const dynamic = 'force-static'
@@ -38,7 +38,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.6,
     })),
     { url: `${SITE}/about`, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${SITE}/privacy`, changeFrequency: 'yearly', priority: 0.2 },
+    { url: `${SITE}/privacy`, lastModified: PRIVACY_MAIN_UPDATED.date, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${SITE}/terms`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${SITE}/contact`, changeFrequency: 'yearly', priority: 0.2 },
   ]

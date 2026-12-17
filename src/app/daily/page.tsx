@@ -72,10 +72,12 @@ export default function Page() {
             Playing does send usage counts to our server, each with a random device id made in your browser: opening the
             daily, the time to your first move, pressing Run, restarting, a failed run with its cause, its attempt number
             and whether your first move was close to the solution or to a known trap, a clear with its moves and time, a
-            hint or the solution being shown or opened, and pressing share. Each clear is also sent with its moves, its
-            time and a random player id so it can be counted for that level; to stop flooding, the server keeps a
-            shortened hash of your IP address with it. Neither id is tied to an account, an email or your name. The
-            privacy page explains the usage counts. Missed days show as thin bands. Want to try the physics sandbox the puzzles are built
+            hint or the solution being shown or opened, and pressing share. Each clear also sends the level and its version,
+            your moves, how long the run took and a random player id. For the first clear of each level the server
+            keeps that player id with a shortened hash of your IP address, and adds the moves and time to a tally
+            with no id. Neither id is tied to an account, an email or your name. Like every page, this one also
+            sends one empty request a day for the visitor count. The privacy page lists everything that is
+            stored. Missed days show as thin bands. Want to try the physics sandbox the puzzles are built
             on? Open the <a href="/">home page</a>, or read how the engine works in the <a href="/learn">Learn</a>{' '}
             section.
           </p>
