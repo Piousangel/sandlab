@@ -48,6 +48,8 @@ export const PAIRS = [
   ['ink', 'bone-2', 3, '별 ink 윤곽 / 카드(비텍스트)'],
   ['ember-edge', 'bone', 3, '주 pill 그림자 턱 --sl-lift-ember(비텍스트)'],
   ['ink', 'stone', 4.5, '보조 원형 아이콘·글자'],
+  // Think 배지 글줄(#212, D-1217-01) — 잠긴 월드 선반·Think path 판의 가장 어두운 단
+  ['ink-2', '#e4d4b5', 4.5, 'Think 배지 글줄(선반·Think path 판 위)'],
   ['ink-2', 'stone', 4.5, '비활성 주 pill 글자(stone 면)'],
   ['stone-line', 'bone', 3, '보조 원형 1px 선 / 바탕(비텍스트)'],
   ['stone-line', 'bone-2', 3, '보조 원형 1px 선 / 카드(비텍스트)'],

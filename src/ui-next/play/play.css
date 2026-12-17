@@ -1080,6 +1080,91 @@
     gap: 14px 16px;
   }
 }
+/* ---------- Think path(#212, D-1217-01): 잠긴 W2 간판 바로 아래 한 줄 3칸 — 선반과 같은 작은 칸 문법,
+   앞 칸에서 오는 길은 지도 길과 같은 세 종류(밟힌 실선·점선·잠긴 점선 + 걸쇠). 390에서 3칸 96×3 + 18×2 = 324px(≤338) ---------- */
+.sl-pg-path {
+  margin-top: 10px;
+  padding: 10px 10px 8px;
+  border-radius: 20px 16px 21px 17px / 17px 21px 16px 20px;
+  background: var(--sl-pg-grain), linear-gradient(180deg, #efe4cd, #e4d4b5);
+  box-shadow:
+    inset 0 2px 4px rgba(108, 70, 30, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+}
+.sl-pg-path-h {
+  margin-bottom: 4px;
+}
+.sl-pg-path-row {
+  list-style: none;
+  margin: 0;
+  padding: 2px 2px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+.sl-pg-path-row > li {
+  flex: 0 1 96px;
+  min-width: 0;
+}
+/* 앞 칸 → 이 칸 길(장식): 액자 세로 가운데에서 칸 사이 틈만큼 왼쪽으로 — 칸 폭이 줄어도(360) 액자에 붙어 있다 */
+.sl-pg-path-row > li[data-road] .sl-pg-frame::after {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: 18px;
+  margin-top: -3px;
+  border-top: 6px solid #c4a06a;
+  pointer-events: none;
+}
+.sl-pg-path-row > li[data-road='plain'] .sl-pg-frame::after {
+  margin-top: -2px;
+  border-top: 5px dotted #a07a48;
+}
+.sl-pg-path-row > li[data-road='dotted'] .sl-pg-frame::after {
+  margin-top: -1px;
+  border-top: 3px dotted #9c7a4c;
+}
+@media (min-width: 640px) {
+  .sl-pg-path {
+    width: fit-content;
+    max-width: 100%;
+  }
+  .sl-pg-path-row {
+    gap: 24px;
+  }
+  .sl-pg-path-row > li {
+    flex-basis: 104px;
+  }
+  .sl-pg-path-row > li[data-road] .sl-pg-frame::after {
+    width: 24px;
+  }
+}
+/* tier mid 이상 칸: 명판 아래 글줄 하나(본문 서체 12px, ink-2 — 가장 어두운 바닥 #e4d4b5 위 5.3:1, check:contrast) */
+.sl-pg-tier {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--sl-ink-2);
+}
+/* 목록 마지막 1판 'New' — 열린 큰 칸의 액자 왼쪽 위(별 문장·깃발과 안 겹침). 어두운 면 + on-kiln(4.5↑) */
+.sl-pg-new {
+  position: absolute;
+  z-index: 3;
+  left: -6px;
+  top: -6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-family: var(--sl-font-mono);
+  font-size: var(--sl-fs-label);
+  line-height: 14px;
+  letter-spacing: var(--sl-ls-label);
+  text-transform: uppercase;
+  color: var(--sl-on-kiln);
+  background: var(--sl-kiln);
+}
 /* 파는 중: 어두운 우물에 쌓인 모래 둔덕 + 삽(잠긴 칸·빈 로딩 칸과 다른 형태) */
 .sl-pg-dig {
   position: absolute;

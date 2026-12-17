@@ -5,6 +5,7 @@ import LevelList from '@/components/spill/LevelList'
 import { LEVELS } from '@/lib/spill/levels'
 import { ordered, worldName } from '@/lib/spill/client/catalog'
 import { describeLevel } from '@/lib/spill/client/describe'
+import { isPull } from '@/lib/spill/client/coach'
 import { guideFor } from '@/lib/spill/guide/guides'
 // 리디자인 P8: 새 셸(프리뷰 빌드)은 전시실(PlayGallery), classic(prod)은 null → 아래 지금 화면 그대로
 import { PlayGallery } from '@ui-shell'
@@ -36,13 +37,15 @@ export default function Page() {
           name: l.name,
           line: `${worldName(l.world)}. ${describeLevel(l).goals.join('. ')}.`,
           guide: !!guideFor(l.id),
+          // Think 배지·Think path 해금(D-1217-01): tier mid 이상을 서버에서 boolean 하나로만 — 레벨 정의·difficulty.json은 보내지 않는다
+          ...(isPull(l) && { think: true }),
         }))}
         intro={INTRO}
       >
         <JsonLd data={JSON_LD} />
       </PlayGallery>
     )
-  const items = levels.map((l) => ({ id: l.id, world: l.world, name: l.name }))
+  const items = levels.map((l) => ({ id: l.id, world: l.world, name: l.name, ...(isPull(l) && { think: true }) }))
   return (
     <ContentShell>
       <JsonLd data={JSON_LD} />

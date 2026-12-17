@@ -76,9 +76,13 @@ export function statCells(o: { moves: number; ticks: number; par: { moves: numbe
 /** 오늘의 데일리로 가는 글자 — 마지막 방 주 행동과 레벨 결과 판 보조 줄(#463)이 같이 쓴다. */
 const DAILY_CTA = 'Play today’s daily'
 
-/** 주 행동 — 다음 방(레벨 id + 이름). 마지막 방이면 오늘의 데일리. */
+/**
+ * 주 행동 — 다음 방(레벨 id + 이름). 마지막 방이면 오늘의 데일리.
+ * nextHref '/play' = 다음 판이 잠겼고 그 뒤 열린 안 깬 판도 없음(Think path, D-1217-01) → 레벨 목록(패널 링크와 같은 'All levels').
+ */
 export function nextAction(nextHref: string | null, nextName: string | null): { href: string; label: string } {
   if (!nextHref) return { href: '/daily', label: DAILY_CTA }
+  if (nextHref === '/play') return { href: '/play', label: 'All levels' }
   const id = nextHref.split('/').pop() ?? ''
   return { href: nextHref, label: `Next room · ${id}${nextName ? ` ${nextName}` : ''}` }
 }

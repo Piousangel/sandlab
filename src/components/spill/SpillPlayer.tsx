@@ -30,6 +30,7 @@ import { failEvent, firstCluster, stuckEventFor } from '@/lib/spill/client/stuck
 import { clearEvent, hintShownEvent, watchStartEvent } from '@/lib/spill/client/exposure'
 import { CAUSE_CODES, observeFail, type CauseLine } from '@/lib/spill/client/cause'
 import { coachView, hintStages } from '@/lib/spill/client/coach'
+import { resultNext, type LevelRef } from '@/lib/spill/client/catalog'
 import { CoachGateContext } from '@/lib/spill/client/coachGate'
 import { currentUaClass } from '@/lib/sand/ua'
 import Hud from './Hud'
@@ -58,6 +59,11 @@ interface Props {
   /** 새 HUD(프리뷰) 전용: 제목 옆 표식(기본 레벨 id — 데일리는 No.N)과 뒤로 가기 링크. */
   badge?: string
   back?: { href: string; label: string }
+  /**
+   * 잠김 판정용 판 목록(/play/[id]의 LOCK_REFS, D-1217-01). 있으면 결과 판 '다음 방'만 이 기기 기록으로 고른다 —
+   * 다음 판이 잠겼으면 목록 순서로 그 뒤 첫 열림·미클리어 판(W2 잠긴 기기에서 2-6 → 2-8), 없으면 /play. 서버 'Next:'·설명 패널은 그대로.
+   */
+  lockRefs?: readonly (LevelRef & { name: string })[]
 }
 
 interface Card {
@@ -137,7 +143,7 @@ function measure(probe: HTMLElement | null): Layout {
 
 const cellCenter = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
 
-export default function SpillPlayer({ level, nextId, nextName, onCleared, children, notice, badge, back }: Props) {
+export default function SpillPlayer({ level, nextId, nextName, onCleared, children, notice, badge, back, lockRefs }: Props) {
   const [ctl] = useState(() => new SpillController(level))
   const [audio] = useState(() => new SpillAudio())
   const fx = useRef(new Fx(level.salt || 1))
@@ -590,6 +596,18 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     setSelected(v)
   }
 
+  // 클리어 뒤 '다음 방'(D-1217-01): 결과 판 CTA와 HUD Next가 같은 곳으로 간다. 이 기기 기록을 그때 읽는다(방금 깬 판은 recordResult가 이미 저장).
+  // 다음 판이 잠겼으면 목록 순서로 그 뒤 첫 열림·미클리어 판(W2 잠긴 기기에서 2-6 → 2-8), 없으면 /play. lockRefs가 없으면(데일리) 서버 nextId 그대로
+  const pickNext = useCallback((): { href: string; name: string | null } | null => {
+    const plain = nextId ? { href: `/play/${nextId}`, name: nextName ?? null } : null
+    if (!lockRefs || !nextId) return plain
+    const n = resultNext(lockRefs, level.id, (id) => {
+      const r = loadRecord(id)
+      return r ? starCount(r.stars) : 0
+    })
+    return n === 'hub' ? { href: '/play', name: null } : n ? { href: `/play/${n.id}`, name: n.name } : plain
+  }, [lockRefs, nextId, nextName, level.id])
+
   const onRun = (a: RunAction) => {
     audio.unlock()
     if (modeRef.current === 'autoplay') return
@@ -597,7 +615,7 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
     else if (a === 'pause') ctl.pause()
     else if (a === 'resume') ctl.resume()
     else if (a === 'retry') retry()
-    else if (a === 'next' && nextId) location.href = `/play/${nextId}`
+    else if (a === 'next' && nextId) location.href = pickNext()?.href ?? `/play/${nextId}`
   }
 
   const retry = () => {
@@ -730,6 +748,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
       />
     </div>
   )
+  // 결과 판 '다음 방' — 결과 판이 뜰 때 한 번 고른다(HUD Next와 같은 pickNext)
+  const resultGo = useMemo(() => (card ? pickNext() : null), [card, pickNext])
   const resultCard = card && s.phase === 'cleared' && SpillResult && (
     // 결과 화면(리디자인 P5). 옛 결과 카드(ResultCard)는 #108에서 지웠다 — classic 빌드는 next.config.ts가 막는다
     <SpillResult
@@ -745,8 +765,8 @@ export default function SpillPlayer({ level, nextId, nextName, onCleared, childr
       onSkip={() => fx.current.skip()}
       solution={card.solution}
       daily={card.daily}
-      nextHref={nextId ? `/play/${nextId}` : null}
-      nextName={nextName ?? null}
+      nextHref={resultGo?.href ?? null}
+      nextName={resultGo?.name ?? null}
       gems={{ got: card.result.gems, total: card.result.gemTotal }}
       onPractice={retry}
     />

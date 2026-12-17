@@ -3,6 +3,7 @@ import SpillPlayer from '@/components/spill/SpillPlayer'
 import { LEVELS } from '@/lib/spill/levels'
 import { levelById, nextLevel, ordered, worldName } from '@/lib/spill/client/catalog'
 import { describeLevel } from '@/lib/spill/client/describe'
+import { isPull } from '@/lib/spill/client/coach'
 import { materialStaticParams } from '@/lib/guide/reactions'
 import { guideFor } from '@/lib/spill/guide/guides'
 import { levelNoteFor } from '@/content/level-notes'
@@ -40,8 +41,11 @@ function boardAlt(id: string, name: string, d: ReturnType<typeof describeLevel>)
   return `The ${id} ${name} board before Run. Goal: ${goal}.${mats}`
 }
 const a = { color: '#A04F00', fontWeight: 700 } as const
-/** 잠김 판정에 쓰는 판 목록(id·월드·이름만 — 레벨 정의는 클라이언트로 보내지 않는다). */
-const LOCK_REFS = ordered(LEVELS).map((l) => ({ id: l.id, world: l.world, name: l.name }))
+/**
+ * 잠김 판정에 쓰는 판 목록(id·월드·이름 + tier mid 이상이면 think: true 하나 — 레벨 정의는 클라이언트로 보내지 않는다).
+ * 띠(LockBand)와 결과 판 다음 방(SpillPlayer, D-1217-01)이 같은 목록을 쓴다.
+ */
+const LOCK_REFS = ordered(LEVELS).map((l) => ({ id: l.id, world: l.world, name: l.name, ...(isPull(l) && { think: true }) }))
 
 export default async function Page({ params }: Props) {
   const { id } = await params
@@ -52,7 +56,7 @@ export default async function Page({ params }: Props) {
   // <main> 하나(D-1202-09 #204): 플레이 화면 전체(헤더 h1·보드·설명 패널)가 이 쪽의 본문이다
   return (
     <main className="sl-play-main">
-    <SpillPlayer level={level} nextId={next?.id ?? null} nextName={next?.name ?? null} notice={<LockBand id={level.id} levels={LOCK_REFS} />}>
+    <SpillPlayer level={level} nextId={next?.id ?? null} nextName={next?.name ?? null} lockRefs={LOCK_REFS} notice={<LockBand id={level.id} levels={LOCK_REFS} />}>
       {LevelAside ? (
         <LevelAside
           id={level.id}
