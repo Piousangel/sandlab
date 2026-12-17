@@ -1879,3 +1879,92 @@
 .sl-sp-name {
   letter-spacing: 0;
 }
+
+/* ======================================================================================================
+ * PR4(#316, D-1204-01·D-1209-12) HUD 재질 — '평면 SaaS 카드' 지적(3/3)을 사암 판으로. 보드 안 렌더·결과 판 별(fx)은 건드리지 않는다.
+ *  - 결(grain): 절차 SVG 노이즈 세 겹(모래 알갱이 어두운 점·밝은 점 + 가로로 늘인 지층 띠) — /play 레벨 선택(play.css --sl-pg-grain)과 같은 기법, 이미지 파일·요청 0.
+ *    feTurbulence는 seed 고정이라 같은 빌드면 같은 픽셀(캡처 결정성 그대로). 기계 관문: 카드 평탄도(중앙값 ±2 L* 안 픽셀) ≤60%.
+ *  - 두께: 테 3px를 빛 방향 베벨 색(위 밝게·아래 어둡게) + 바닥 턱 6px + 접지 그림자 — 그림자 2층 그대로(단언 12), 모서리 값 새로 0.
+ *  - 글자: 판 위 글자는 ink(ink-2 머리글 → ink). 판 면 중앙값 L* ≈ 81(준비 판 82.6과 ±3 — 결과 판도 같은 판, result.css).
+ * ==================================================================================================== */
+.sl-spill,
+.sl-ds {
+  --sp-tex-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .27 0 0 0 0 .1 1.4 0 0 0 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --sp-tex-lite: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='1' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .97 0 0 0 0 .88 0 1.6 0 0 -.8'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --sp-tex-strata: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .07' numOctaves='3' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .29 0 0 0 0 .12 1.1 0 0 0 -.42'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* 사암 판 면: 윗변 빛(2px) → 밝은 점 → 어두운 점 → 지층 → 바탕 */
+  --sp-slab: linear-gradient(180deg, rgba(255, 248, 228, 0.55), rgba(255, 248, 228, 0) 3px), var(--sp-tex-lite), var(--sp-tex-grain), var(--sp-tex-strata), linear-gradient(180deg, #ecd8b1 0%, #dfc79e 100%);
+  --sp-slab-edge: #f1ddb2 #dcbd86 #a97f4a #dcbd86;
+  --sp-slab-lift: 0 6px 0 #6e4a22, 0 20px 30px -16px rgba(40, 22, 8, 0.7);
+}
+@media (min-width: 900px) {
+  .sl-sp-card,
+  .sl-spill[data-fill] .sl-sp-card {
+    border: 3px solid;
+    border-color: var(--sp-slab-edge);
+    background: var(--sp-slab);
+    box-shadow: var(--sp-slab-lift);
+  }
+  .sl-sp-stage[data-scene='fail'] .sl-sp-card:not([data-side]),
+  .sl-spill[data-fill] .sl-sp-stage[data-scene='fail'] .sl-sp-card:not([data-side]) {
+    border-color: var(--sl-warn);
+  }
+}
+.sl-sp-card .sl-sp-cap {
+  color: var(--sl-ink);
+}
+
+/* 별 배지(준비·Run 상태 — 1366 STARS 카드 · 390 별 칩 · 칩 모드 진행 줄): 사암 동전 24(카드 28) 위 별 20.
+   open = 오목한 홈(안쪽 그늘), got = 금빛 동전(솟음), lost = 흐린 회사암. 그림자 2층 이하, 모서리 50%(기존 값) */
+.sl-sp-star-b {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 64%, #f6e9cb 0 44%, #dcc293 100%);
+  box-shadow: inset 0 1.5px 2px rgba(60, 36, 12, 0.4), 0 1px 0 rgba(255, 250, 236, 0.9);
+}
+.sl-sp-star[data-state='got'] .sl-sp-star-b {
+  background: radial-gradient(circle at 50% 34%, #fff4d2 0 30%, #f2d38a 62%, #d29a3e 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1.5px 0 #8e5a12;
+}
+.sl-sp-star[data-state='lost'] .sl-sp-star-b {
+  background: radial-gradient(circle at 50% 40%, #ebe2d0 0 40%, #cdbd9f 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 0 #9a8667;
+}
+.sl-sp-stars {
+  gap: 1px;
+  padding: 0 4px;
+}
+.sl-sp-card .sl-sp-star-b {
+  width: 28px;
+  height: 28px;
+}
+@media (max-width: 419px) {
+  .sl-sp-stars {
+    padding: 0 1px;
+  }
+}
+/* 목표 칩·별 칩(390 목표 띠 · 칩 모드 헤더): 평평한 bone-2 알약 → 사암 돌(결 + 바닥 턱 한 겹). 상태 테(done·hit·dry·warn)는 그대로 */
+.sl-sp-goal,
+.sl-sp-gem,
+.sl-sp-stars {
+  border-color: #d6bd8e;
+  background: var(--sp-tex-grain), var(--sp-stone);
+  box-shadow: 0 2px 0 #c9a468;
+}
+.sl-sp-goal[data-state='hit'],
+.sl-sp-goal[data-state='dry'] {
+  background: var(--sl-bone);
+}
+.sl-sp-card .sl-sp-goal,
+.sl-sp-card .sl-sp-gem,
+.sl-spill .sl-sp-card .sl-sp-starrows,
+.sl-sp-line > .sl-sp-stars {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}

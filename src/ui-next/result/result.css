@@ -484,3 +484,37 @@
 .sl-rs-title {
   letter-spacing: 0;
 }
+
+/* ---------- PR4(#316, D-1204-01) 결과 판 사암 통일 — 레벨 카드와 같은 판(spill.css --sp-slab: 결·지층·베벨 테·턱 6px). 별 판(fx 연출)은 그대로 ----------
+ * 준비 판(레벨 카드)과 L* 차 ≤3. 판이 어두워진 만큼 상태 글자는 판 전용 짙은 값(--rs-ok 5.3:1·--rs-miss 5.6:1 — L* 80 면 기준) */
+.sl-rs {
+  --rs-ok: #24562d;
+  --rs-miss: #7c3016;
+  background: var(--sp-slab);
+}
+.sl-rs[data-desk],
+.sl-spill[data-card] .sl-rs[data-desk] {
+  background: var(--sp-slab);
+}
+.sl-spill[data-card] .sl-rs[data-desk] {
+  border: 3px solid;
+  border-color: var(--sp-slab-edge);
+  box-shadow: var(--sp-slab-lift);
+}
+/* 통계 타일: 판 위에 솟은 사암 돌(윗변 빛 + 바닥 턱 한 겹) + 아이콘. 면 L*는 판과 같은 띠 */
+.sl-rs-cell {
+  gap: 4px;
+  padding: 8px 4px 10px;
+  background: linear-gradient(180deg, rgba(255, 248, 228, 0.5), rgba(255, 248, 228, 0) 3px), var(--sp-tex-grain), linear-gradient(180deg, #eedab3 0%, #e1c9a0 100%);
+  box-shadow: 0 2px 0 #a97f4a, 0 6px 8px -6px rgba(60, 36, 12, 0.5);
+}
+.sl-rs-cell-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sl-ink);
+}
+.sl-rs-cell-i {
+  flex: none;
+  color: var(--sl-ink);
+}

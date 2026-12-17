@@ -153,11 +153,23 @@ export function GoalStrip({ goals, gems, named, nameBad = false }: { goals: Dock
     <ul className="sl-sp-goals" aria-label="Goals" tabIndex={0} data-n={rows.length}>
       {rows.map((r, k) => (
         // nameBad(데스크톱 헤더 칩 모드): 피할 칩(해골)은 이름을 둔다 — '무엇을 피하나'는 글자로 읽혀야 한다(#288 리뷰, hud-text 피할 것).
-        // 390 목표 띠는 그대로(이름을 넣으면 1-8 마지막 칩이 가로 스크롤 밖으로 밀린다 — hud-text 390 1-8 수량). 데스크톱은 헤더가 날개까지라 든다(spill.css)
+        // 390 목표 띠는 칩 2개 이하일 때만(PR4 #316 — 3개 이상은 이름을 넣으면 1-8 마지막 칩이 가로 스크롤 밖으로 밀린다, hud-text 390 1-8 수량). 데스크톱은 헤더가 날개까지라 든다(spill.css)
         <GoalJar key={k} row={r} named={named || (nameBad && r.kind === 'bad')} />
       ))}
       {gems.total > 0 && <GemSocket got={gems.got} total={gems.total} />}
     </ul>
+  )
+}
+
+/**
+ * 별 배지 하나(PR4 #316, D-1209-12 — 준비·Run 상태의 별만): 별 모양(open 윤곽·got 채움·lost 금)을 사암 동전 위에 — open은 오목한 홈, got은 금빛 동전.
+ * 별 svg는 HUD_ICON 20 그대로(단언 12i), 동전은 그 둘레 칸(spill.css .sl-sp-star-b). 결과 판 별(fx 연출)은 이 배지를 쓰지 않는다.
+ */
+function StarBadge({ state }: { state: StarCond['state'] }) {
+  return (
+    <span className="sl-sp-star-b">
+      <StarMark state={state} size={HUD_ICON} />
+    </span>
   )
 }
 
@@ -170,7 +182,7 @@ export function StarConds({ conds, hidden }: { conds: StarCond[]; hidden?: boole
     <ul className="sl-sp-stars" aria-label="Stars" style={hidden ? { visibility: 'hidden' } : undefined}>
       {conds.map((c) => (
         <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} aria-label={c.aria}>
-          <StarMark state={c.state} size={HUD_ICON} />
+          <StarBadge state={c.state} />
         </li>
       ))}
     </ul>
@@ -185,7 +197,7 @@ export function StarRows({ conds }: { conds: StarCond[] }) {
     <ul className="sl-sp-stars sl-sp-starrows" aria-label="Stars">
       {conds.map((c) => (
         <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} aria-label={c.aria}>
-          <StarMark state={c.state} size={HUD_ICON} />
+          <StarBadge state={c.state} />
           <span className="sl-sp-star-t">
             {c.text}
           </span>
@@ -448,7 +460,9 @@ export function Frame(p: SpillFrameProps) {
         </SpillHeader>
         {!desk && (
           <div className="sl-sp-strip" style={{ height: d.strip }}>
-            <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} />
+            {/* 피할 칩 이름(PR4 #316 — hud-text 390 Retry 뒤·Run 틱 '피할 것'): 칩이 2개 이하(1-5·2-5 등)일 때만 'Skull pot' 글자를 둔다.
+                3개 이상(1-8)은 이름을 넣으면 마지막 수량 칩이 가로 스크롤 밖으로 밀린다 — 그 판은 준비 판 L1 문장이 피할 것을 말한다 */}
+            <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} nameBad={p.goals.length + (p.gems.total > 0 ? 1 : 0) <= 2} />
             {/* 결과 판이 뜨면 별 묶음은 자리만 남기고 숨긴다(D-1203-07 — 별은 결과 판이 말한다) */}
             <StarConds conds={conds} hidden={p.toolsHidden} />
           </div>
