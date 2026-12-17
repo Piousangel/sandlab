@@ -144,7 +144,7 @@ function GemSocket({ got, total }: { got: number; total: number }) {
  * 목표 띠: 항아리들 + 보석 칸. 칩은 보드 위 냄비의 화면 x 순서(왼쪽 → 오른쪽, #215) — 이름(Left pot·Right pot)과 자리가 맞게.
  * x가 없으면(옛 호출) 해골 항아리를 앞에 — GoalDock과 같은 순서.
  */
-export function GoalStrip({ goals, gems, named }: { goals: DockRow[]; gems: { got: number; total: number }; named: boolean }) {
+export function GoalStrip({ goals, gems, named, nameBad = false }: { goals: DockRow[]; gems: { got: number; total: number }; named: boolean; nameBad?: boolean }) {
   const rows = goals.every((g) => g.x !== undefined)
     ? goals.map((g, k) => ({ g, k })).sort((a, b) => a.g.x! - b.g.x! || a.k - b.k).map((o) => o.g)
     : [...goals].sort((a, b) => Number(b.kind === 'bad') - Number(a.kind === 'bad'))
@@ -152,7 +152,9 @@ export function GoalStrip({ goals, gems, named }: { goals: DockRow[]; gems: { go
     // 가로 스크롤 목록은 키보드로도 스크롤되게 포커스를 받는다(axe scrollable-region-focusable)
     <ul className="sl-sp-goals" aria-label="Goals" tabIndex={0} data-n={rows.length}>
       {rows.map((r, k) => (
-        <GoalJar key={k} row={r} named={named} />
+        // nameBad(데스크톱 헤더 칩 모드): 피할 칩(해골)은 이름을 둔다 — '무엇을 피하나'는 글자로 읽혀야 한다(#288 리뷰, hud-text 피할 것).
+        // 390 목표 띠는 그대로(이름을 넣으면 1-8 마지막 칩이 가로 스크롤 밖으로 밀린다 — hud-text 390 1-8 수량). 데스크톱은 헤더가 날개까지라 든다(spill.css)
+        <GoalJar key={k} row={r} named={named || (nameBad && r.kind === 'bad')} />
       ))}
       {gems.total > 0 && <GemSocket got={gems.got} total={gems.total} />}
     </ul>
@@ -271,12 +273,15 @@ export function WatchSolution({ onWatch }: { onWatch(): void }) {
  * 높이는 상태가 바뀌어도 그대로이고 비면 visibility:hidden(자리 유지 — layout-shift 0).
  * L1(목표·실패)은 15px 굵게, L2(동사·힌트·토스트)는 14px. 글자는 정적 — 화면 읽기 알림은 .sl-sp-msg 한 곳(role=status)이 한다.
  * inline(1440, 띠 < 22)은 L1만 진행 줄 안에 두고 L2는 사이드바 맨 위(SideLine).
+ * Retry 뒤 '3 moves kept'(#299)는 L2 우선순위 안에 있고, L2가 없는 1줄 띠에서만 L1 뒤 꼬리로 붙는다(D-1211-02).
  */
 function MessagePlate({ plate, band, width, hint, card }: { plate: Plate | null | undefined; band: Band; width?: number; hint?: ReactNode; card?: boolean }) {
   const l1 = plate?.l1 ?? null
   // 레벨 카드 안(#227 PR3, 1440 inline 띠): 진행 줄 24px 안에 끼우지 않고 카드 머리에 L1 lead + L2 두 줄 — 크롬 예산 밖(보드 옆 빈칸)
   const two = band.lines === 2 || !!card
   const l2 = two ? (plate?.l2 ?? null) : null
+  // 1줄 띠(360×640 등)는 L2를 그리지 않는다 → Retry 뒤 유지 n개를 L1 뒤에. 꼬리는 줄이지 않고 앞 문장만 말줄임(spill.css [data-kept])
+  const tail = band.lines === 1 && !card && l1 ? (plate?.kept ?? null) : null
   return (
     <div
       className="sl-sp-plate"
@@ -289,9 +294,14 @@ function MessagePlate({ plate, band, width, hint, card }: { plate: Plate | null 
       style={band.lines === 'inline' || card ? undefined : { height: band.h, width }}
     >
       <div className="sl-sp-plate-t">
-        <p className="sl-sp-l1" data-tone={l1?.tone} data-off={l1 ? undefined : '1'}>
+        <p className="sl-sp-l1" data-tone={l1?.tone} data-off={l1 ? undefined : '1'} data-kept={tail ? '1' : undefined}>
           {l1?.tone === 'fail' && <Icon name="info" size={HUD_ICON} className="sl-sp-msg-i" />}
           {l1 && <span key={l1.text}>{l1.text}</span>}
+          {tail && (
+            <span key={tail} className="sl-sp-kept">
+              {` · ${tail}`}
+            </span>
+          )}
         </p>
         {two && (
           <p className="sl-sp-l2" data-off={l2 ? undefined : '1'}>
@@ -377,6 +387,8 @@ export function Frame(p: SpillFrameProps) {
   const frameLeft = (l.stageW - frameW) / 2
   const cardW = desk ? Math.min(CARD_MAX, Math.floor(frameLeft - CARD_GAP - CARD_EDGE)) : 0
   const card = cardW >= CARD_MIN
+  // 카드가 들어가지 않는 데스크톱(900~1279 일부, 창 높이에 따라 ~1352) = 헤더 칩 모드
+  const chips = desk && !card
   // 카드가 있는 폭(1366·1440)은 메시지 판·Hint를 레벨 카드 머리로(D-1203-11 수정 1회 — 보드 아래 판·꼬리표가 겹겹이 쌓여 산만했다). 보드 아래 띠는 비워 둔다
   const hintAt: 'plate' | 'side' | 'line' | 'card' | null = !hint ? null : desk ? (card ? 'card' : band.lines === 2 ? 'plate' : 'side') : 'line'
   const phase = p.stars.phase
@@ -388,6 +400,12 @@ export function Frame(p: SpillFrameProps) {
   // #227 PR3b(D-1203-13): 데스크톱 노트 자리 — 'side'(㉮ PR3) · 'below'(㉯ 첫 화면 아래) · 'fill'(㉰ ㉯ + 무대 채움). CSS 배치만, DOM 순서·문장 그대로
   const below = desk && DESK_LAYOUT !== 'side'
   const fill = desk && DESK_LAYOUT === 'fill'
+  // M1(#288): 칩 모드 + 무대 채움 — 사이드바 자리(aside)가 첫 화면 아래(100dvh 뒤)라 Solution·Hint·inline L2가 첫 화면 밖이었다(1-3 실패 3번 뒤 y 817).
+  // 오른쪽 날개(.sl-sp-main 오른쪽 320, 비어 있던 무대 옆 풍경) 맨 위로 옮긴다. 헤더도 날개 위까지(spill.css) — 칩 숫자·피할 이름이 들어갈 폭
+  const wing = chips && fill
+  // 칩 모드 별 묶음 자리(#288 2차 리뷰): 보통은 진행 줄 오른쪽. inline 판(띠 < 22, vh 약 900~925)은 L1 원인 문장이 진행 줄에 같이 있어
+  // 별(72px)이 들어오면 판 폭이 273 → 201로 줄어 'Last run: both pots got no…'가 잘렸다 → 날개 열 맨 위(fill) 또는 헤더 칩 줄(side·below)로
+  const starsAt: 'line' | 'wing' | 'hdr' | null = !chips ? null : !inline ? 'line' : wing ? 'wing' : 'hdr'
   useBelowFold(below, phase)
   return (
     <div
@@ -419,10 +437,12 @@ export function Frame(p: SpillFrameProps) {
           // 모바일은 헤더, 데스크톱은 옆 패널 맨 위(헤더 줄은 목표·별 칩으로 가득 — 1366에서 겹쳤다, 리뷰)
           action={p.onWatch && !desk ? <WatchSolution onWatch={p.onWatch} /> : null}
         >
-          {desk && !card && (
+          {chips && (
+            // 헤더 칩(#288, D-1209-04): 이름 없는 칩(390과 같은 규칙 — 목표 1개면 이름, 피할 칩은 늘 이름) — 별 묶음은 진행 줄 오른쪽으로(아래).
+            // 900~1300폭에서 이름 칩 + 별이 제목·소리·메뉴를 덮었다(900 1-3 제목 108px, 별이 메뉴 44px — 클릭 가로챔)
             <div className="sl-sp-strip">
-              <GoalStrip goals={p.goals} gems={p.gems} named />
-              <StarConds conds={conds} />
+              <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} nameBad />
+              {starsAt === 'hdr' && <StarConds conds={conds} hidden={p.toolsHidden} />}
             </div>
           )}
         </SpillHeader>
@@ -434,6 +454,23 @@ export function Frame(p: SpillFrameProps) {
           </div>
         )}
         <div className="sl-sp-stage" style={{ height: frameH }} data-scene={scene}>
+          {wing && (inline || hintAt === 'side' || p.onWatch || starsAt === 'wing') && (
+            // 날개 열: 보드 액자 위 끝과 같은 높이에서 시작(스테이지 오른쪽 밖 = .sl-sp-main 오른쪽 padding 320). 절대 배치 — 버튼이 생겨도 레이아웃 이동 0
+            <div className="sl-sp-wing" style={{ top: d.frameV }}>
+              {starsAt === 'wing' && <StarConds conds={conds} hidden={p.toolsHidden} />}
+              {inline && (
+                <p className="sl-sp-l2" data-side="1" data-off={p.plate?.l2 ? undefined : '1'}>
+                  {p.plate?.l2 && <span key={p.plate.l2}>{p.plate.l2}</span>}
+                </p>
+              )}
+              {hintAt === 'side' && <div className="sl-sp-hint-row">{hint}</div>}
+              {p.onWatch && (
+                <div className="sl-sp-solve-row">
+                  <WatchSolution onWatch={p.onWatch} />
+                </div>
+              )}
+            </div>
+          )}
           {card && (
             // 레벨 카드: 지금 일어난 일(메시지 판) → 목표 게이지 → 별 3개 조건(Par 숫자는 여기 한 곳 — 진행 줄은 수만). 결과 판이 뜨면 자리만 남기고 숨긴다
             <section className="sl-sp-card" aria-label="Level" style={{ width: cardW, top: d.frameV, visibility: p.toolsHidden ? 'hidden' : undefined }}>
@@ -447,11 +484,11 @@ export function Frame(p: SpillFrameProps) {
             </section>
           )}
           {card && (
-            // 오른쪽 짝 카드(iteration 2 — reviewer 3/3 '오른쪽 절반이 비었다'): 액자 오른쪽 + 12, 왼쪽 카드와 대칭. 별 조건 · 해답 · 노트 안내
+            // 오른쪽 짝 카드(iteration 2 — reviewer 3/3 '오른쪽 절반이 비었다'): 액자 오른쪽 + 12, 왼쪽 카드와 대칭. 별 조건 · 해답 · 노트 안내.
+            // 접근 이름 'Stars'는 안쪽 별 목록(ul) 한 곳만 — section에도 두면 화면 읽기가 'Stars'를 두 번 읽는다(#305 L3)
             <section
               className="sl-sp-card"
               data-side="r"
-              aria-label="Stars"
               style={{ width: cardW, top: d.frameV, left: `calc(50% + ${frameW / 2 + CARD_GAP}px)`, visibility: p.toolsHidden ? 'hidden' : undefined }}
             >
               <div className="sl-sp-card-sec">
@@ -484,6 +521,8 @@ export function Frame(p: SpillFrameProps) {
                 {p.message?.text}
               </span>
             </div>
+            {/* 헤더 칩 모드의 별 묶음(#288) — 진행 줄 'Par …' 바로 오른쪽(24 줄 안, 아이콘만). inline 판이면 날개·헤더(위 starsAt). 결과 판이 뜨면 자리만 남긴다 */}
+            {starsAt === 'line' && <StarConds conds={conds} hidden={p.toolsHidden} />}
             {hintAt === 'line' && hint}
           </div>
           {/* 받침(plinth) 위 도구 트레이 — 1440에서 폭 = 보드 액자 폭 */}
@@ -526,14 +565,14 @@ export function Frame(p: SpillFrameProps) {
         </a>
       )}
       <aside className="sl-sp-aside">
-        {/* inline 판(1440)의 L2 — 사이드바 맨 위, 같은 종이 판 */}
-        {inline && !card && (
+        {/* inline 판(1440)의 L2 — 사이드바 맨 위, 같은 종이 판(칩 모드 + fill은 날개 열) */}
+        {inline && !card && !wing && (
           <p className="sl-sp-l2" data-side="1" data-off={p.plate?.l2 ? undefined : '1'}>
             {p.plate?.l2 && <span key={p.plate.l2}>{p.plate.l2}</span>}
           </p>
         )}
-        {hintAt === 'side' && <div className="sl-sp-hint-row">{hint}</div>}
-        {desk && !card && p.onWatch && (
+        {hintAt === 'side' && !wing && <div className="sl-sp-hint-row">{hint}</div>}
+        {desk && !card && !wing && p.onWatch && (
           <div className="sl-sp-solve-row">
             <WatchSolution onWatch={p.onWatch} />
           </div>

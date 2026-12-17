@@ -39,7 +39,7 @@ export interface Particle {
   spark?: boolean
 }
 
-/** 목표 테두리 빛 길이(ms) — 결과 카드(풀 600ms) 뒤까지 꼬리가 남는다 */
+/** 목표 테두리 빛 길이(ms) — 결과 카드(풀 400ms, #295) 뒤까지 꼬리가 남는다 */
 export const RIM_MS = 900
 const RIM_RISE_MS = 90
 /** 채움 반짝임 수 상한 — 작은 비커에서 물보다 반짝임이 먼저 읽히지 않게(카드 #155 혹평) */
@@ -80,10 +80,16 @@ export function latchPlan(o: FxOpts): LatchPlan {
   return tune({ flashMs: 60, flashAlpha: 0.22, shakePx: 2, particles: 16 }, o)
 }
 
+/**
+ * 풀 클리어 결과 카드 지연 상한(#295, D-1209-01). 슬로모·줌은 카드가 오기 전에 끝난다(zoomMs·slowmoMs ≤ cardDelayMs) —
+ * 시트의 보드 축소가 부푼 판에서 시작하지 않게. 별 간격(starGapMs)은 그대로 두고 결과 판 간격은 result/model.ts가 정한다.
+ */
+export const CARD_DELAY_MAX = 400
+
 export function clearPlan(kind: 'full' | 'short', o: FxOpts): ClearPlan {
   const base: ClearPlan =
     kind === 'full'
-      ? { flashMs: RIM_MS, flashAlpha: 0.34, shakePx: 3, particles: 0, slowmoRate: 0.25, slowmoMs: 600, zoom: 0.06, zoomMs: 600, cardDelayMs: 600, starGapMs: 250, totalMs: 2200 }
+      ? { flashMs: RIM_MS, flashAlpha: 0.34, shakePx: 3, particles: 0, slowmoRate: 0.25, slowmoMs: CARD_DELAY_MAX, zoom: 0.06, zoomMs: CARD_DELAY_MAX, cardDelayMs: CARD_DELAY_MAX, starGapMs: 250, totalMs: 2200 }
       : { flashMs: RIM_MS, flashAlpha: 0.26, shakePx: 0, particles: 0, slowmoRate: 1, slowmoMs: 0, zoom: 0, zoomMs: 0, cardDelayMs: 150, starGapMs: 0, totalMs: 600 }
   const p = tune(base, o)
   if (o.reduced) {

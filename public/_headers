@@ -1,0 +1,4 @@
+# Workers Static Assets 헤더 규칙(#253 PR②). 해시가 붙은 정적 자산만 1년 immutable — HTML·/api/**는 건드리지 않는다.
+# 프리뷰 빌드는 scripts/preview-headers.mjs가 이 파일 뒤에 noindex 규칙을 덧붙인다.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -403,6 +403,22 @@
 .sl-spill[data-desk] .sl-sp-stars {
   margin: 0;
 }
+/* 헤더 칩 모드(#288) + 무대 채움(fill): 헤더를 오른쪽 날개(.sl-sp-main padding 320) 위까지 편다 — 높이·보드 rect 그대로, 폭만 vw − 320 → vw.
+   칩 숫자를 숨기지 않고(1-8 900: 150·80·250 화면 글자, D-1211-02 hud-text) 피할 칩 이름('Skull pot')도 들어간다. play-header-sweep 실측: 1-8 900에서 칩 끝 741 · 소리 788.
+   카드 모드(헤더에 칩 없음)·390·fill 아닌 배치(side·below — 오른쪽 열이 aside·노트 앵커)는 그대로 */
+@media (min-width: 900px) {
+  .sl-spill[data-fill][data-desk]:not([data-card]) .sl-sp-hdr {
+    margin-right: -320px;
+  }
+}
+/* 헤더 칩 모드(#288): 별 묶음은 진행 줄(24) 오른쪽 — 같은 별 3개, 테 없이 줄 높이 안에(보드·크롬 예산 그대로) */
+.sl-sp-line > .sl-sp-stars {
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  margin-left: auto;
+}
 .sl-sp-star {
   display: inline-flex;
 }
@@ -544,6 +560,16 @@
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
+}
+/* 레벨 카드 모드(#306, D-1209-06): 트레이에는 진행 줄·도구 줄만(메시지 판은 카드 머리) — 남는 띠를 액자 아래(1366×768 112px)가 아니라
+   도구 줄 아래로. 액자와 진행 줄 사이는 4px(1440×900 여유와 같은 값, 띠가 4px 미만이면 줄어든다 — 도구 줄이 아래 여백을 먹지 않게).
+   카드가 없는 폭은 메시지 판이 트레이 첫 자식이라 그대로(flex-end) */
+.sl-spill[data-desk][data-card] .sl-sp-tray {
+  justify-content: flex-start;
+}
+.sl-spill[data-desk][data-card] .sl-sp-tray::before {
+  content: '';
+  flex: 0 1 4px;
 }
 /* 진행 줄·도구 줄은 예산 높이 그대로 — 판이 띠를 넘쳐도 줄이 눌려 줄어들지 않는다(넘침은 단언이 잡는다, #215) */
 .sl-sp-line,
@@ -691,6 +717,29 @@
 .sl-sp-hint-row {
   margin: 0 0 12px;
 }
+/* 날개 열(M1, #288): 칩 모드 + fill에서 사이드바 맨 위 묶음(inline L2 · Hint · Solution)을 첫 화면 안 오른쪽 날개로 — 스테이지 오른쪽 밖(.sl-sp-main padding 320),
+   top = 보드 액자 위 끝(인라인 style). 절대 배치라 버튼이 나타나도 보드·트레이가 움직이지 않는다 */
+.sl-sp-wing {
+  position: absolute;
+  left: 100%;
+  z-index: 4;
+  width: 320px;
+  box-sizing: border-box;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: var(--sl-play-fs-body);
+  line-height: var(--sl-play-lh-body);
+  color: var(--sl-ink-2);
+}
+.sl-sp-wing > .sl-sp-l2[data-side] {
+  align-self: stretch;
+}
+/* 칩 모드 + inline 판의 별 묶음(#288 2차 리뷰) — 날개 맨 위, L2 판 위 */
+.sl-sp-wing > .sl-sp-stars {
+  margin: 0 0 12px;
+}
 /* 빈 판은 자리를 지킨 채 숨긴다(display:none 금지 — 높이 0이 되면 layout-shift) */
 .sl-sp-plate[data-empty] {
   visibility: hidden;
@@ -761,8 +810,23 @@
 .sl-sp-plate[data-lines='1'] .sl-sp-l1 {
   line-height: 20px;
 }
-/* inline의 L2 — 사이드바 맨 위, 같은 종이. 두 줄 높이로 고정(상태가 바뀌어도 아래 글이 움직이지 않게) */
-.sl-sp-aside .sl-sp-l2[data-side] {
+/* 1줄 띠 Retry 뒤(#299, D-1211-02): L2가 없어 '· 3 moves kept'를 L1 뒤에 붙인다. 글자 칸(360×640 230px)에 둘 다 안 들면
+   꼬리는 그대로 두고 앞 'Last run:' 문장만 말줄임 — 꼬리까지 말줄임되면 유지 n개가 사라진다. 높이·글자 크기는 그대로(줄 20) */
+.sl-sp-l1[data-kept] {
+  display: flex;
+}
+.sl-sp-l1[data-kept] > span:not(.sl-sp-kept) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sl-sp-l1[data-kept] > .sl-sp-kept {
+  flex: none;
+  white-space: pre;
+}
+/* inline의 L2 — 사이드바 맨 위(칩 모드 + fill은 날개 열 맨 위), 같은 종이. 두 줄 높이로 고정(상태가 바뀌어도 아래 글이 움직이지 않게) */
+.sl-sp-aside .sl-sp-l2[data-side],
+.sl-sp-wing .sl-sp-l2[data-side] {
   height: 48px;
   margin: 0 0 12px;
   padding: 4px 12px;
@@ -1171,11 +1235,10 @@
   padding: 4px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 22px -14px rgba(42, 33, 24, 0.6);
 }
-/* 실루엣 — 채도·밝기를 낮춰 '아직 풀지 않은 판'으로 보이게(정답·수치 정보 없음, S5) */
+/* 시작 보드 썸네일 — 플레이 첫 프레임과 같은 색(#311: 채도·밝기를 낮춘 실루엣은 다른 판처럼 보였다). 정답·수치 정보는 여전히 없다(S5) */
 .sl-ds-canvas {
   display: block;
   image-rendering: pixelated;
-  filter: saturate(0.25) brightness(0.8);
   border-radius: 2px;
 }
 .sl-ds-plate {
@@ -1283,10 +1346,10 @@
 }
 @keyframes sl-ds-develop {
   from {
-    filter: saturate(0) brightness(0.45);
+    opacity: 0;
   }
   to {
-    filter: saturate(0.25) brightness(0.8);
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
