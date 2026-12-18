@@ -219,6 +219,13 @@ describe('DailyAside(새 셸 패널)', () => {
       }
     }
   })
+
+  it('안 푼 날 안내: 판은 풀에서 날짜로 골라 자정(UTC)에 바뀐다 — "새 판"이라고 하지 않는다(공개 글 점검 #30)', () => {
+    const level = LEVELS.find((l) => l.id === DAILY_POOL_IDS[0])!
+    const html = renderToStaticMarkup(<DailyAside n={43} level={level} mine={null} />)
+    expect(html).toContain('Everyone gets the same puzzle today. It changes at midnight UTC.')
+    expect(html).not.toMatch(/\bnew (one|puzzle|daily)\b/i)
+  })
 })
 
 describe('공유 이미지 스포일러 가림(P7)', () => {
