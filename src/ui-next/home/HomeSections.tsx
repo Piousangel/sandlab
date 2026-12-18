@@ -2,7 +2,7 @@
 
 /**
  * 홈 아래쪽 구역 — 오늘 카드(S5: 시작 보드 썸네일·제목·목표 + 피할 목표 한 줄 + Solve today), 지층 띠(P2 readStrata, 띠 + "N days"만),
- * 벽 미리보기(갤러리 2점), 무GPU 홈의 시작 카드(#414: 1-1 썸네일 + Start the puzzles).
+ * 벽 미리보기(갤러리 2점), 무GPU 홈의 시작 카드(#414: 1-1 썸네일 + Start the puzzles), Continue · 다음 방(#464: 레벨 기록 있는 기기만, 마운트 뒤).
  * 판 그림은 /play 전시실과 같은 정적 썸네일(#311) — 홈 JS에 Spill 시뮬·렌더러를 싣지 않는다.
  * 오늘 카드·벽은 높이를 CSS로 예약해 마운트 뒤 내용이 바뀌어도 아래가 밀리지 않는다(CLS).
  * #414 빈 상태 0: 지층은 기록이 1일 이상일 때만 그린다(SSR에는 없음 — 첫 화면 아래라 첫 화면 CLS 0),
@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { PRESETS } from '@/lib/sand/materials'
 import { dayNumber, dailyIdFor } from '@/lib/spill/client/daily'
 import { levelById } from '@/lib/spill/client/catalog'
+import { defaultStorage } from '@/lib/spill/play/progress'
 import { describeLevel } from '@/lib/spill/client/describe'
 import { LEVELS } from '@/lib/spill/levels'
 import { listScenes, type SceneMeta } from '@/lib/sand/gallery'
@@ -22,7 +23,7 @@ import { Icon } from '../icons/Icon'
 import { avoidLine, goalLine } from '../spill/goalLine'
 import { thumbSrc } from '../play/thumbSrc'
 import { PICKS, pickSrcSet, pickThumb } from '../gallery/picks'
-import { FIRST_LEVEL_ID, daysLabel, strataBand, wallFallback } from './model'
+import { FIRST_LEVEL_ID, continueFrom, daysLabel, strataBand, wallFallback, type ContinueTarget } from './model'
 
 const COLOR: Record<string, string> = Object.fromEntries(PRESETS.map((m) => [m.slug, m.color]))
 
@@ -137,6 +138,36 @@ export function StrataBand() {
           />
         ))}
       </div>
+    </section>
+  )
+}
+
+/**
+ * #464(D-1217-01) Continue · 다음 방 — 다시 온 사람(레벨 기록 있는 기기)이 홈에서 바로 이어 할 방 하나. 지층 띠와 같은 패턴:
+ * SSR·첫 렌더에는 없고(서버 `<main>` 변화 0 — sitemap lastmod·AdSense 심사 화면 그대로), 마운트 뒤 기록을 읽기만 해서(쓰기 0) 깬 판이 있으면 그린다.
+ * 오늘 카드 아래라 첫 화면 밖이고, 데스크톱에서는 오늘 카드 열의 둘째 줄에 놓인다(home.css) — 위·옆 구역 위치 변화 0.
+ * 판을 깨고 뒤로가기로 돌아오면 bfcache 페이지가 그대로 보인다 — 그때 다시 읽는다(PlayWorlds·useStars와 같음).
+ */
+export function ContinueRoom() {
+  const [target, setTarget] = useState<ContinueTarget | null>(null)
+  useEffect(() => {
+    const read = () => setTarget(continueFrom(LEVELS, defaultStorage()))
+    read()
+    const onShow = (e: PageTransitionEvent) => e.persisted && read()
+    window.addEventListener('pageshow', onShow)
+    return () => window.removeEventListener('pageshow', onShow)
+  }, [])
+  return target ? <ContinueCard target={target} /> : null
+}
+
+/** 그리기만(테스트용으로 따로) — 보조 모양 CTA(주 CTA ember는 오늘 카드의 Solve today 하나), 글자 'Continue · <id> <name>' 한 줄. */
+export function ContinueCard({ target }: { target: ContinueTarget }) {
+  return (
+    <section className="sl-home-sec sl-cont-sec" aria-label="Continue">
+      <a href={target.href} className="sl-cta sl-cta-quiet sl-cont">
+        <span className="sl-cont-t">{target.label}</span>
+        <Icon name="next" />
+      </a>
     </section>
   )
 }

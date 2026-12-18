@@ -3,6 +3,9 @@
  */
 import type { Material } from '@/lib/sand/materials'
 import type { Stratum } from '@/lib/strata'
+import { levelUnlocked, ordered, type LevelRef } from '@/lib/spill/client/catalog'
+import { loadRecord, type StorageLike } from '@/lib/spill/play/progress'
+import { starCount } from '@/lib/spill/play/score'
 
 /* ---------- 시험관 랙(S7) ---------- */
 
@@ -202,6 +205,36 @@ export function strataBand(strata: readonly Stratum[]): Stratum[] {
 export function daysLabel(strata: readonly Stratum[]): string {
   const n = strata.filter((s) => !s.missed).length
   return n === 1 ? '1 day' : `${n} days`
+}
+
+/* ---------- Continue · 다음 방(#464, D-1217-01 리텐션 2순위) ---------- */
+// 지층 띠와 같은 규칙: 기록이 없으면(새 방문자·저장소 막힘) 구역째 없다. 서버 HTML·첫 렌더에는 늘 없다(HomeSections.ContinueRoom).
+
+export type ContinueTarget = { href: string; label: string }
+/** 다 깬 기기의 Continue — 전시실(/play)이 별 더 딸 '지금 방'을 고른다. 헤드라인 줄 Puzzles 칩과 같은 곳·같은 말. */
+export const CONTINUE_ALL_HREF = PUZZLES_HREF
+
+/**
+ * 다시 온 사람이 홈에서 바로 이어 할 방 하나. 깬 판(별 ≥1)이 하나도 없으면 null.
+ * 다음 방 = ordered 순서의 첫 '열림·미클리어' 판 — 열림은 catalog.levelUnlocked 그대로(복사 0, 해금 규칙이 바뀌면 저절로 따른다).
+ * 다 깼으면 /play. 문구는 'Continue · <id> <name>' 하나.
+ */
+export function continueTarget<T extends LevelRef & { name: string }>(levels: readonly T[], starsOf: (id: string) => number): ContinueTarget | null {
+  const list = ordered(levels)
+  if (!list.some((l) => starsOf(l.id) > 0)) return null
+  const next = list.find((l) => starsOf(l.id) === 0 && levelUnlocked(l.id, list, starsOf))
+  if (!next) return { href: CONTINUE_ALL_HREF, label: 'Continue · Puzzles' }
+  return { href: `/play/${next.id}`, label: `Continue · ${next.id} ${next.name}` }
+}
+
+/** 이 기기의 레벨 기록(spill.v1.lvl.*)을 읽기만 해서 continueTarget. 값 판정은 progress.loadRecord(깨진 기록 = 없음), 쓰기 0. */
+export function continueFrom<T extends LevelRef & { name: string }>(levels: readonly T[], storage: StorageLike | null): ContinueTarget | null {
+  const stars = new Map<string, number>()
+  for (const l of levels) {
+    const r = loadRecord(l.id, storage)
+    if (r) stars.set(l.id, starCount(r.stars))
+  }
+  return continueTarget(levels, (id) => stars.get(id) ?? 0)
 }
 
 /* ---------- 해시 진입 ---------- */
