@@ -134,6 +134,12 @@ export const SEO: Readonly<Record<string, Seo>> = {
     title: 'Low Door (2-9): fill the pot, keep the skull pot dry',
     description: 'In level 2-9 Low Door the pot needs 250 cells of water while the skull pot must stay dry. Plan two moves, press Run and try to match par: 12.7 seconds.',
   },
+  // 2-10(#439): 2-8·2-9와 같은 틀 — 판에 이미 보이는 이름·목표·Par만
+  '/play/2-10': {
+    q: 'sand and water puzzle game',
+    title: 'Sand Scale (2-10): a two-spark water puzzle' + T,
+    description: 'Level 2-10 Sand Scale asks for 440 cells of water in the pot and none in the skull pot. You get two sparks; par is two moves in 10.8 seconds. Free to play.',
+  },
 
   // 공략 — '<이름> <id> walkthrough/solution'(자동완성 'sand puzzle game walkthrough'·'level N walkthrough' 꼴)
   '/play/1-1/guide': {
@@ -231,6 +237,11 @@ export const SEO: Readonly<Record<string, Seo>> = {
     q: 'Low Door 2-9 solution',
     title: 'Low Door 2-9 solution: hints first, full answer after',
     description: 'How to clear 2-9 Low Door: open one hint at a time if a nudge is enough, or read on for the full answer and the way to reach par in 12.7 seconds.',
+  },
+  '/play/2-10/guide': {
+    q: 'Sand Scale 2-10 walkthrough',
+    title: 'Sand Scale 2-10 walkthrough: hints, then the answer',
+    description: 'Stuck on 2-10 Sand Scale? Open the hints one at a time and stop when a nudge is enough, or read on for the two-spark answer and the way to reach par.',
   },
 
   // learn

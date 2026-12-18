@@ -74,17 +74,16 @@ describe('공개 판만(#483)', () => {
   const sitemapPlay = new Set(sitemap().map((e) => e.url.slice(SITE.length)).filter((p) => /^\/play\/[^/]+$/.test(p)))
   const linked = (idx: Map<string, PuzzleLink[]>) => new Set([...idx.values()].flat().map((p) => p.id))
 
-  it('링크한 판은 모두 sitemap의 /play/<id>이고, 미공개 2-10·2-11은 없다', () => {
+  it('링크한 판은 모두 sitemap의 /play/<id>이고, 미공개 2-11은 없다(2-10은 #439로 공개)', () => {
     const ids = linked(puzzlesByMaterial())
     expect([...ids].filter((id) => !sitemapPlay.has(`/play/${id}`))).toEqual([])
-    expect(ids.has('2-10')).toBe(false)
     expect(ids.has('2-11')).toBe(false)
   })
 
-  it('변이: 2-10을 공개 목록(LEVELS)에 넣을 때만 줄에 나타난다', () => {
-    const fake: LevelDef = { ...LEVELS[0], id: '2-10', name: 'Mutant', world: 2 }
-    expect(linked(puzzlesByMaterial([...LEVELS, fake])).has('2-10')).toBe(true)
-    expect(linked(puzzlesByMaterial(LEVELS)).has('2-10')).toBe(false)
+  it('변이: 2-11을 공개 목록(LEVELS)에 넣을 때만 줄에 나타난다', () => {
+    const fake: LevelDef = { ...LEVELS[0], id: '2-11', name: 'Mutant', world: 2 }
+    expect(linked(puzzlesByMaterial([...LEVELS, fake])).has('2-11')).toBe(true)
+    expect(linked(puzzlesByMaterial(LEVELS)).has('2-11')).toBe(false)
   })
 
   it('판 id·이름만 쓴다 — 줄 글자 = 제목 + "id 이름" 칩들', async () => {
