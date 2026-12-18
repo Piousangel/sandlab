@@ -1,6 +1,8 @@
 /**
  * 지표 파일 표기 — daily-metrics.mjs가 찍는 줄 가운데 뜻을 바로잡은 것들(순수 함수, 테스트 대상).
- * - D-1209-03: `play_first_move`가 결함 조사 중(#296)이라 '첫 Run까지 시간'은 고칠 때까지 '측정 불가'로 적는다.
+ * - #296(D-1209-03): '첫 Run까지 시간'(D-1203-12 기록 지표)은 play_first_move value(착지→이 페이지 첫 수 ms) 중앙값이다(firstRunLine).
+ *   '7일 누적 1'은 결함이 아니라 창 문제였다 — 이벤트가 12-03 02:43Z 배포부터만 있는데, 7일 puzzle_land·challenge_start는 대부분 배포 전 행이었다.
+ *   그래서 첫 수와 나란히 적는 puzzle_land는 같은 창(배포 뒤)만 센다.
  * - D-1209-11: `daily_start`는 /daily 마운트 때 나가는 조회 이벤트다(시작 버튼 아님). '데일리 페이지 조회'로 적고
  *   클리어율의 분모로 쓰지 않는다. 고유 기기 수는 '데일리 페이지 조회 기기'로 따로 적는다.
  * - D-1210-03(#344): 일별 기기 퍼널과 12-07 이후 보드 진입 0의 판정 한 줄, D-1210-04 재론 트리거 한 줄(funnelLines).
@@ -11,7 +13,8 @@ import { dropQa } from './north-star.mjs'
 /** 이벤트 이름 → 지표 파일 표기. 원래 이름은 괄호로 남겨 AE 쿼리와 맞춰 볼 수 있게 한다. */
 const EVENT_LABEL = { daily_start: '데일리 페이지 조회(daily_start)' }
 
-export const FIRST_RUN_LINE = '첫 Run까지 시간(play_first_move): 측정 불가 — 계측 결함 조사 중(#296, D-1209-03)'
+/** 원본 행 조회·계산이 실패했을 때만 쓰는 줄(뒤에 이유를 붙인다) — 값을 지어내지 않는다. */
+export const FIRST_RUN_FAIL_LINE = '첫 Run까지 시간(play_first_move): 측정 실패'
 
 /** @param {{ event: string, n: number | string }[]} rows */
 export function eventsLine(rows) {
@@ -109,21 +112,85 @@ export function parseRows(rows) {
 const weight = (rs) => rs.reduce((s, r) => s + r.w, 0)
 const devicesOf = (rs) => new Set(rs.filter((r) => r.d).map((r) => r.d))
 
-/** #296: since(ISO 시각) 이후 클리어 기기 가운데 play_first_move 기록이 없는 기기. 차집합 ≥1 = 결함, 0 = 표본 부족(8회차 회의). */
+/** 클라이언트(SpillPlayer)·서버 허용 목록(worker/track.ts)과 같은 이름 — worker/track.test.ts가 셋이 맞는지 본다. */
+export const FIRST_MOVE_EVENT = 'play_first_move'
+
+/**
+ * #296: since(ISO 시각) 이후 클리어 가운데 첫 수 기록이 없는 것. 차집합 ≥1 = 결함, 0 = 표본 부족(8회차 회의).
+ * 기기 차집합 = 클리어 기기 − 첫 수 기기.
+ * 페이지 차집합 = 클리어 중, 그 기기의 클리어 직전 착지(puzzle_land, 페이지 로드마다 1회) 뒤~클리어 사이에 같은 판 첫 수가 없는 페이지.
+ * 다른 판이나 이전 페이지 로드의 첫 수로 가려지는 부분 누락(데일리·특정 입력 경로만 빠지는 경우)까지 본다.
+ * puzzle_land는 판 id가 아니라 UA 분류를 싣기 때문에 '직전 착지'로 페이지를 가른다. 착지 기록이 없으면 그 전 첫 수 아무것이나 인정한다.
+ * 한계: 탭 두 개를 오가며 플레이하면 다른 탭의 착지가 끼어 오탐할 수 있다 — 차집합 클리어 목록(시각·판)으로 사람이 확인한다.
+ */
 export function diagnoseFirstMove(rows, since) {
   const from = Date.parse(since)
   const rs = rows.filter((r) => r.t >= from)
   const clears = rs.filter((r) => r.e === 'challenge_clear')
   const C = devicesOf(clears)
-  const F = devicesOf(rs.filter((r) => r.e === 'play_first_move'))
+  const moves = rs.filter((r) => r.e === FIRST_MOVE_EVENT && r.d)
+  const F = devicesOf(moves)
   const gapSet = new Set([...C].filter((d) => !F.has(d)))
   const gap = gapSet.size
-  // 차집합 기기의 클리어 시각·판(기기 id는 적지 않는다) — 데일리·배포 경계 등 오판 여부를 사람이 확인할 수 있게
-  const gapClears = clears.filter((r) => gapSet.has(r.d)).map((r) => `${new Date(r.t).toISOString().slice(5, 16).replace('T', ' ')}Z ${r.ref}${r.daily ? '(데일리)' : ''}`)
+  const lands = rs.filter((r) => r.e === 'puzzle_land' && r.d)
+  const pageOf = (c) => lands.reduce((m, r) => (r.d === c.d && r.t <= c.t && r.t > m ? r.t : m), -Infinity)
+  const missed = []
+  const pages = new Set()
+  for (const c of clears) {
+    if (!c.d) continue
+    const start = pageOf(c)
+    if (moves.some((m) => m.d === c.d && m.ref === c.ref && m.t >= start && m.t <= c.t)) continue
+    missed.push(c)
+    pages.add(`${c.d}|${c.ref}|${start}`)
+  }
+  const pageGap = pages.size
+  // 차집합 클리어의 시각·판(기기 id는 적지 않는다) — 데일리·배포 경계·탭 오감 등 오판 여부를 사람이 확인할 수 있게. 기기 차집합 ⊆ 페이지 차집합
+  const gapClears = missed.map((r) => `${new Date(r.t).toISOString().slice(5, 16).replace('T', ' ')}Z ${r.ref}${r.daily ? '(데일리)' : ''}`)
   const noDevice = weight(clears.filter((r) => !r.d))
   const verdict =
-    C.size === 0 ? '판정 불가(클리어 기기 0)' : gap >= 1 ? `결함 — 클리어 기기 ${C.size} 중 첫 수 기록 없음 ${gap}` : `표본 부족 — 차집합 0(클리어 기기 ${C.size})`
-  return { clearDevices: C.size, firstMoveDevices: F.size, gap, gapClears, noDevice, verdict }
+    C.size === 0
+      ? '판정 불가(클리어 기기 0)'
+      : gap >= 1
+        ? `결함 — 클리어 기기 ${C.size} 중 첫 수 기록 없음 ${gap}`
+        : pageGap >= 1
+          ? `결함 — 페이지 ${pageGap}개에서 클리어 전 같은 판 첫 수 기록 없음(클리어 기기 ${C.size})`
+          : `표본 부족 — 차집합 0(클리어 기기 ${C.size})`
+  return { clearDevices: C.size, firstMoveDevices: F.size, gap, pageGap, gapClears, noDevice, verdict }
+}
+
+/**
+ * #296 '첫 Run까지 시간'(D-1203-12 기록 지표, 관문 아님): play_first_move value = 착지(puzzle_land) → 이 페이지 첫 수 ms, 페이지당 1회(#215).
+ * 넘긴 행(이미 창으로 자른 것)에서 첫 수 중앙값(가중치만큼)과 같은 창의 puzzle_land 수를 센다.
+ */
+export function firstMoveStats(rows) {
+  const fm = rows.filter((r) => r.e === FIRST_MOVE_EVENT)
+  const vals = []
+  for (const r of fm) for (let i = 0; i < Math.max(1, Math.round(r.w)); i++) vals.push(r.v)
+  vals.sort((a, b) => a - b)
+  const n = vals.length
+  const medianMs = n === 0 ? null : n % 2 ? vals[(n - 1) / 2] : (vals[n / 2 - 1] + vals[n / 2]) / 2
+  // rows = 실제 표본(AE 행) 수 — 표본 표기(D-1209-11)는 이것으로 정한다. n = 가중치(_sample_interval)를 넣은 추정 건수(중앙값에만 쓴다)
+  return { rows: fm.length, n, medianMs, lands: weight(rows.filter((r) => r.e === 'puzzle_land')) }
+}
+
+/**
+ * 지표 파일 한 줄: 7일과 배포 뒤 누적. 두 창 모두 배포 시각(FIRST_MOVE_DEPLOYED) 앞은 자른다 — #296의 '7일 누적 1'은
+ * 배포 전 puzzle_land·challenge_start가 대부분인 7일 합과 배포 뒤에만 있는 첫 수를 나란히 읽은 데서 나왔다.
+ * N<10이면 값을 적지 않는다(D-1209-11, #300 '추정하지 않음').
+ * @param {ReturnType<typeof parseRows>} rows
+ * @param {number} now epoch ms
+ */
+export function firstRunLine(rows, now) {
+  const deployed = Date.parse(FIRST_MOVE_DEPLOYED)
+  const part = (name, keep) => {
+    const s = firstMoveStats(rows.filter((r) => r.t >= deployed && keep(r)))
+    const tag = sampleTag(s.rows) // 가중 건수가 아니라 실제 행 수 — 샘플링된 1행이 'N=10 방향만'이 되지 않게
+    const val = tag === '표본 부족' ? '—' : `${(Math.round(s.medianMs / 100) / 10).toFixed(1)}초`
+    const w = s.n !== s.rows ? ` · 가중 ${s.n}건` : ''
+    return `${name} ${val} (N=${s.rows}${tag ? ` ${tag}` : ''}${w}, 같은 창 puzzle_land ${s.lands})`
+  }
+  const since = FIRST_MOVE_DEPLOYED.slice(5, 16).replace('T', ' ')
+  return `첫 Run까지 시간(${FIRST_MOVE_EVENT} = 착지→첫 수, 페이지당 1회 중앙값): ${part('7일', (r) => r.t > now - 7 * DAY)} · ${part(`배포 뒤 누적(${since}Z~)`, () => true)}`
 }
 
 /** #301: 자동 힌트 노출·Watch 시작(건수·기기)과 Par 달성(x 있는 클리어 중 moves ≤ par, 가중치). 클라이언트 발화 전에는 0이 정상. */
@@ -234,9 +301,9 @@ export function failRetryLines(all, now, funnel = funnelLines) {
   const diag = diagnoseFirstMove(all, FIRST_MOVE_DEPLOYED)
   L.push(`### #296 play_first_move 진단 (배포 ${FIRST_MOVE_DEPLOYED.replace('T', ' ').slice(0, 16)}Z 뒤, 기기 = blob5)`)
   L.push(`- 판정: ${diag.verdict}`)
-  L.push(`- 클리어 기기 ${diag.clearDevices} · 첫 수 기록 기기 ${diag.firstMoveDevices} · 클리어 있는데 첫 수 없음 ${diag.gap} · 기기 id 없는 클리어 ${diag.noDevice}건`)
-  if (diag.gapClears.length) L.push(`- 차집합 기기의 클리어: ${diag.gapClears.join(' · ')}`)
-  const EV = ['puzzle_land', 'challenge_start', 'challenge_clear', 'play_first_move', 'challenge_fail']
+  L.push(`- 클리어 기기 ${diag.clearDevices} · 첫 수 기록 기기 ${diag.firstMoveDevices} · 클리어 있는데 첫 수 없음 ${diag.gap} · 페이지 차집합 ${diag.pageGap} · 기기 id 없는 클리어 ${diag.noDevice}건`)
+  if (diag.gapClears.length) L.push(`- 차집합 클리어(직전 착지 뒤 같은 판 첫 수 없음): ${diag.gapClears.join(' · ')}`)
+  const EV = ['puzzle_land', 'challenge_start', 'challenge_clear', FIRST_MOVE_EVENT, 'challenge_fail']
   L.push('', '| 날짜(UTC) | puzzle_land | challenge_start | challenge_clear | play_first_move | challenge_fail | fail/start |', '|---|---:|---:|---:|---:|---:|---:|')
   for (const c of dailyCounts(all, FIRST_MOVE_SINCE, EV)) {
     const fs = c.challenge_start ? `${Math.round((c.challenge_fail / c.challenge_start) * 100)}%` : '—'
@@ -286,6 +353,8 @@ export function failRetryLines(all, now, funnel = funnelLines) {
 export const FUNNEL_BASE = ['2026-11-20', '2026-12-06']
 export const FUNNEL_BASE_LATE = ['2026-12-03', '2026-12-06']
 export const FUNNEL_CMP = ['2026-12-07', '2026-12-13']
+/** '최근 7일' 비교 창 일수. 카드(12-10)의 비교 창은 지났으니 판정 규칙·문턱·기준선은 그대로 두고 비교 창만 바꿔 한 줄 병기한다. */
+export const RECENT_DAYS = 7
 /** 상위 3기기 점유율 구간(카드 #344 범위 5). 마지막 구간 끝은 오늘. */
 export const SHARE_SEGMENTS = [['2026-11-20', '2026-12-01'], ['2026-12-02', '2026-12-03'], ['2026-12-04', '2026-12-06'], ['2026-12-07', null]]
 /** 판정 문턱(D-1210-03). 퍼센트 정수로 두고 정수 교차곱으로 비교한다(0.7을 곱하면 70% 경계가 부동소수 오차로 흔들린다). */
@@ -494,14 +563,21 @@ export function relitigate(rows, now) {
   return { repeat, dailyN, fired: repeat >= RELITIGATE_REPEAT || dailyN >= RELITIGATE_N }
 }
 
-function verdictFor(rows, today) {
+/** 최근 7일 = 오늘 빼고 어제까지 완결된 UTC 7일(양끝 포함). 기준선과 겹치면 기준선 다음 날부터 자른다. */
+export function recentWindow(today) {
+  const from = addDays(today, -RECENT_DAYS)
+  const afterBase = addDays(FUNNEL_BASE[1], 1)
+  return [from < afterBase ? afterBase : from, addDays(today, -1)]
+}
+
+function verdictFor(rows, today, cmpWindow = FUNNEL_CMP) {
   const base = windowFunnel(rows, ...FUNNEL_BASE, today)
-  const cmp = windowFunnel(rows, ...FUNNEL_CMP, today)
+  const cmp = windowFunnel(rows, ...cmpWindow, today)
   return funnelVerdict({ instr: cmp.instr, baseTop3: top3Share(rows, ...FUNNEL_BASE), base, cmp })
 }
 
 /**
- * 지표 파일 #344 덩어리: 일별 표(11-20~오늘), 창 요약, 상위 3기기 점유율, 판정 한 줄, 재론 트리거 한 줄. 기기 id·경로는 적지 않는다.
+ * 지표 파일 #344 덩어리: 일별 표(11-20~오늘), 창 요약, 상위 3기기 점유율, 판정(카드 정의 비교 창 + 최근 7일), 재론 트리거 한 줄. 기기 id·경로는 적지 않는다.
  * @param {ReturnType<typeof parseRows>} all
  * @param {number} now epoch ms
  */
@@ -517,7 +593,8 @@ export function funnelLines(all0, now) {
   }
   L.push('- 보드 진입 = 같은 날 daily_start 또는 puzzle_land(/play·데일리 보드). Run = challenge_start, 클리어 = challenge_clear. 홈→보드 30분은 보조 열이다.')
   L.push('', '**창 요약(기기-일)**')
-  const windows = [['기준선', ...FUNNEL_BASE], ['기준선(병기)', ...FUNNEL_BASE_LATE], ['비교', ...FUNNEL_CMP]]
+  const recent = recentWindow(today)
+  const windows = [['기준선', ...FUNNEL_BASE], ['기준선(병기)', ...FUNNEL_BASE_LATE], ['비교', ...FUNNEL_CMP], [`최근 ${RECENT_DAYS}일`, ...recent]]
   for (const [name, from, to] of windows) {
     const w = windowFunnel(all, from, to, today)
     const full = dayDiff(from, to) + 1
@@ -547,6 +624,13 @@ export function funnelLines(all0, now) {
   const same = before.branch === after.branch ? '같음' : '다름'
   L.push('', `- 판정(D-1210-03, QA 제외 전): ${before.branch} — ${before.why}${partial}`)
   L.push(`- 판정(D-1210-03, QA 제외 후 · 기기 ${qa.size}): ${after.branch} — ${after.why} (제외 전과 ${same})`)
+  // 위 두 줄 = 카드 정의 그대로(비교 12-07~13). 아래 한 줄 = 같은 규칙·문턱·기준선, 비교 창만 최근 7일(QA 제외 후, 제외 전 값 병기).
+  const rBefore = verdictFor(all0, today, recent)
+  const rAfter = verdictFor(all, today, recent)
+  L.push(
+    `- 판정(D-1210-03, 최근 ${RECENT_DAYS}일 ${recent.map((d) => d.slice(5)).join('~')} · 기준선·문턱 그대로, QA 제외 후 · 기기 ${qa.size}): ${rAfter.branch} — ${rAfter.why}` +
+      ` (제외 전 ${rBefore.branch} — ${rBefore.branch === rAfter.branch ? '같음' : '다름'})`,
+  )
   const rl = relitigate(all, now)
   L.push(
     `- 재론 트리거(D-1210-04, ${RELITIGATE_DAYS}일): 번호 차이 ${CYCLE}로 같은 판 재조회 기기 ${rl.repeat}(≥${RELITIGATE_REPEAT}) · 데일리 조회 기기 N=${rl.dailyN}(≥${RELITIGATE_N}) → ${rl.fired ? '발동 — D2 회의에 새 근거로' : '미발동'}`,

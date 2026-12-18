@@ -4,6 +4,7 @@ D-1212-01(PR #408)에 따르면 1순위 원인은 '유통 0'이다. 그래서 �
 
 | 문서 | 내용 |
 |---|---|
+| [posting-list-1217.md](posting-list-1217.md) | **12-17 번호 게시 목록**(허브와 합친 12-18~29 표, 겹침 점검, 오너 승인 문장 한 줄) |
 | [APPROVAL.md](APPROVAL.md) | **오너 승인 묶음 한 장**: 언제·어디에·무엇을, 2시간 응대 요령, 성공 지표, 오너 요청 |
 | [show-hn.md](show-hn.md) | Show HN 제목 3안·착지 URL·첫 댓글 사실 메모(HN 규칙상 본문은 오너가 직접 씀) |
 | [reddit.md](reddit.md) | r/cellular_automata·r/webgpu·r/WebGames·r/proceduralgeneration 초안과 규칙 근거·확인 칸 |

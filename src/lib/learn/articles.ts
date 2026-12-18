@@ -15,7 +15,7 @@ import { iceSteamAndLava } from '@/content/learn/ice-steam-and-lava'
 
 import { acidVersusStone } from '@/content/learn/acid-versus-stone'
 
-// learn-slot-6
+import { measuringPuzzleDifficulty } from '@/content/learn/measuring-puzzle-difficulty'
 
 export const ARTICLES: Article[] = [
   margolus,
@@ -33,7 +33,7 @@ export const ARTICLES: Article[] = [
 
   acidVersusStone,
 
-  // learn-slot-6
+  measuringPuzzleDifficulty,
 ]
 
 export function articleBySlug(slug: string): Article | undefined {

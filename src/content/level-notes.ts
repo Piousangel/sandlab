@@ -86,7 +86,7 @@ export const LEVEL_NOTES: Record<string, LevelNote> = {
     principle: 'When two things race, you choose who arrives first. The sand has to bury the pit before the water arrives.',
     stuck: [
       'The run ends immediately after you open the water gate: the water went first. Reset and open the sand gate first.',
-      'Everything settles with the pot short: you waited too long after the sand. Open the water gate soon after it unlocks; pausing still lets you tap Trigger.',
+      'Everything settles with the pot short: you waited too long after the sand. Open the water gate soon after it starts to blink; pausing still lets you tap Trigger.',
     ],
   },
   '1-8': {
@@ -130,10 +130,10 @@ export const LEVEL_NOTES: Record<string, LevelNote> = {
     ],
     design: {
       trap: 'The tempting first move is to play it like Wooden Door: spend the spark under one plug and worry about the fuse later. It feels like progress, because that door really does burn.',
-      failSite: 'You see the failure in the pots, not the tanks. One pot fills, its neighbour stays empty, and after about ten seconds of nothing changing the run is marked stuck. If you only watch the flame, you will think the move worked.',
+      failSite: 'You see the failure in the pots, not the tanks. One pot fills, its neighbour stays empty, and a moment after everything stops moving the run is marked stuck. If you only watch the flame, you will think the move worked.',
       rule: 'This level is built so that no single placement can finish it. The two doors are eight tiles apart with rock in between, farther than any flame travels, so the win comes from giving the fire a road first and lighting that road second.',
       numbers: [
-        { stat: 'shorter', text: 'Par is two moves. The solver tried every one-move plan, all 4,327 of them, and 0 cleared: a lone spark or a lone fuse is never enough.' },
+        { stat: 'shorter', text: 'Par is two moves. The solver tried doing nothing and every one-move plan, 4,327 runs in all, and 0 cleared: a lone spark or a lone fuse is never enough.' },
         { stat: 'random', text: 'We also threw 139 random two-move plans at it. 0 of them cleared.' },
         { stat: 'neighbor', text: 'Nudging the intended fuse and spark one tile in any direction cleared in 7 of 7 tests, so a rough placement is fine once the plan is right.' },
       ],
@@ -243,7 +243,7 @@ export const LEVEL_NOTES: Record<string, LevelNote> = {
       rule: 'Rain Check puts the questions from Cold Plug and Dry Well into one room: which way the water goes, and when it gets there. It checks whether you can follow the water from the tank to the acid and judge its timing before you spend your one block of ice.',
       numbers: [
         { stat: 'random', text: 'Random two-move plans almost never work here: 1 of the 195 the solver tried cleared.' },
-        { stat: 'shorter', text: 'Par is two moves. The solver tried all 450 one-move plans and 0 cleared, so neither the ice nor the gate does the job alone.' },
+        { stat: 'shorter', text: 'Par is two moves. The solver tried doing nothing and every one-move plan, 450 runs in all, and 0 cleared, so neither the ice nor the gate does the job alone.' },
         { stat: 'neighbor', text: 'Once the ice sits in the right spot, small slips are forgiven: 2 of the 2 legal one-tile shifts of the intended block still cleared.' },
       ],
     },

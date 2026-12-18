@@ -91,6 +91,14 @@ describe('#288 데스크톱 헤더 칩 모드', () => {
     expect(line(phone)).not.toContain('aria-label="Stars"')
     expect(part(phone, '</header>', 'class="sl-sp-stage"')).toContain('aria-label="Stars"')
   })
+  it.each([[1440, 900], [1366, 1024], [1920, 1080]])('#305 L3 %ix%i 카드 모드: 접근 이름 "Stars"는 한 번만(오른쪽 카드 section과 별 목록 ul 중복 제거)', (vw, vh) => {
+    const html = renderToStaticMarkup(<Frame {...frame(vw, vh)} />)
+    expect(html).toContain('data-card="1"')
+    expect(html.match(/aria-label="Stars"/g), '접근 이름 Stars 개수').toHaveLength(1)
+    // 남기는 쪽은 별 목록(ul) — 대리 하네스·record가 읽는 li 이름(Clear·보석·Par)은 그대로
+    expect(html).toMatch(/<ul class="sl-sp-stars sl-sp-starrows" aria-label="Stars">/)
+    expect(html).not.toMatch(/<section[^>]*data-side="r"[^>]*aria-label="Stars"/)
+  })
   it('③ 칩 숫자를 숨기는 규칙 0 · 칩 모드 + fill 헤더는 오른쪽 날개(320)까지', () => {
     const css = readFileSync(new URL('./spill.css', import.meta.url), 'utf8')
     const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]

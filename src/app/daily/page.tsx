@@ -68,8 +68,16 @@ export default function Page() {
           <h3>Past days and your streak</h3>
           <p>
             Each day you clear adds a layer to your strata, a colored band stored in this browser and shown on the
-            home page. There is no account and no leaderboard, so nothing about your play leaves your device unless you
-            choose to share the text. Missed days show as thin bands. Want to try the physics sandbox the puzzles are built
+            home page. There is no account and no leaderboard, and your record and strata stay in this browser.
+            Playing does send usage counts to our server, each with a random device id made in your browser: opening the
+            daily, the time to your first move, pressing Run, restarting, a failed run with its cause, its attempt number
+            and whether your first move was close to the solution or to a known trap, a clear with its moves and time, a
+            hint or the solution being shown or opened, and pressing share. Each clear also sends the level and its version,
+            your moves, how long the run took and a random player id. For the first clear of each level the server
+            keeps that player id with a shortened hash of your IP address, and adds the moves and time to a tally
+            with no id. Neither id is tied to an account, an email or your name. Like every page, this one also
+            sends one empty request a day for the visitor count. The privacy page lists everything that is
+            stored. Missed days show as thin bands. Want to try the physics sandbox the puzzles are built
             on? Open the <a href="/">home page</a>, or read how the engine works in the <a href="/learn">Learn</a>{' '}
             section.
           </p>

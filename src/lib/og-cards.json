@@ -67,6 +67,14 @@
   "url": "/og/play/2-7.png",
   "alt": "Spill level 2-7 Dry Well: the starting board in a frame, with the goal \"Fill the pot with water.\""
  },
+ "/play/2-8": {
+  "url": "/og/play/2-8.png",
+  "alt": "Spill level 2-8 Rain Check: the starting board in a frame, with the goal \"Fill the pot with water. Keep water out of the skull pot.\""
+ },
+ "/play/2-9": {
+  "url": "/og/play/2-9.png",
+  "alt": "Spill level 2-9 Low Door: the starting board in a frame, with the goal \"Fill the pot with water. Keep water out of the skull pot.\""
+ },
  "/play/1-1/guide": {
   "url": "/og/guide/1-1.png",
   "alt": "1-1 First Drop guide: the starting board in a frame, with \"Where to dig and how the gem gets wet\""
@@ -135,6 +143,14 @@
   "url": "/og/guide/2-7.png",
   "alt": "2-7 Dry Well guide: the starting board in a frame, with \"Open the hole the water reaches last\""
  },
+ "/play/2-8/guide": {
+  "url": "/og/guide/2-8.png",
+  "alt": "2-8 Rain Check guide: the starting board in a frame, with \"Turn the tank into a clock\""
+ },
+ "/play/2-9/guide": {
+  "url": "/og/guide/2-9.png",
+  "alt": "2-9 Low Door guide: the starting board in a frame, with \"Follow the acid, not the water\""
+ },
  "/learn/margolus-falling-sand": {
   "url": "/og/learn/margolus-falling-sand.png",
   "alt": "How Sandlab moves 720,000 grains without losing one: a 2×2 block grid where one grain of sand drops a row"
@@ -166,5 +182,13 @@
  "/learn/ice-steam-and-lava": {
   "url": "/og/learn/ice-steam-and-lava.png",
   "alt": "Ice, steam and lava in Spill: phase changes without a thermometer: water falling onto an orange lava pool"
+ },
+ "/learn/acid-versus-stone": {
+  "url": "/og/learn/acid-versus-stone.png",
+  "alt": "Acid versus stone: a race decided by two dice: Line chart of how often one acid drop bores through stone slabs of different thickness"
+ },
+ "/learn/measuring-puzzle-difficulty": {
+  "url": "/og/learn/measuring-puzzle-difficulty.png",
+  "alt": "Measuring how hard a Spill level is: random players, knowers and Par minus one: Bar chart of the random-plan clear rate for each of the seventeen Spill levels published as of 2 December 2026"
  }
 }

@@ -59,7 +59,7 @@ export const W2_GUIDES: LevelGuide[] = [
     title: '2-2 Fuse guide: one spark, two plank doors, and a fuse between them',
     description: 'Sandlab Spill 2-2 Fuse solved: lay one fuse that touches both wooden doors, then light it with your single spark. Why a spark alone never works.',
     published: D2,
-    updated: D2,
+    updated: '2026-12-17', // copy-audit-1217 사실 정정(정체 판정 문장)
     lesson: 'A spark only climbs, but a fuse passes flame sideways, so one lit line can open two doors at once.',
     sections: [
       {
@@ -73,7 +73,7 @@ export const W2_GUIDES: LevelGuide[] = [
         heading: 'Why a lone spark always fails',
         paragraphs: [
           'Wooden Door taught that flame drifts upward and dies quickly. Here that rule works against you. The two plugs are eight tiles apart with solid rock between them, so whatever you light below one door never reaches the other. We dropped the spark on every one of the 276 open spots in this map without a fuse. Not one of those runs cleared.',
-          'The closest you can get is lighting a single door. The pot under it fills, the other stays empty, and after roughly ten seconds of nothing changing the attempt is marked as stuck. If you see one full pot and one dry pot, your fire took the wrong road, not the wrong spot.',
+          'The closest you can get is lighting a single door. The pot under it fills, the other stays empty, and a moment after everything stops moving the attempt is marked as stuck. If you see one full pot and one dry pot, your fire took the wrong road, not the wrong spot.',
         ],
       },
       {
@@ -332,7 +332,7 @@ export const W2_GUIDES: LevelGuide[] = [
     title: '2-9 Low Door guide: follow the acid, not the water',
     description: 'Sandlab Spill 2-9 Low Door solved: the acid drains into the deepest hole before it ever reaches the stone plug, so the ice belongs over that hole.',
     published: D9,
-    updated: D9,
+    updated: '2026-12-17', // copy-audit-1217 사실 정정(솔버 수 문장)
     lesson: 'Acid is a liquid like water and takes the same lowest door. Before you protect it from the water, check where it will run when the gate opens.',
     sections: [
       {
@@ -359,7 +359,7 @@ export const W2_GUIDES: LevelGuide[] = [
       {
         heading: 'Numbers from the simulator',
         paragraphs: [
-          'No single move clears: all 358 one-move plans fail, so the gate alone and the ice alone are both dead ends. Two random moves cleared 1 time in 354. Thirty-four opening plans, written in two fresh test sessions that saw only a phone-sized capture of the start screen, produced three clears.',
+          'No single move clears: all 358 plans with fewer moves fail, so the gate alone and the ice alone are both dead ends. Two random moves cleared 1 time in 354. Thirty-four opening plans, written in two fresh test sessions that saw only a phone-sized capture of the start screen, produced three clears.',
           'The three traps we registered lose fast whether you never tap or tap right away. Ice over the plug, ice in the notch by the gate, and ice where the corridor meets the shaft each send water into the skull pot before nine seconds pass.',
         ],
       },

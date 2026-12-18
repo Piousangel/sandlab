@@ -9,6 +9,7 @@ import { LEVELS } from '@/lib/spill/levels'
 import report from '@/lib/spill/levels/difficulty.json'
 import { isPull } from '@/lib/spill/client/coach'
 import { LEVEL_NOTES, type LevelNote, type SolverStat } from './level-notes'
+import { guideFor, guideText } from '@/lib/spill/guide/guides'
 
 type Rep = {
   random: { n: number; clears: number }
@@ -108,5 +109,12 @@ describe('실패 전 노트에 정답 위치 없음(#218 리뷰 ②)', () => {
     for (const [field, text] of visibleBeforeFail(LEVEL_NOTES[id])) {
       for (const h of [def.hint, def.hintZone]) if (h) expect(text.includes(h), `${id} ${field}`).toBe(false)
     }
+  })
+})
+
+// 공략 속 솔버 수도 difficulty.json과 같다(copy-audit-1217 #27) — 0수(가만히)도 '더 적은 수' 계획에 들어간다(measure.ts shorterPlans)
+describe('공략 솔버 수치', () => {
+  it('2-9 공략: 더 적은 수 계획 수 = shorter.tried', () => {
+    expect(guideText(guideFor('2-9')!)).toContain(`all ${REP['2-9'].shorter.tried} plans with fewer moves fail`)
   })
 })

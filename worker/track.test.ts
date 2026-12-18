@@ -1,5 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { parseDevice, parseTrack } from './track'
+import worker from './index'
+import { trackEvent } from '../src/lib/sand/gallery'
+import { LANDING_REFS } from '../src/lib/sand/landing'
+import { SHARE_SURFACES, UA_CLASSES } from '../src/lib/sand/ua'
+import { TOUCH_EVENTS } from '../scripts/north-star.mjs'
+import { FIRST_MOVE_EVENT, firstMoveStats, parseRows, rawEventsSql } from '../scripts/metrics-report.mjs'
 
 describe('parseTrack — /api/track 화이트리스트', () => {
   it('kofi_click은 ref 없이 허용', () => {
@@ -136,5 +144,79 @@ describe('북극성 계측(11-20) — first_stroke · landing 홈 표시 · 기�
   it('기기 id가 있어도 parseTrack 판정은 그대로(이벤트 화이트리스트가 우선)', () => {
     expect(parseTrack({ event: 'pageview', d: '3f2b8c1e-9a4d-4e7b-8c2a-1b2c3d4e5f60' })).toBeNull()
     expect(parseTrack({ event: 'kofi_click', d: 'bad id!' })).toEqual({ event: 'kofi_click', ref: '', value: 0 })
+  })
+})
+
+// #296: '7일 누적 1'을 결함으로 의심했던 세 고리 — 클라이언트 이름 ↔ 서버 허용 목록 ↔ 지표 스크립트 열 — 가 끊기면 빨개진다.
+const SRC = join(__dirname, '../src')
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const f = join(dir, e.name)
+    if (e.isDirectory()) return sources(f)
+    return /\.(ts|tsx)$/.test(e.name) && !/\.test\./.test(e.name) ? [f] : []
+  })
+}
+/** 클라이언트가 보내는 이벤트 이름: trackEvent('…') 리터럴 + 이벤트 헬퍼(src/lib/spill/client)의 event: '…'. */
+function sentEvents(): Set<string> {
+  const out = new Set<string>()
+  for (const f of sources(SRC)) {
+    const text = readFileSync(f, 'utf8')
+    for (const m of text.matchAll(/trackEvent\(\s*'([a-z_]+)'/g)) out.add(m[1])
+    if (f.includes(join('lib', 'spill', 'client'))) for (const m of text.matchAll(/\bevent:\s*'([a-z_]+)'/g)) out.add(m[1])
+  }
+  return out
+}
+
+describe('#296 계측 계약 — 클라이언트가 보내는 이벤트 = 서버가 받는 이벤트 = 지표가 세는 이벤트', () => {
+  const sent = sentEvents()
+  it('클라이언트 소스에서 이벤트 이름을 찾는다(스캔이 비어 조용히 통과하지 않게)', () => {
+    expect(sent.has(FIRST_MOVE_EVENT)).toBe(true)
+    expect(sent.has('puzzle_land')).toBe(true)
+    expect(sent.has('challenge_fail')).toBe(true) // 헬퍼(stuck.ts) 쪽
+    expect(sent.size).toBeGreaterThanOrEqual(15)
+  })
+  it('클라이언트가 보내는 이벤트는 모두 허용 목록이 받는다(허용 목록 누락·이름 바뀜 = 빨강)', () => {
+    const refs: (string | undefined)[] = ['1-3', ...UA_CLASSES, ...LANDING_REFS, ...SHARE_SURFACES, 'home', undefined]
+    const dropped = [...sent].filter((event) => !refs.some((ref) => parseTrack({ event, ref, value: 0 }) !== null))
+    expect(dropped).toEqual([])
+  })
+  it('지표 스크립트가 세는 이벤트 이름은 클라이언트가 실제로 보내는 이름이다', () => {
+    for (const e of [FIRST_MOVE_EVENT, 'puzzle_land', 'challenge_start', 'challenge_clear', 'challenge_fail', ...TOUCH_EVENTS]) expect(sent.has(e), e).toBe(true)
+  })
+})
+
+describe('#296 play_first_move 비컨 → 워커 → AE 열 → 지표 스크립트(첫 Run까지 시간)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('클라이언트 본문이 그대로 AE에 blob4=판·blob5=기기·double2=ms로 쓰이고, 지표 쿼리가 같은 열을 읽어 중앙값을 낸다', async () => {
+    const beacons: Blob[] = []
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) })
+    vi.stubGlobal('navigator', { sendBeacon: (url: string, b: Blob) => (url === '/api/track' ? beacons.push(b) > 0 : false) })
+    trackEvent(FIRST_MOVE_EVENT, '1-3', 3244) // SpillPlayer 'action' 분기와 같은 인자 모양(이벤트, 레벨 id, 착지→첫 수 ms)
+    expect(beacons).toHaveLength(1)
+    const body = await beacons[0].text()
+    const device = JSON.parse(body).d
+    expect(device).toMatch(/^[0-9a-f-]{36}$/)
+
+    const points: { blobs: string[]; doubles: number[] }[] = []
+    const env = { AE: { writeDataPoint: (p: { blobs: string[]; doubles: number[] }) => void points.push(p) }, ASSETS: { fetch: async () => new Response('') }, DB: {} }
+    const req = new Request('https://sandlab.app/api/track', {
+      method: 'POST',
+      body,
+      headers: { 'content-type': 'application/json', referer: 'https://sandlab.app/play/1-3', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1' },
+    })
+    expect((await worker.fetch(req, env as never)).status).toBe(204)
+    expect(points).toHaveLength(1)
+    expect(points[0].blobs).toEqual([FIRST_MOVE_EVENT, 'sandlab.app', '', '1-3', device])
+    expect(points[0].doubles).toEqual([1, 3244])
+
+    // AE SQL이 돌려줄 행을 지표 쿼리의 열 이름(blobN/doubleN AS 별칭) 그대로 만든다 — 쿼리가 다른 열을 읽으면 여기서 어긋난다
+    const row: Record<string, unknown> = { t: '2026-12-14 08:00:00', w: 1 }
+    for (const [, kind, n, alias] of rawEventsSql(30).matchAll(/\b(blob|double)(\d+) AS (\w+)/g)) {
+      row[alias] = kind === 'blob' ? points[0].blobs[Number(n) - 1] : points[0].doubles[Number(n) - 1]
+    }
+    const rows = parseRows([row])
+    expect(rows[0]).toMatchObject({ e: FIRST_MOVE_EVENT, ref: '1-3', d: device, v: 3244 })
+    expect(firstMoveStats(rows)).toMatchObject({ n: 1, medianMs: 3244 })
   })
 })

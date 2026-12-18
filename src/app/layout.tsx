@@ -4,7 +4,8 @@ import { SEO } from '@/lib/seo-meta'
 import LandingBeacon from '@/components/LandingBeacon'
 import { NOINDEX, UI_NEXT } from '@/ui-next/flag'
 // 리디자인 셸(S6): prod는 classic(아무것도 안 더함), NEXT_PUBLIC_UI=next 빌드만 새 셸 — next.config.ts 별칭
-import { shellHtmlProps } from '@ui-shell'
+import { preload } from 'react-dom'
+import { shellFontPreloads, shellHtmlProps } from '@ui-shell'
 
 // 홈 검색 제목·설명 = src/lib/seo-meta.ts 표의 '/'(#409: 'falling sand game online'·'sand simulator online', 동명 게임과 구분하는 'Sandlab.app')
 const HOME = SEO['/']
@@ -51,6 +52,8 @@ export const viewport: Viewport = {
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // #253: core 서체 2개를 <head> preload로(React 19가 <link rel=preload as=font crossorigin>로 head에 올린다). @font-face와 같은 URL이어야 한 번만 받는다.
+  for (const href of shellFontPreloads) preload(href, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })
   return (
     <html lang="en" {...shellHtmlProps}>
       <body

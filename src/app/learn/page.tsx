@@ -16,7 +16,7 @@ export default function Page() {
       <h1 style={{ fontSize: 30, lineHeight: 1.2, margin: '0 0 12px' }}>Learn</h1>
       <p style={{ opacity: 0.85 }}>
         Sandlab is small enough that one person can explain all of it. These articles go through how the
-        simulation actually works, with the code and the test results behind each claim, and where the
+        simulation actually works, with the code and the measurements behind them, and where the
         falling-sand genre came from. They are written for curious players and for developers who want to
         build something similar. Every article lists its sources at the end.
       </p>

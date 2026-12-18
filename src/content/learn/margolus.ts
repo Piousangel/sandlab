@@ -7,10 +7,10 @@ export const margolus: Article = {
   description:
     'Why falling sand is hard to run on a GPU, how the Margolus 2×2 block rule avoids races, and the tests that check no grain is ever created or lost.',
   summary:
-    'Walks through the 1,200 × 600 grid of 32-bit cells, the four steps every 2×2 block runs each tick (ageing, reactions, falling, sliding), and the extra edge column the shifting grid needs. It ends with a bug the write-up itself caught: steam and smoke were sinking instead of rising.',
+    'Walks through the 1,200 × 600 grid of 32-bit cells, the five steps every 2×2 block runs each tick (ageing, reactions, falling, sliding, spreading), and the extra edge column the shifting grid needs. It ends with a bug the write-up itself caught: steam and smoke were sinking instead of rising.',
   cover: { src: '/ui-next/home/still.webp', alt: 'A still frame from the Sandlab sandbox: a tall pile of sand, a strip of water and a glowing heap of lava on a grey stone floor', width: 1200, height: 600 },
   published: '2026-10-09',
-  updated: '2026-12-04',
+  updated: '2026-12-17', // copy-audit-1217 사실 정정
   sections: [
     {
       heading: 'The one job',
@@ -29,7 +29,7 @@ export const margolus: Article = {
     {
       heading: 'Two-by-two blocks',
       paragraphs: [
-        'Sandlab sidesteps the problem with a Margolus neighbourhood, a technique from cellular-automaton research described by Toffoli and Margolus. The grid is cut into blocks of 2 × 2 cells, and each GPU thread owns exactly one block. A thread reads its four cells, decides what happens among those four, and writes the same four cells back. No two threads ever touch the same cell in the same step, so there is nothing to race over. The shader uses no locks and no atomics.',
+        'Sandlab sidesteps the problem with a Margolus neighbourhood, a technique from cellular-automaton research described by Toffoli and Margolus. The grid is cut into blocks of 2 × 2 cells, and each GPU thread owns exactly one block. A thread reads its four cells, decides what happens among those four, and writes the same four cells back. No two threads ever touch the same cell in the same step, so there is nothing to race over. The block pass uses no locks and no atomics.',
         'One problem remains. If the blocks never moved, a grain could never leave its block. So every tick the block grid shifts: on even ticks blocks start at (0, 0), on odd ticks at (1, 1). A grain that sits on a block’s bottom edge one tick is in the middle of a block the next, and it can keep falling.',
         'That shift has a practical side effect. When the origin moves to (1, 1), the first block starts at −1, half outside the grid, so the engine launches one extra column and row of blocks to reach the last cells. Without them the right and bottom edges would keep data from two frames earlier. Anything a block reads from outside the grid comes back as a wall, so the border behaves like a solid frame. The simulation also reads from one copy of the grid and writes into a second, then swaps them each tick, so nothing in a step can see a half-updated result.',
         'The figure below runs that rule on a tiny grid with a single grain of sand. On tick 0 the grain sits on the bottom edge of its block, and the cell under it belongs to a different block, so it cannot move. On tick 1 the blocks have shifted, the grain is now in the top half of a block, and it drops one row. On tick 2 the blocks shift back and it drops again.',

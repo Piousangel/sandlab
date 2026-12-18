@@ -76,7 +76,10 @@ if (!process.argv.includes('--preview')) {
   const isNoindexMeta = (tag) => /\bname="(robots|googlebot)"/i.test(tag) && /\bcontent="[^"]*noindex/i.test(tag)
   const noindexPages = pages.filter((f) => !NOINDEX_OK.has(relative(OUT, f)) && (readFileSync(f, 'utf8').match(/<meta\b[^>]*>/gi) ?? []).some(isNoindexMeta))
   if (noindexPages.length) failures.push(`prod HTML ${noindexPages.length}쪽에 메타 robots noindex(예: ${relative(OUT, noindexPages[0])}) — 프리뷰 빌드 산출물. pnpm run build:prod로 다시 빌드`)
-  if (existsSync(join(OUT, '_headers'))) failures.push('out/_headers 있음 — 프리뷰 빌드 산출물(noindex)이 남아 있다. prod는 다시 빌드')
+  // out/_headers는 public/_headers(정적 캐시 규칙)가 prod에도 실린다 — noindex 규칙이 섞였을 때만 프리뷰 산출물.
+  const headersPath = join(OUT, '_headers')
+  if (existsSync(headersPath) && /x-robots-tag/i.test(readFileSync(headersPath, 'utf8')))
+    failures.push('out/_headers에 X-Robots-Tag(noindex) — 프리뷰 빌드 산출물이 남아 있다. prod는 다시 빌드')
   const robotsPath = join(OUT, 'robots.txt')
   if (!existsSync(robotsPath)) failures.push('out/robots.txt 없음')
   else if (/Disallow:\s*\/\s*$/m.test(readFileSync(robotsPath, 'utf8')))

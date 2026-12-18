@@ -64,9 +64,32 @@
   font-display: swap;
   unicode-range: U+0000-001F, U+007F-009F, U+00A1-00A8, U+00AA-00B6, U+00B8-00D6, U+00D8-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-2012, U+2015-2017, U+201A-201B, U+201E-2021, U+2023-2025, U+2027-206F, U+20AC, U+2122, U+2191, U+2193, U+2215, U+FEFF, U+FFFD;
 }
+/*
+ * #253 PR ①: JetBrains Mono 대체 글꼴 보정 — swap 전후 숫자 칩 폭·줄 높이가 튀지 않게. 기준 JetBrains Mono 500: 글자 폭 600/1000,
+ * ascent 1020, descent 300, lineGap 0(브라우저 실측 — PR 본문). 보정 = size-adjust 0.6 ÷ 대체 글꼴 폭, ascent·descent = JB 값 ÷ size-adjust.
+ * - Menlo(맥, 폭 1233/2048): DejaVu Sans Mono는 같은 Vera 계열이라 폭·세로 메트릭이 같다(리눅스 데스크톱도 같은 면으로 받는다).
+ * - Consolas(윈도, 폭 1126/2048).
+ * 둘 다 없는 기기(안드로이드·iOS)는 local()이 실패해 지금처럼 tokens.css의 ui-monospace·monospace로 넘어간다.
+ */
+@font-face {
+  font-family: 'SL JetBrains Mono Fallback M';
+  src: local('Menlo'), local('Menlo Regular'), local('DejaVu Sans Mono');
+  ascent-override: 102.35%;
+  descent-override: 30.1%;
+  line-gap-override: 0%;
+  size-adjust: 99.66%;
+}
+@font-face {
+  font-family: 'SL JetBrains Mono Fallback C';
+  src: local('Consolas');
+  ascent-override: 93.47%;
+  descent-override: 27.49%;
+  line-gap-override: 0%;
+  size-adjust: 109.13%;
+}
 
 :root {
-  /* tokens.css의 --sl-font-display·--sl-font-mono가 이 둘을 앞에 쓴다(모노 폴백은 Arial 보정 없이 고정폭 → 고정폭) */
+  /* tokens.css의 --sl-font-display·--sl-font-mono가 이 둘을 앞에 쓴다 */
   --sl-font-bricolage: 'SL Bricolage', 'SL Bricolage Fallback';
-  --sl-font-jbmono: 'SL JetBrains Mono';
+  --sl-font-jbmono: 'SL JetBrains Mono', 'SL JetBrains Mono Fallback M', 'SL JetBrains Mono Fallback C';
 }

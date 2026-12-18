@@ -1,0 +1,70 @@
+/* 'Puzzles with <재료>' 줄(#483) — `</main>`과 푸터 사이 aside. 열·여백은 본문(content.css .sl-cs)과 같은 칸에 맞춘다. */
+.aside {
+  max-width: calc(var(--sl-cs-col, 728px) + 32px);
+  margin: 0 auto;
+  padding: 0 16px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  font-family: var(--sl-cs-body, ui-sans-serif, system-ui, sans-serif);
+  font-size: var(--sl-fs-body);
+  line-height: 1.5;
+  color: var(--sl-ink);
+  box-sizing: border-box;
+}
+.title {
+  margin: 0 0 12px;
+  padding-top: 24px;
+  border-top: 1px solid var(--sl-bone-line);
+  font-family: var(--sl-font-display);
+  font-size: var(--sl-fs-h2);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* 칩 하나 = 판 하나, 높이 44px(터치 최소). bone 바탕 위 bone-2 면 한 겹 */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sl-hit, 44px);
+  padding: 0 14px;
+  border-radius: var(--sl-r-sm);
+  background: var(--sl-bone-2);
+  box-shadow: var(--sl-lift);
+  color: var(--sl-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.link:focus-visible,
+.cta:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-focus);
+}
+/* 무GPU 기기만(마운트 뒤): 본문 CTA(.sl-cs-cta)와 같은 Ember 주 버튼 */
+.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sl-hit, 44px);
+  margin: 0 0 16px;
+  padding: 0 18px;
+  border-radius: var(--sl-r-sm);
+  background: var(--sl-ember);
+  box-shadow: 0 2px 0 var(--sl-ember-edge);
+  color: var(--sl-on-ember);
+  font-family: var(--sl-font-display);
+  font-weight: 700;
+  text-decoration: none;
+}
+.cta:active {
+  transform: translateY(var(--sl-press-y));
+  box-shadow: none;
+}

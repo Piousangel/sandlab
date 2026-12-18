@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import sitemap from '@/app/sitemap'
 import { SITE } from '@/lib/site'
-import { HUB_MAIN_UPDATED, HUB_PATHS, hubLastmod } from './hub-lastmod'
+import { HUB_MAIN_UPDATED, HUB_PATHS, PRIVACY_MAIN_UPDATED, hubLastmod } from './hub-lastmod'
 import { PLAY_TEMPLATE_UPDATED } from './play-lastmod'
 
 const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10)
@@ -19,9 +19,9 @@ describe('허브 lastmod — 근거 있는 날짜만', () => {
     for (const p of HUB_PATHS) expect(p in HUB_MAIN_UPDATED, p).toBe(true)
   })
 
-  it('날짜가 있으면 근거 커밋(7자 이상 SHA)·PR이 붙고, 유효한 KST 날짜이며 미래가 아니다', () => {
-    for (const p of HUB_PATHS) {
-      const e = HUB_MAIN_UPDATED[p]
+  it('날짜가 있으면 근거 커밋(7자 이상 SHA)·PR이 붙고, 유효한 KST 날짜이며 미래가 아니다(/privacy 표 포함, #477)', () => {
+    for (const p of [...HUB_PATHS, '/privacy' as const]) {
+      const e = p === '/privacy' ? PRIVACY_MAIN_UPDATED : HUB_MAIN_UPDATED[p]
       if (!e) continue
       expect(e.date, p).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       expect(Number.isNaN(Date.parse(e.date)), p).toBe(false)
@@ -64,6 +64,8 @@ describe('허브 lastmod — 근거 있는 날짜만', () => {
 
   // 이슈 #371 범위 4의 '/play 허브 ≥ PLAY_TEMPLATE_UPDATED' 규칙은 넣지 않는다: 실측상 /play 허브 `<main>`은 12-02(#180) 뒤로 그대로고
   // #256(12-09)은 레벨 화면만 바꿨다. 그 규칙을 지키려면 /play 허브 날짜를 사실보다 올려야 한다(D-1210-11 '실제 변경일만'과 충돌).
+  // (12-17 재실측: /play 허브는 12-14 #445 등으로 바뀌었다. 허브와 레벨 화면은 따로 바뀐다는 위 이유는 그대로다.
+  //  레벨 공개 → /play 허브 규칙은 lastmod-main-changes.test.ts '/play 허브 ≥ 모든 공개일'.)
 })
 
 describe('/play/<id> lastmod 정정', () => {

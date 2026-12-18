@@ -1,5 +1,7 @@
 # 오너 승인 묶음 — 12월 런칭 (한 장)
 
+> **12-17 갱신**: 번호로 승인하는 게시 목록은 [posting-list-1217.md](posting-list-1217.md)다(허브와 합친 표, 승인 문장 한 줄). 아래 표의 12-15·12-16·12-17 SNS 칸은 올리지 못했고 뺀다. 오너 결정함 답(12-17 전달): r/proceduralgeneration 'later'(12-28 칸은 반응을 보고 따로), 라이선스 'none'(요청 4 = 없음 유지, FAQ 9 그대로), 테스터 모집 'sns'(허브).
+
 **목표: 외부 유입 주 22 → 150(landing 세션 기준, 아래 '성공 지표').** 판정일은 12-29(화)이고, 런칭 주 12-22~28의 7일로 본다.
 게시는 전부 오너 계정에서 오너가 승인한 뒤에만 한다. 팀은 초안과 소재만 만들었다. 외부 게시·가입·업로드는 0건이다.
 
@@ -35,19 +37,18 @@ main 머지마다 배포된다(`deploy.yml:5-8`). 그래서 HN 앞뒤로 무엇�
 
 | KST | 무엇 | 그동안 머지 |
 |---|---|---|
-| 12-19 09:00~15:00 | `PREVIEW_LOCK=<출시 후보 SHA>` PR 머지 → 2-8 배치 측정 시작 | 평소대로 |
-| 잠금 ~12-22 15:00(≤72h) | 오너 배치 슬롯은 12-21 12:00까지 | 세 경로(`src/lib/spill`·`src/ui-next`·`src/components`) 0. 잠금 중 세 경로 핫픽스 = 출시 검사 실패(`scripts/checks/pr-guard.mjs:294`) → 아래 '안 되면' |
-| 12-22 09:00~15:00 | #218 칸(오너 12-22 버튼 뒤 머지) | #218 |
-| **12-22 15:00** | **컷.** main `PREVIEW_LOCK=1`. 안 되면(#218 미완·무응답, 잠금 중 핫픽스가 필요) 미리 리뷰해 둔 LOCK=1 PR을 머지하고(핫픽스는 그 뒤) 2-8은 다음 배치 | LOCK=1 PR |
+| 12-21 | 2-10(#439) 레벨 PR 머지 날(D-1214-01, 그날 09시에 PR을 연다). 머지되면 공개 판 19 → 20 | 평소대로 |
+| 12-22 00:00~12-23 12:00 | 레벨 머지 0(D-1214-01) | 레벨 외 평소대로(15:00까지) |
+| 12-22 15:00 | 동결 시작. ~~2-8 배치·`PREVIEW_LOCK` 컷~~은 없어졌다 — 2-8·2-9는 12-14에 먼저 공개됐다(D-1213-02) | — |
 | 12-22 15:00~12-23 12:00 | **동결.** Show HN 22:30이 이 안에 있다 | revert·단일 원인 핫픽스·문서만. CF 롤백 뒤에는 revert 전 머지 0 |
 | 12-22 15:30 | 사실표 고정 칸(아래) | 다르면 문서 PR 1건 |
 | 12-23 12:00~ | D-1211-02 '12-22 뒤' 대기열을 연다 | 평소대로 |
 
 ### 사실표 고정 칸 (12-22 15:30, 15:00 머지의 deploy가 끝난 뒤)
 - 먼저 `gh run list -R Piousangel/sandlab --workflow deploy.yml -L 1`이 success인지 본다.
-- F17(공개 판 수) = 라이브 `/play` 판 링크 수: `curl -sL "https://sandlab.app/play?ref=qa" | grep -oE 'href="/play/[0-9]+-[0-9]+/?"' | sort -u | wc -l` (12-13: 17)
-- F19·faq 7(데일리 풀 길이) = 그날 main의 `src/lib/spill/client/daily.ts` 풀: `git fetch -q origin main && git show origin/main:src/lib/spill/client/daily.ts | grep -E "^export const DAILY_POOL_[A-Z0-9]+ = \[" | grep -oE "'[0-9]+-[0-9]+'" | sort -u | wc -l` (12-13: 9, #421이 들어가면 16)
-- 다르면 그 자리에서 문서 PR 1건(동결 창 허용): facts.md F17·F19, faq 7, 초안의 같은 숫자. 고칠 곳 찾기: `grep -rnE '17 (puzzle )?levels|17판|9판|9 (first-world )?levels' docs/marketing/launch-2026-12 --exclude=APPROVAL.md`
+- F17(공개 판 수) = 라이브 `/play` 판 링크 수: `curl -sL "https://sandlab.app/play?ref=qa" | grep -oE 'href="/play/[0-9]+-[0-9]+/?"' | sort -u | wc -l` (12-13: 17 · 12-17 main: 19, 2-10 머지 뒤 20)
+- F19·faq 7(데일리 풀 길이) = 그날 main의 `src/lib/spill/client/daily.ts` 풀: `git fetch -q origin main && git show origin/main:src/lib/spill/client/daily.ts | grep -E "^export const DAILY_POOL_[A-Z0-9]+ = \[" | grep -oE "'[0-9]+-[0-9]+'" | sort -u | wc -l` (12-13: 9 · 12-17 main: 16 — `DAILY_POOL_V2`, 12-20 UTC부터)
+- 다르면 그 자리에서 문서 PR 1건(동결 창 허용): facts.md F17·F19, faq 7, 초안의 같은 숫자. 고칠 곳 찾기: `grep -rnE '1[0-9] (puzzle )?levels|1[0-9]판|2[0-9]판|16판|16 levels' docs/marketing/launch-2026-12 --exclude=APPROVAL.md`
 
 ## 게시 뒤 2시간 응대 요령
 1. 게시 후 5분 안에 첫 댓글을 단다. **HN은 글·답글 모두 오너가 직접 쓴다**(AI 글 금지 규칙). [faq.md](faq.md)는 사실 확인용 메모다.
@@ -68,7 +69,7 @@ main 머지마다 배포된다(`deploy.yml:5-8`). 그래서 HN 앞뒤로 무엇�
 1. [ ] 이 묶음 승인(일정·채널·초안). 빼거나 바꿀 항목을 PR에 코멘트로 남긴다.
 2. [ ] HN 계정이 Show HN을 올릴 수 있는지 확인(showlim 제한, 12-17까지). 안 되면 같은 시각에 기술 글을 일반 제출한다.
 3. [ ] Reddit 4곳의 규칙을 로그인 상태로 확인(reddit.md 체크칸, 12-20까지). 팀은 403 때문에 원문을 못 봤다. r/webgpu에 허락이 필요하면 게시 3일 전인 12-23까지 모드메일을 보낸다.
-4. [ ] 라이선스 결정(지금은 LICENSE 없음, FAQ 9, 12-20까지). 저장소 Website 칸은 이미 `https://sandlab.app`이다(12-13 `gh repo view` 확인). 라이선스만 남았다.
+4. [x] 라이선스 결정: 'none'(없음 유지, 오너 결정함 답 12-17 전달). FAQ 9·F24 그대로. 저장소 Website 칸은 이미 `https://sandlab.app`이다(12-13 `gh repo view` 확인).
 5. [ ] Threads 시크릿 최신화 확인(지표 파일 "새 토큰 발급" 안내, sns.md, 12-15까지).
 6. [ ] itch.io 계정과 페이지 생성(방식 A 권장, itch.md, 12-20까지 초안 저장). AI 공개 항목에 사실대로 답한다.
 7. [ ] SNS 게시 당일: 그날 JSON을 `docs/marketing/queue/`로 옮기는 PR을 머지(A)하거나 앱에서 직접 올린다(B).
