@@ -281,7 +281,7 @@ export const LEVEL_NOTES: Record<string, LevelNote> = {
       rule: 'Sand Scale asks for a prediction one step past the fire: not what burns, but what the burning sets in motion below and how far it goes. It checks whether you can judge the size of a change before you make it.',
       numbers: [
         { stat: 'random', text: 'Guessing seldom works here: of 1000 random two-move plans the solver tried, 3 cleared.' },
-        { stat: 'shorter', text: 'Par is two sparks. The solver tried all 467 one-spark plans and 0 cleared, so a single burn never finishes the room.' },
+        { stat: 'shorter', text: 'Par is two sparks. The solver tried all 467 shorter plans (doing nothing plus 466 single sparks) and 0 cleared, so a single burn never finishes the room.' },
         { stat: 'neighbor', text: 'Aim does not need to be exact: shifting either spark of the intended plan one tile in any legal direction still cleared 10 of the 10 times.' },
       ],
     },

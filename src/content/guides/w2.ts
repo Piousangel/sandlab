@@ -11,7 +11,7 @@ const D6 = '2026-12-01' // 2-6: 산 1수 430칸 전수·우물 9개 입구/위·
 const D8 = '2026-12-03' // 2-8: 얼음 327칸 × 탭 4종 전수·16 salt 탭 정수 전수·함정 3개 '탭 없음/탭 0' 실패 시각·원인 코드(evaluate)
 const D9 = '2026-12-03' // 2-9: 1수 358개 전수·무작위 354·계획 표본 15·함정 3개 '탭 없음/탭 0' 16 salt·탭 0~300 16 salt 창(evaluate)
 const D7 = '2026-12-02' // 2-7: 산 1수 310칸 전수(구역별)·우물 6개 물 도착/산 소멸 시각·16 salt·꼭지 옮긴 변형·얼음/불꽃/흙 변형 실측(evaluate)
-const D10 = '2026-12-14' // 2-10: 1수 467개 전수·무작위 1000·통 쌍 10개 × 16 salt·함정 2개 실패 시각·냄비 도달률(evaluate)
+const D10 = '2026-12-14' // 2-10: par 미만 467개(빈 계획 + 1수 466) 전수·무작위 1000·통 쌍 10개 × 16 salt·함정 2개 실패 시각·냄비 도달률(evaluate)
 
 export const W2_GUIDES: LevelGuide[] = [
   {
@@ -377,15 +377,15 @@ export const W2_GUIDES: LevelGuide[] = [
       {
         heading: 'The short answer',
         paragraphs: [
-          'Five bins of sand hang over a still pool, each sitting on a strip of fuse, and the pool chamber has a drain on each side. The left drain is the lower one and leads down to the pot; the right drain is higher and leads to the skull pot. Put one spark just under the third bin from the left and the other just under the fourth. Both fuses catch, both loads of sand drop into the pool together, the water climbs until it pours steadily out of the left drain, and the pot fills. Across sixteen random seeds this plan cleared every time, between 9.3 and 10.3 seconds after Run.',
+          'Five bins of sand hang over a still pool, each sitting on a strip of fuse, and the pool chamber has a drain on each side. The left drain is the lower one and leads down to the pot; the right drain is higher and leads to the skull pot. Put one spark just under the third bin from the left and the other just under the fourth. Both fuses catch, both loads of sand drop into the pool together, the water climbs until it pours steadily out of the left drain, and the pot fills. Across sixteen random seeds this plan cleared every time, between 9.2 and 11.0 seconds after Run.',
           'Sand Scale is the third room in this world that keeps its first hint locked until your second failed attempt. The spark works the way it did in Wooden Door: it climbs a short way and dies, so it must start right below the fuse you want to burn. The new part is what comes after the fire.',
         ],
       },
       {
         heading: 'Two tempting mistakes',
         paragraphs: [
-          'The bin on the far right is packed to the top, and with a dry pot it feels like the obvious first burn. It is too much. Whenever that bin is lit, alone or paired with any other bin, the water rises out of the right drain and the skull pot ends the run about 3.4 seconds after Run, the same on all sixteen seeds. The pot gets barely a tenth of its water by then.',
-          'The nearly empty bin on the left is the opposite mistake. Its sand hardly moves the surface, the run stalls within six and a half seconds, and the pot holds only a fifth to a quarter of what it needs. Doing nothing at all is not quite nothing: a little water already rests in the mouth of the left drain and trickles out, around a tenth of the pot, before the run stops.',
+          'The bin on the far right is packed to the top, and with a dry pot it feels like the obvious first burn. It is too much. Whenever that bin is lit, alone or paired with any other bin, the water rises out of the right drain and the skull pot ends the run about 3.4 seconds after Run, the same on all sixteen seeds. The pot gets a fifth of its water at most by then.',
+          'The nearly empty bin on the left is the opposite mistake. Its sand hardly moves the surface, the run stalls within seven seconds, and the pot holds only a fifth to a quarter of what it needs. Doing nothing at all is not quite nothing: a little water already rests in the mouth of the left drain and trickles out, around a tenth of the pot, before the run stops.',
         ],
       },
       {
@@ -398,7 +398,7 @@ export const W2_GUIDES: LevelGuide[] = [
       {
         heading: 'What the solver measured',
         paragraphs: [
-          'All 467 one-spark plans fail, so no single bin finishes the room. Random two-move plans cleared 3 times in 1000. We also ran each of the ten possible pairs of bins on sixteen seeds: the third and fourth bins cleared on all of them and every other pair failed on all of them. With the right pair lit, nudging either spark by one tile in any legal direction still cleared in all ten shifted plans.',
+          'All 466 one-spark plans fail, and so does doing nothing: no single bin finishes the room. Random two-move plans cleared 3 times in 1000. We also ran each of the ten possible pairs of bins on sixteen seeds: the third and fourth bins cleared on all of them and every other pair failed on all of them. With the right pair lit, nudging either spark by one tile in any legal direction still cleared in all ten shifted plans.',
           'Both traps we registered fail quickly. The full bin alone sends water into the skull pot in about three and a half seconds, and the emptiest bin alone stalls with the pot short in under seven.',
         ],
       },
