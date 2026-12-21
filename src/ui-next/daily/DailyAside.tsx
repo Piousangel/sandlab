@@ -18,7 +18,7 @@ export function DailyAside({ n, level, mine, children }: DailyAsideProps) {
       <p className="sl-da-note">
         {mine
           ? `Solved today in ${mine.moves} ${mine.moves === 1 ? 'move' : 'moves'}, ${stars} of 3 stars. Replays are practice; your first clear is the one you share.`
-          : 'Everyone gets the same puzzle today. A new one starts at midnight UTC.'}
+          : 'Everyone gets the same puzzle today. It changes at midnight UTC.'}
       </p>
       {/* 목표 문장은 플레이 화면 목표 줄·목표 카드(How to win)에 이미 있다 — 여기서 또 쓰지 않는다(리뷰) */}
       {d.verbs.length > 0 && (
