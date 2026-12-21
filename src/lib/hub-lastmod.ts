@@ -44,7 +44,7 @@ export const HUB_MAIN_UPDATED: Readonly<Record<HubPath, HubEvidence | null>> = {
   '/': { date: '2026-12-14', commit: '2eeec03', pr: '#315' },
   '/gallery': { date: '2026-12-03', commit: '3684557', pr: '#237' },
   '/daily': { date: '2026-12-17', commit: '5c96dba', pr: '#479' }, // 규칙 절 클리어·방문자 수 문장(#477). 같은 날 #475(b3d77f4) 개인정보 문장 정정 뒤
-  '/play': { date: '2026-12-14', commit: 'a4c82c6', pr: '#445' },
+  '/play': { date: '2026-12-21', commit: '8992bb1', pr: '#500' }, // 2-10 공개(#439, D-1217-01 · D-1218-01)
   '/learn': { date: '2026-12-17', commit: 'b3d77f4', pr: '#475' }, // 같은 날 #245(9225894) 새 글 칸 뒤, 소개 문장·장문 5편 updated 정정(copy-audit-1217)
 }
 
