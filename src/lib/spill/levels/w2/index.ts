@@ -8,5 +8,6 @@ import acidTest from './acid-test'
 import dryWell from './dry-well'
 import rainCheck from './rain-check'
 import lowDoor from './low-door'
+import sandScale from './sand-scale'
 
-export const W2: LevelDef[] = [woodenDoor, fuse, plankBridge, oilFilm, coldPlug, acidTest, dryWell, rainCheck, lowDoor]
+export const W2: LevelDef[] = [woodenDoor, fuse, plankBridge, oilFilm, coldPlug, acidTest, dryWell, rainCheck, lowDoor, sandScale]

@@ -75,6 +75,10 @@
   "url": "/og/play/2-9.png",
   "alt": "Spill level 2-9 Low Door: the starting board in a frame, with the goal \"Fill the pot with water. Keep water out of the skull pot.\""
  },
+ "/play/2-10": {
+  "url": "/og/play/2-10.png",
+  "alt": "Spill level 2-10 Sand Scale: the starting board in a frame, with the goal \"Fill the pot with water. Keep water out of the skull pot.\""
+ },
  "/play/1-1/guide": {
   "url": "/og/guide/1-1.png",
   "alt": "1-1 First Drop guide: the starting board in a frame, with \"Where to dig and how the gem gets wet\""
@@ -150,6 +154,10 @@
  "/play/2-9/guide": {
   "url": "/og/guide/2-9.png",
   "alt": "2-9 Low Door guide: the starting board in a frame, with \"Follow the acid, not the water\""
+ },
+ "/play/2-10/guide": {
+  "url": "/og/guide/2-10.png",
+  "alt": "2-10 Sand Scale guide: the starting board in a frame, with \"Weigh the bins before you light them\""
  },
  "/learn/margolus-falling-sand": {
   "url": "/og/learn/margolus-falling-sand.png",

@@ -71,6 +71,7 @@ export interface LevelRelease {
 export const LEVEL_RELEASED: Readonly<Record<string, LevelRelease>> = {
   '2-8': { date: '2026-12-14', pr: '#218' },
   '2-9': { date: '2026-12-14', pr: '#445' },
+  '2-10': { date: '2026-12-21', pr: '#500' },
 }
 
 const latest = (dates: readonly (string | undefined)[]): string =>
