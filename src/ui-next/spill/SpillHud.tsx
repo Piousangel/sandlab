@@ -25,6 +25,8 @@ import { JarGauge, StarMark } from './HudArt'
 import { hudConds, jarFill, worldRoom, type StarCond } from './hudModel'
 import { DESK_LAYOUT } from './deskLayout'
 
+const NO_GEMS = { got: 0, total: 0 }
+
 /** HUD 아이콘 렌더 크기 하나(D-1203-09 재질 정리) — 도구·헤더·칩·별·메시지 아이콘 모두 20px. */
 export const HUD_ICON = 20
 
@@ -96,12 +98,14 @@ export function SpillHeader({ badge, name, backHref, backLabel, sound, onSound, 
 }
 
 /** 목표 하나 = 항아리 게이지(채움 = DockRow.frac, 그림이 차오름) + 숫자 보조. 해골 항아리는 어두운 유약 + X. */
-function GoalJar({ row, named }: { row: DockRow; named: boolean }) {
+function GoalJar({ row, named, avoid = false, shadow = false }: { row: DockRow; named: boolean; avoid?: boolean; shadow?: boolean }) {
   const bad = row.kind === 'bad'
   // 해골 칩(#216): 실패 임계 대비 — hit(임계 도달 = 실패)와 warn(조금 튐, 실패 아님)을 나눈다. 원인 문장·결과와 같은 기준(dock.skullState)
   const skull = bad ? (row.skull ?? (row.frac >= 1 ? 'hit' : row.frac > 0 ? 'warn' : 'safe')) : null
   const state = row.done ? 'done' : skull === 'hit' ? 'hit' : skull === 'warn' ? 'warn' : row.dry ? 'dry' : undefined
   const [nm, mat] = row.label.split(' · ')
+  const lead = avoid && bad ? 'Avoid' : undefined
+  const name = (lead ? ` ${nm.toLowerCase()}` : nm) + (mat ? ` · ${mat}` : '')
   return (
     <li
       className="sl-sp-goal"
@@ -112,12 +116,24 @@ function GoalJar({ row, named }: { row: DockRow; named: boolean }) {
       aria-label={`${row.label}, ${row.value}${row.done ? ', done' : row.dry ? ', dry' : ''}`}
     >
       <JarGauge frac={row.frac} fill={jarFill(row.label)} bad={bad} size={HUD_ICON} />
-      {named && (
-        <span className="sl-sp-goal-l">
-          {nm}
-          {mat && <span className="sl-sp-goal-m"> · {mat}</span>}
-        </span>
-      )}
+      {named &&
+        (shadow ? (
+          // 서버 그림(마운트 전): 같은 글자를 속성 + ::before/::after로만 그린다 — 서버 `<main>` 글자는 base와 같다(D-1210-08: 속성은 '안 바뀜').
+          // 마운트 뒤 아래 글자 노드로 바뀐다(같은 서체·같은 폭 → 이동 0). 접근 이름은 li aria-label 그대로
+          <span className="sl-sp-goal-l" data-a={lead} data-n={name} />
+        ) : (
+          <span className="sl-sp-goal-l">
+            {/* 피할 칩 앞 'Avoid'(PR4 #316 5초 판독 1회차: 'Skull pot 0/16'이 채울 칩과 같은 꼴이라 '채울 목표 16'으로 읽혔다 — 9명 중 3명 추측·1명 오답) */}
+            {lead ? (
+              <>
+                <span className="sl-sp-goal-a">{lead}</span> {nm.toLowerCase()}
+              </>
+            ) : (
+              nm
+            )}
+            {mat && <span className="sl-sp-goal-m"> · {mat}</span>}
+          </span>
+        ))}
       {/* 수치만(낱말 'hit' 없음, D-1203-09) — 상태는 링 색·모양이 말한다 */}
       <span className="sl-sp-goal-v">{row.num ?? row.value}</span>
     </li>
@@ -144,20 +160,42 @@ function GemSocket({ got, total }: { got: number; total: number }) {
  * 목표 띠: 항아리들 + 보석 칸. 칩은 보드 위 냄비의 화면 x 순서(왼쪽 → 오른쪽, #215) — 이름(Left pot·Right pot)과 자리가 맞게.
  * x가 없으면(옛 호출) 해골 항아리를 앞에 — GoalDock과 같은 순서.
  */
-export function GoalStrip({ goals, gems, named, nameBad = false }: { goals: DockRow[]; gems: { got: number; total: number }; named: boolean; nameBad?: boolean }) {
+export function GoalStrip({ goals, gems, named, nameBad = false, avoid = false, label = 'Goals', live = true }: {
+  goals: DockRow[]
+  gems: { got: number; total: number }
+  named: boolean
+  nameBad?: boolean
+  /** 이름을 단 피할 칩 앞에 'Avoid'(칩 줄 — 390 목표 띠·칩 모드 헤더). 레벨 카드는 칸 머리글 'Avoid'가 대신한다 */
+  avoid?: boolean
+  label?: string
+  /** false = 서버 그림(마운트 전) — nameBad로 새로 단 이름은 글자 노드 대신 속성으로만(서버 `<main>` 글자 diff 0, #316 ①) */
+  live?: boolean
+}) {
   const rows = goals.every((g) => g.x !== undefined)
     ? goals.map((g, k) => ({ g, k })).sort((a, b) => a.g.x! - b.g.x! || a.k - b.k).map((o) => o.g)
     : [...goals].sort((a, b) => Number(b.kind === 'bad') - Number(a.kind === 'bad'))
   return (
     // 가로 스크롤 목록은 키보드로도 스크롤되게 포커스를 받는다(axe scrollable-region-focusable)
-    <ul className="sl-sp-goals" aria-label="Goals" tabIndex={0} data-n={rows.length}>
+    <ul className="sl-sp-goals" aria-label={label} tabIndex={0} data-n={rows.length}>
       {rows.map((r, k) => (
         // nameBad(데스크톱 헤더 칩 모드): 피할 칩(해골)은 이름을 둔다 — '무엇을 피하나'는 글자로 읽혀야 한다(#288 리뷰, hud-text 피할 것).
-        // 390 목표 띠는 그대로(이름을 넣으면 1-8 마지막 칩이 가로 스크롤 밖으로 밀린다 — hud-text 390 1-8 수량). 데스크톱은 헤더가 날개까지라 든다(spill.css)
-        <GoalJar key={k} row={r} named={named || (nameBad && r.kind === 'bad')} />
+        // 390 목표 띠는 칩 2개 이하일 때만(PR4 #316 — 3개 이상은 이름을 넣으면 1-8 마지막 칩이 가로 스크롤 밖으로 밀린다, hud-text 390 1-8 수량). 데스크톱은 헤더가 날개까지라 든다(spill.css)
+        <GoalJar key={k} row={r} named={named || (nameBad && r.kind === 'bad')} avoid={avoid} shadow={!live && !named && nameBad && r.kind === 'bad'} />
       ))}
       {gems.total > 0 && <GemSocket got={gems.got} total={gems.total} />}
     </ul>
+  )
+}
+
+/**
+ * 별 배지 하나(PR4 #316, D-1209-12 — 준비·Run 상태의 별만): 별 모양(open 윤곽·got 채움·lost 금)을 사암 동전 위에 — open은 오목한 홈, got은 금빛 동전.
+ * 별 svg는 HUD_ICON 20 그대로(단언 12i), 동전은 그 둘레 칸(spill.css .sl-sp-star-b). 결과 판 별(fx 연출)은 이 배지를 쓰지 않는다.
+ */
+function StarBadge({ state }: { state: StarCond['state'] }) {
+  return (
+    <span className="sl-sp-star-b">
+      <StarMark state={state} size={HUD_ICON} />
+    </span>
   )
 }
 
@@ -170,7 +208,7 @@ export function StarConds({ conds, hidden }: { conds: StarCond[]; hidden?: boole
     <ul className="sl-sp-stars" aria-label="Stars" style={hidden ? { visibility: 'hidden' } : undefined}>
       {conds.map((c) => (
         <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} aria-label={c.aria}>
-          <StarMark state={c.state} size={HUD_ICON} />
+          <StarBadge state={c.state} />
         </li>
       ))}
     </ul>
@@ -185,7 +223,7 @@ export function StarRows({ conds }: { conds: StarCond[] }) {
     <ul className="sl-sp-stars sl-sp-starrows" aria-label="Stars">
       {conds.map((c) => (
         <li key={c.key} className="sl-sp-star" data-star={c.key} data-state={c.state} aria-label={c.aria}>
-          <StarMark state={c.state} size={HUD_ICON} />
+          <StarBadge state={c.state} />
           <span className="sl-sp-star-t">
             {c.text}
           </span>
@@ -392,6 +430,8 @@ export function Frame(p: SpillFrameProps) {
   // 카드가 있는 폭(1366·1440)은 메시지 판·Hint를 레벨 카드 머리로(D-1203-11 수정 1회 — 보드 아래 판·꼬리표가 겹겹이 쌓여 산만했다). 보드 아래 띠는 비워 둔다
   const hintAt: 'plate' | 'side' | 'line' | 'card' | null = !hint ? null : desk ? (card ? 'card' : band.lines === 2 ? 'plate' : 'side') : 'line'
   const phase = p.stars.phase
+  const fills = p.goals.filter((g) => g.kind !== 'bad')
+  const bads = p.goals.filter((g) => g.kind === 'bad')
   const scene = phase === 'cleared' ? 'clear' : phase === 'failed' ? 'fail' : undefined
   // P11 CLS: 서버 그림은 390×844 배치(SpillPlayer SSR_LAYOUT) — 넓은 화면은 측정 뒤 배치가 통째로 바뀌어 이동(1440 CLS 0.134)이 났다.
   // 마운트 표시(data-ready)가 붙기 전에는 900px 이상에서 숨긴다(spill.css) — 나타나는 것은 레이아웃 이동이 아니다. 모바일(390)은 그대로 보인다.
@@ -441,14 +481,17 @@ export function Frame(p: SpillFrameProps) {
             // 헤더 칩(#288, D-1209-04): 이름 없는 칩(390과 같은 규칙 — 목표 1개면 이름, 피할 칩은 늘 이름) — 별 묶음은 진행 줄 오른쪽으로(아래).
             // 900~1300폭에서 이름 칩 + 별이 제목·소리·메뉴를 덮었다(900 1-3 제목 108px, 별이 메뉴 44px — 클릭 가로챔)
             <div className="sl-sp-strip">
-              <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} nameBad />
+              <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} nameBad avoid />
               {starsAt === 'hdr' && <StarConds conds={conds} hidden={p.toolsHidden} />}
             </div>
           )}
         </SpillHeader>
         {!desk && (
           <div className="sl-sp-strip" style={{ height: d.strip }}>
-            <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} />
+            {/* 피할 칩 이름(PR4 #316 — hud-text 390 Retry 뒤·Run 틱 '피할 것'): 칩이 2개 이하(1-5·2-5 등)일 때만 'Avoid skull pot' 글자를 둔다.
+                3개 이상(1-8)은 이름을 넣으면 마지막 수량 칩이 가로 스크롤 밖으로 밀린다 — 그 판은 준비 판 L1 문장이 피할 것을 말한다.
+                live: 서버 그림은 이 띠(390 배치)라 마운트 전엔 속성으로만 그린다(서버 `<main>` 글자 diff 0). 데스크톱 헤더 칩은 서버 그림에 없어 그대로 */}
+            <GoalStrip goals={p.goals} gems={p.gems} named={p.goals.length === 1} nameBad={p.goals.length + (p.gems.total > 0 ? 1 : 0) <= 2} avoid live={ready} />
             {/* 결과 판이 뜨면 별 묶음은 자리만 남기고 숨긴다(D-1203-07 — 별은 결과 판이 말한다) */}
             <StarConds conds={conds} hidden={p.toolsHidden} />
           </div>
@@ -479,8 +522,15 @@ export function Frame(p: SpillFrameProps) {
               {hintAt === 'card' && <div className="sl-sp-hint-row">{hint}</div>}
               <div className="sl-sp-card-sec">
                 <p className="sl-sp-cap">Goal</p>
-                <GoalStrip goals={p.goals} gems={p.gems} named />
+                <GoalStrip goals={fills} gems={p.gems} named />
               </div>
+              {/* 피할 것은 Goal 밑이 아니라 따로 'Avoid' 칸(PR4 #316 5초 판독 1회차 — Goal 밑 'Skull pot 0/16'이 채울 목표로 읽혔다) */}
+              {bads.length > 0 && (
+                <div className="sl-sp-card-sec" data-avoid="1">
+                  <p className="sl-sp-cap">Avoid</p>
+                  <GoalStrip goals={bads} gems={NO_GEMS} named label="Avoid" />
+                </div>
+              )}
             </section>
           )}
           {card && (

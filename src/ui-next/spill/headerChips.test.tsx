@@ -75,11 +75,12 @@ describe('#288 데스크톱 헤더 칩 모드', () => {
   it('② 목표 1개면 칩 이름을 둔다', () => {
     expect(header(renderToStaticMarkup(<Frame {...frame(900, 768, 1)} />))).toContain('sl-sp-goal-l')
   })
-  it.each([[900, 768], [1024, 768], [1180, 768]])('② %ix%i: 피할 칩(해골)만 이름 — Skull pot이 화면 글자, 항아리 칩은 이름 0', (vw, vh) => {
+  it.each([[900, 768], [1024, 768], [1180, 768]])('② %ix%i: 피할 칩(해골)만 이름 — "Avoid skull pot"이 화면 글자(#316), 항아리 칩은 이름 0', (vw, vh) => {
     const goals = [goal('Left pot · Water', 0), goal('Skull pot · Water', 1, 'bad'), goal('Right pot · Water', 2)]
     const h = header(renderToStaticMarkup(<Frame {...frame(vw, vh, 3, { goals } as Partial<SpillFrameProps>)} />))
     expect(h.match(/class="sl-sp-goal-l"/g)).toHaveLength(1)
-    expect(h).toMatch(/class="sl-sp-goal-l">Skull pot</)
+    // PR4 #316(5초 판독 1회차): 피할 칩 이름 앞 'Avoid' — 이름 글자는 그대로 화면 글자 노드
+    expect(h).toMatch(/class="sl-sp-goal-l"><span class="sl-sp-goal-a">Avoid<\/span> (?:<!-- -->)?skull pot</)
     expect(h.match(/class="sl-sp-goal-v"/g), '항아리 3 + 보석 칸 1 숫자').toHaveLength(goals.length + 1)
   })
   it('카드 모드(1440x900)·390은 그대로 — 헤더·진행 줄에 별 0(카드·목표 띠에 있다)', () => {
