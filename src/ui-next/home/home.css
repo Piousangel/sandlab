@@ -687,6 +687,21 @@ h2.sl-home-label::after {
   padding-top: var(--sl-s-6);
 }
 
+/* Continue · 다음 방(#464) — 레벨 기록 있는 기기만 마운트 뒤에 생긴다. 오늘 카드 아래 보조 CTA 한 줄, 긴 이름은 말줄임(가로 스크롤 0) */
+.sl-shell a.sl-cont {
+  margin-top: 0;
+  max-width: 100%;
+}
+.sl-cont-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sl-cont svg {
+  flex: none;
+}
+
 /* 지층 띠 */
 .sl-strata {
   position: relative;
@@ -979,6 +994,13 @@ h2.sl-home-label::after {
   /* 지층 띠는 기록이 있을 때만 있다(#414) — 있으면 가운데 좁은 열 */
   .sl-home-below:has(> .sl-strata-sec) {
     grid-template-columns: 1.2fr 1fr 1.2fr;
+  }
+  /* Continue(#464)는 오늘 카드 열의 둘째 줄 — 첫 줄(오늘·지층·벽)의 열 수·자리는 그대로 */
+  .sl-home-below > .sl-cont-sec {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    padding-top: 0;
   }
   .sl-home-about {
     padding-left: 24px;
