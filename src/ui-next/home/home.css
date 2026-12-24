@@ -999,6 +999,7 @@ h2.sl-home-label::after {
   .sl-home-below > .sl-cont-sec {
     grid-column: 1;
     grid-row: 2;
+    min-width: 0;
     padding-top: 0;
   }
   .sl-home-about {
