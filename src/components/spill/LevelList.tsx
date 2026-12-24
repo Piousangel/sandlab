@@ -10,6 +10,8 @@ export interface LevelItem {
   id: string
   world: number
   name: string
+  /** tier mid 이상(Think path 해금, D-1217-01) — 새 셸 목록과 같은 levelUnlocked 판정을 받도록 같은 값을 넘긴다 */
+  think?: boolean
 }
 
 export default function LevelList({ items }: { items: LevelItem[] }) {

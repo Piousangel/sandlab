@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
+  THINK_LESSONS,
+  THINK_PATH,
   UNLOCK_CLEARS,
   clearsNeeded,
   groupByWorld,
@@ -9,12 +11,16 @@ import {
   lockInfo,
   lockMessage,
   nextLevel,
+  ordered,
+  resultNext,
   worldLock,
   worldName,
   worldUnlocked,
+  type LevelRef,
 } from './catalog'
 import { LEVELS } from '../levels'
 import { KEY_PREFIX } from '../play/progress'
+import { isPull } from './coach'
 import type { LevelDef } from '../level/define'
 
 const lv = (id: string, world: number): LevelDef => ({ id, world, v: 1, name: id, salt: 1, legend: {}, map: '', targets: [] })
@@ -115,9 +121,98 @@ describe('catalog', () => {
       for (const l of LEVELS) expect(levelUnlocked(l.id, LEVELS, of), l.id).toBe(lockInfo(l.id, LEVELS, of) === null)
     }
   })
+  it('표시 3칸 상수는 레슨 2판으로 시작하고 판 id는 실제 W2 판(id 하드코딩은 이 두 상수뿐)', () => {
+    expect(THINK_PATH.slice(0, 2)).toEqual([...THINK_LESSONS])
+    expect(THINK_PATH).toHaveLength(3)
+    for (const id of THINK_PATH) expect(LEVELS.find((l) => l.id === id)?.world, id).toBe(2)
+  })
   it('잠금 문구 "Clear 5 levels in W1"(classic 목록)', () => {
     const eight = Array.from({ length: 8 }, (_, i) => lv(`1-${i + 1}`, 1))
     expect(lockMessage(2, [...eight, lv('2-1', 2)])).toBe('Clear 5 levels in W1')
     expect(lockMessage(2, [lv('1-1', 1), lv('1-2', 1), lv('2-1', 2)])).toBe('Clear 2 levels in W1')
+  })
+})
+
+// ---------- Think path(#212, D-1217-01): 레슨 2판 차례 해금 → W2 tier≥mid 판 전부. 판정은 levelUnlocked 한 곳 ----------
+describe('Think path 해금 — levelUnlocked 한 곳', () => {
+  // 서버(page.tsx)와 같은 방법으로 think를 붙인다: tier에서 유도(isPull), 판 id 하드코딩 0 — 2-10·2-11이 들어와도 그대로 맞는다
+  const R: LevelRef[] = ordered(LEVELS).map((l) => ({ id: l.id, world: l.world, ...(isPull(l) && { think: true }) }))
+  const w1 = R.filter((l) => l.world === 1).map((l) => l.id)
+  const w2 = R.filter((l) => l.world === 2)
+  const [lesson1, lesson2] = THINK_LESSONS
+  const mids = w2.filter((l) => l.think).map((l) => l.id)
+  const intros = w2.filter((l) => !l.think && l.id !== w2[0].id && !(THINK_LESSONS as readonly string[]).includes(l.id)).map((l) => l.id)
+  const of = (m: Record<string, number>) => (id: string) => m[id] ?? 0
+  const openW2 = (m: Record<string, number>, refs: readonly LevelRef[] = R) =>
+    refs.filter((l) => l.world === 2 && levelUnlocked(l.id, refs, of(m))).map((l) => l.id)
+
+  it('전제: W2에 mid 판이 있고 레슨 2판은 intro(배지 0)다', () => {
+    expect(mids.length).toBeGreaterThanOrEqual(1)
+    expect(w2.find((l) => l.id === lesson1)?.think).toBeUndefined()
+    expect(w2.find((l) => l.id === lesson2)?.think).toBeUndefined()
+    expect(intros.length).toBeGreaterThanOrEqual(1)
+  })
+  it('기록 0 → 맛보기 첫 판 + 레슨 첫 판만 열림, 레슨 둘째 판·mid 판 잠김', () => {
+    expect(levelUnlocked(lesson1, R, of({}))).toBe(true)
+    expect(levelUnlocked(lesson2, R, of({}))).toBe(false)
+    for (const id of mids) expect(levelUnlocked(id, R, of({})), id).toBe(false)
+    expect(openW2({})).toEqual([w2[0].id, lesson1])
+  })
+  it('레슨 1판 클리어 → 레슨 둘째 판 열림, mid 판은 아직 잠김', () => {
+    expect(openW2({ [lesson1]: 1 })).toEqual([w2[0].id, lesson1, lesson2])
+    for (const id of mids) expect(levelUnlocked(id, R, of({ [lesson1]: 3 })), id).toBe(false)
+  })
+  it('레슨 2판 클리어 → W2 mid 판 전부 함께 열림(mid끼리 사슬 0), W2 intro 판은 W1 5판 규칙 그대로 잠김', () => {
+    const st = { [lesson1]: 1, [lesson2]: 1 }
+    for (const id of mids) expect(levelUnlocked(id, R, of(st)), id).toBe(true)
+    for (const id of intros) expect(levelUnlocked(id, R, of(st)), id).toBe(false)
+    expect(openW2(st)).toEqual(R.filter((l) => [w2[0].id, lesson1, lesson2, ...mids].includes(l.id)).map((l) => l.id))
+  })
+  it('레슨 둘째 판만 깬 기록(데일리 등) → 그 판은 열림(이미 깬 판), mid 판은 첫 판도 깨야 열림', () => {
+    expect(levelUnlocked(lesson2, R, of({ [lesson2]: 2 }))).toBe(true)
+    for (const id of mids) expect(levelUnlocked(id, R, of({ [lesson2]: 2 })), id).toBe(false)
+  })
+  it('W1 5판 클리어 → 지금과 같음(W2 전부 열림), 이미 깬 판은 늘 열림', () => {
+    const five = Object.fromEntries(w1.slice(0, 5).map((id) => [id, 1]))
+    expect(openW2(five)).toEqual(w2.map((l) => l.id))
+    expect(openW2({ [intros[0]]: 1 })).toContain(intros[0])
+  })
+  it('새 판도 tier로 판정: 새 W2 mid 판은 레슨 뒤 열리고, 새 W2 intro 판·다른 월드 mid 판은 레인 밖', () => {
+    const refs: LevelRef[] = [...R, { id: 'w2-new-mid', world: 2, think: true }, { id: 'w2-new-intro', world: 2 }, { id: 'w3-first', world: 3 }, { id: 'w3-mid', world: 3, think: true }]
+    const st = { [lesson1]: 1, [lesson2]: 1 }
+    expect(levelUnlocked('w2-new-mid', refs, of({}))).toBe(false)
+    expect(levelUnlocked('w2-new-mid', refs, of(st))).toBe(true)
+    expect(levelUnlocked('w2-new-intro', refs, of(st))).toBe(false)
+    expect(levelUnlocked('w3-mid', refs, of(st))).toBe(false)
+  })
+  it('레슨 판이 목록에 없으면 레인 규칙 없음(think 판도 월드 규칙만)', () => {
+    const refs: LevelRef[] = [lv('1-1', 1), lv('2-1', 2), { id: '2-2', world: 2, think: true }]
+    expect(levelUnlocked('2-2', refs, of({}))).toBe(false)
+  })
+  it('lockInfo.via = 남은 레슨 판(레인 규칙이 걸린 판만), 다른 잠긴 판은 via 없음', () => {
+    expect(lockInfo(lesson2, R, of({}))?.via).toEqual([lesson1])
+    expect(lockInfo(mids[0], R, of({}))?.via).toEqual([lesson1, lesson2])
+    expect(lockInfo(mids[0], R, of({ [lesson1]: 1 }))?.via).toEqual([lesson2])
+    expect(lockInfo(intros[0], R, of({}))).not.toHaveProperty('via')
+    expect(lockInfo(lesson1, R, of({}))).toBeNull()
+  })
+  it('맵·목록·직접 URL이 같은 판정: 레인 상태에서도 levelUnlocked = (lockInfo === null)', () => {
+    const states: Record<string, number>[] = [{}, { [lesson1]: 1 }, { [lesson2]: 1 }, { [lesson1]: 1, [lesson2]: 2 }, { [mids[0]]: 1 }]
+    for (const st of states) for (const l of R) expect(levelUnlocked(l.id, R, of(st)), l.id).toBe(lockInfo(l.id, R, of(st)) === null)
+  })
+  it('결과 판 다음 방: 다음 판이 열렸으면 그대로, 잠겼으면 그 뒤 첫 열림·미클리어 판, 없으면 hub, 마지막 판이면 null', () => {
+    const st = { [lesson1]: 1, [lesson2]: 1 }
+    const after2 = R.slice(R.findIndex((l) => l.id === lesson2) + 1)
+    // W2가 잠긴 기기에서 레슨 둘째 판 클리어 → 바로 다음 intro 판(잠김)을 건너 첫 mid 판
+    expect(after2[0].think).toBeUndefined()
+    expect(resultNext(R, lesson2, of(st))).toMatchObject({ id: after2.find((l) => l.think)!.id })
+    expect(resultNext(R, lesson1, of({ [lesson1]: 1 }))).toMatchObject({ id: lesson2 })
+    // W2가 열렸으면 다음 판 그대로(지금과 같다)
+    const five = Object.fromEntries(w1.slice(0, 5).map((id) => [id, 1]))
+    expect(resultNext(R, lesson2, of({ ...five, ...st }))).toMatchObject({ id: after2[0].id })
+    // 열린 판이 다 깨졌으면 /play
+    expect(resultNext(R, lesson2, of({ ...st, ...Object.fromEntries(mids.map((id) => [id, 1])) }))).toBe('hub')
+    expect(resultNext(R, R[R.length - 1].id, of({}))).toBeNull()
+    expect(resultNext(R, w1[0], of({}))).toMatchObject({ id: w1[1] })
   })
 })

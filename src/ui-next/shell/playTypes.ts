@@ -15,6 +15,8 @@ export interface PlayGalleryLevel {
   line: string
   /** /play/<id>/guide가 있는가 */
   guide: boolean
+  /** tier mid 이상 판(Think 배지·Think path 해금, D-1217-01) — 서버가 tier에서 계산한 boolean 하나만(레벨 정의는 보내지 않는다) */
+  think?: boolean
 }
 
 export interface PlayGalleryProps {

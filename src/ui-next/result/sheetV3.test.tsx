@@ -107,6 +107,9 @@ describe('② 다음 방 = 실제 다음 레벨, 마지막이면 데일리', () 
       } else expect(a.href).toBe('/daily')
     }
   })
+  it("Think path(D-1217-01): 다음 판이 잠겼고 그 뒤 열린 안 깬 판도 없으면 /play 'All levels'", () => {
+    expect(nextAction('/play', null)).toEqual({ href: '/play', label: 'All levels' })
+  })
   it('1-1 렌더: data-rs-next href="/play/1-2", Ember 주 행동 하나', () => {
     const level = lv('1-1')
     const html = renderToStaticMarkup(<SpillResult {...props(level, run({ moves: 1, ticks: 200, gems: 1, gemTotal: 1 }))} />)
