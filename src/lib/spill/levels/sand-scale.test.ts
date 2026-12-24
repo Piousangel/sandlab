@@ -18,9 +18,8 @@ const def = LEVELS.find((l) => l.id === '2-10')!
 const R = report as unknown as Report
 
 describe('2-10 Sand Scale', () => {
-  it('W2 마지막에 새 id로 더해졌다(2-9 바로 다음), tier mid', () => {
+  it('W2에 2-9 바로 다음으로 더해졌다, tier mid', () => {
     expect(def).toBeDefined()
-    expect(LEVELS[LEVELS.length - 1].id).toBe('2-10')
     expect(LEVELS.findIndex((l) => l.id === '2-10')).toBe(LEVELS.findIndex((l) => l.id === '2-9') + 1)
     expect(def.tier).toBe('mid')
   })

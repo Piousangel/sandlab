@@ -140,6 +140,12 @@ export const SEO: Readonly<Record<string, Seo>> = {
     title: 'Sand Scale (2-10): a two-spark water puzzle' + T,
     description: 'Level 2-10 Sand Scale asks for 440 cells of water in the pot and none in the skull pot. You get two sparks; par is two moves in 10.8 seconds. Free to play.',
   },
+  // 2-11(#440): 2-8·2-9·2-10과 같은 틀 — 판에 이미 보이는 이름·목표·Par만
+  '/play/2-11': {
+    q: 'two-move water puzzle game',
+    title: 'Stone Skin (2-11): a two-move water puzzle' + T,
+    description: 'Level 2-11 Stone Skin asks for 300 cells of water in the pot. Plan two digs, press Run and try to match par in 4.6 seconds. Free to play, no download.',
+  },
 
   // 공략 — '<이름> <id> walkthrough/solution'(자동완성 'sand puzzle game walkthrough'·'level N walkthrough' 꼴)
   '/play/1-1/guide': {
@@ -242,6 +248,11 @@ export const SEO: Readonly<Record<string, Seo>> = {
     q: 'Sand Scale 2-10 walkthrough',
     title: 'Sand Scale 2-10 walkthrough: hints, then the answer',
     description: 'Stuck on 2-10 Sand Scale? Open the hints one at a time and stop when a nudge is enough, or read on for the two-spark answer and the way to reach par.',
+  },
+  '/play/2-11/guide': {
+    q: 'Stone Skin 2-11 walkthrough',
+    title: 'Stone Skin 2-11 walkthrough: hints, then the answer',
+    description: 'Stuck on 2-11 Stone Skin? Open the hints one at a time and stop when a nudge is enough, or read on for the two-move answer and the way to reach par.',
   },
 
   // learn
