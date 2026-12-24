@@ -417,8 +417,8 @@ export const W2_GUIDES: LevelGuide[] = [
       {
         heading: 'The short answer',
         paragraphs: [
-          'A spout fills a small room whose floor is raised in the middle, so the water gathers at the two ends, each sealed by a thin dirt plug. Under the left plug a short drop leads through a small opening into a covered pit that is empty; under the right plug the same kind of opening sits on top of a covered pit of lava. Next to each opening a shaft runs down to a second plug just above the wide pot. Drag sideways across the right plug in the room, then straight down through the plug at the foot of the right shaft. The water lands on the lava, runs off the stone it makes, pours down the shaft and fills the pot. Across sixteen random seeds this plan cleared every time, between 4.1 and 4.8 seconds after Run.',
-          'Like the other harder rooms in this world, Stone Skin keeps its first hint locked until your second failed attempt. Dig works as it did in First Drop: a stroke removes the dirt it passes through. The plugs in the room are a single row thick, so one sideways stroke opens them; the plugs above the pot are two rows thick, so drag straight down through both.',
+          'A spout fills a small room whose floor is raised in the middle, so the water gathers at the two ends, each sealed by a thin dirt plug. Under the left plug a short drop leads through a small opening into a covered pit that is empty; under the right plug the same kind of opening sits on top of a covered pit of lava. Next to each opening a shaft runs down to a second plug just above the wide pot. Drag sideways across the right plug in the room, then straight down through the plug at the foot of the right shaft. The water lands on the lava, runs off the stone it makes, pours down the shaft and fills the pot. Every one of the sixteen random seeds we tested cleared in 4.1 to 4.8 seconds after Run.',
+          'As in the other harder World 2 rooms, the first hint only unlocks once two runs have failed. Dig works as it did in First Drop: a stroke removes the dirt it passes through. The plugs in the room are a single row thick, so one sideways stroke opens them; the plugs above the pot are two rows thick, so drag straight down through both.',
         ],
       },
       {
@@ -438,7 +438,7 @@ export const W2_GUIDES: LevelGuide[] = [
       {
         heading: 'What the solver measured',
         paragraphs: [
-          'All 31 plans with a single stroke fail, so no lone opening finishes the room. Of 378 two-stroke plans built from every legal cut, 12 cleared. With the intended plan, sliding either stroke by one tile in any legal direction still cleared in all seven shifted plans. We also asked two fresh test sessions to write down the plans they would try first, given nothing but the opening screen at phone size: of their 28 plans, 2 cleared.',
+          'All 31 plans with a single stroke fail, so no lone opening finishes the room. Of 378 two-stroke plans built from every legal cut, 12 cleared. Nudging either cut a single tile off its mark across every legal offset left all seven shifted plans clearing. We also asked two fresh test sessions to write down the plans they would try first, given nothing but the opening screen at phone size: of their 28 plans, 2 cleared.',
           'Both traps we registered fail on every one of the sixteen seeds. The left route stops with the pot short, and the right room plug paired with the left shaft plug stops with the pot dry.',
         ],
       },
