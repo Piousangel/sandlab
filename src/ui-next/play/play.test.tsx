@@ -28,7 +28,7 @@ describe('전시실 모델', () => {
     const ws = galleryWorlds(levels, starsMap({}))
     expect(ws.map((w) => w.cells.length)).toEqual(ws.map((w) => levels.filter((l) => l.world === w.world).length))
     const last = ws[ws.length - 1]
-    expect(last.soon).toBe(Math.min(SOON_MAX, WORLD_SIZE - last.cells.length))
+    expect(last.soon).toBe(Math.min(SOON_MAX, Math.max(0, WORLD_SIZE - last.cells.length)))
     expect(ws[0].soon).toBe(0)
     expect(ws.flatMap((w) => w.cells.map((c) => c.id))).toEqual(levels.map((l) => l.id))
   })
@@ -121,8 +121,8 @@ describe('PlayWorlds 정적 HTML(기록 없음 상태)', () => {
     const soonOf = (ls: PlayGalleryLevel[]) => galleryWorlds(ls, () => 0).reduce((n, w) => n + w.soon, 0)
     expect(html).toContain('sl-pg-msg')
     expect(html.match(/sl-pg-soon"/g)?.length ?? 0).toBe(soonOf(levels))
-    // W2가 10판(WORLD_SIZE)으로 차면 곧 공개 칸이 0이다(2-10, #439) — 칸 렌더는 마지막 판을 뺀 목록으로도 본다
-    const fewer = levels.slice(0, -1)
+    // W2가 WORLD_SIZE(10) 이상이면 곧 공개 칸이 0이다(D-1216-02) — 칸 렌더는 W2가 10판 미만인 목록(W1 + 2-1)으로 본다
+    const fewer = levels.filter((l) => l.world === 1 || l.id === '2-1')
     const h = renderToStaticMarkup(<PlayWorlds levels={fewer} />)
     expect(soonOf(fewer)).toBeGreaterThan(0)
     expect(h).toContain('coming soon')
