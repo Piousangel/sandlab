@@ -6,6 +6,7 @@
     "dev": "next dev -p 3120",
     "build": "next build",
     "build:prod": "NEXT_PUBLIC_UI=${SANDLAB_UI:-next} NEXT_PUBLIC_READ_ONLY= NEXT_PUBLIC_NOINDEX= next build",
+    "build:blitz-portal": "node scripts/build-blitz-portal.mjs",
     "build:preview": "NEXT_PUBLIC_UI=next NEXT_PUBLIC_READ_ONLY=1 NEXT_PUBLIC_NOINDEX=1 next build && NEXT_PUBLIC_UI=next node scripts/preview-headers.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
