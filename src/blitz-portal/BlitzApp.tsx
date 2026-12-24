@@ -36,6 +36,42 @@ function renderStars(count: number): string {
   return '★'.repeat(count) + '☆'.repeat(3 - count)
 }
 
+function SoundIcon({ muted }: { muted: boolean }) {
+  return muted ? (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M11 5L6 9H3v6h3l5 4V5z"
+        stroke="#f3f5f8"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M21 9l-6 6M15 9l6 6"
+        stroke="#ff6b6b"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  ) : (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M11 5L6 9H3v6h3l5 4V5z"
+        stroke="#f3f5f8"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.5a9.5 9.5 0 0 1 0 13"
+        stroke="#ffe066"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
 export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
   const dailyArena = useMemo(() => createDailyArena(), [])
   const allArenas = useMemo<readonly BlitzArenaMeta[]>(
@@ -66,12 +102,14 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
   const phaseRef = useRef<Phase>('plan')
   const dropsRef = useRef<PlacedDrop[]>([])
   const arenaRef = useRef<BlitzArenaMeta>(arena)
+  const progressRef = useRef<BlitzProgress>(progress)
   const reducedMotionRef = useRef(false)
   const recordedRunRef = useRef(false)
 
   phaseRef.current = phase
   dropsRef.current = drops
   arenaRef.current = arena
+  progressRef.current = progress
 
   // Sync audio mute state
   useEffect(() => {
@@ -106,12 +144,16 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
       setIsNewBest(false)
       recordedRunRef.current = false
 
-      if (opts?.autoReplayDrops && opts.autoReplayDrops.length > 0) {
-        const clamped = opts.autoReplayDrops.slice(0, nextArena.dropBudget)
-        setDrops(clamped)
+      const allowedTools = new Set<TriggerToolId>(nextArena.tools)
+      const validReplayDrops = opts?.autoReplayDrops
+        ?.filter((d) => allowedTools.has(d.tool))
+        .slice(0, nextArena.dropBudget)
+
+      if (validReplayDrops && validReplayDrops.length > 0) {
+        setDrops(validReplayDrops)
         setIsReplayRun(true)
-        setReplayTargetScore(opts.targetScore ?? null)
-        engineRef.current.applyDrops(clamped)
+        setReplayTargetScore(opts?.targetScore ?? null)
+        engineRef.current.applyDrops(validReplayDrops)
         setPhase('running')
       } else {
         setDrops((prev) => (opts?.keepDrops ? prev : []))
@@ -130,7 +172,7 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
     engineRef.current = new BlitzEngine()
     rendererRef.current = new BlitzRenderer()
     audioRef.current = new BlitzAudio()
-    audioRef.current.muted = progress.muted
+    audioRef.current.muted = progressRef.current.muted
 
     const shared = typeof window !== 'undefined' ? decodeShareQuery(window.location.search) : null
     if (shared) {
@@ -237,18 +279,17 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
             const earnedStars = computeStars(nextStats.score, arenaRef.current.stars)
             audioRef.current?.playFinish(earnedStars)
             if (!isReplayRun) {
-              setProgress((prev) => {
-                const { next, isNewBest: nb } = recordArenaRun(
-                  prev,
-                  arenaRef.current.id,
-                  nextStats.score,
-                  earnedStars,
-                  nextStats.destructionPct,
-                )
-                setIsNewBest(nb)
-                saveProgress(next)
-                return next
-              })
+              const { next, isNewBest: nb } = recordArenaRun(
+                progressRef.current,
+                arenaRef.current.id,
+                nextStats.score,
+                earnedStars,
+                nextStats.destructionPct,
+              )
+              progressRef.current = next
+              setProgress(next)
+              setIsNewBest(nb)
+              saveProgress(next)
             }
           }
         }
@@ -340,19 +381,17 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
   }
 
   const toggleMute = () => {
-    setProgress((prev) => {
-      const next = { ...prev, muted: !prev.muted }
-      saveProgress(next)
-      return next
-    })
+    const next = { ...progressRef.current, muted: !progressRef.current.muted }
+    progressRef.current = next
+    setProgress(next)
+    saveProgress(next)
   }
 
   const toggleInstantDrop = () => {
-    setProgress((prev) => {
-      const next = { ...prev, instantDrop: !prev.instantDrop }
-      saveProgress(next)
-      return next
-    })
+    const next = { ...progressRef.current, instantDrop: !progressRef.current.instantDrop }
+    progressRef.current = next
+    setProgress(next)
+    saveProgress(next)
   }
 
   const timeLeft = stats?.timeLeftSec ?? 15
@@ -436,7 +475,7 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
             aria-label={progress.muted ? 'Unmute Sound' : 'Mute Sound'}
             data-testid="mute-btn"
           >
-            {progress.muted ? '🔇' : '🔊'}
+            <SoundIcon muted={progress.muted} />
           </button>
         </div>
       </header>
@@ -473,165 +512,15 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
                 Beat This Score (Remix)
               </button>
             </div>
+          ) : phase === 'plan' && replayTargetScore ? (
+            <div className="stage-banner" data-testid="target-banner">
+              <span>Beat Target: {replayTargetScore.toLocaleString()}</span>
+            </div>
           ) : phase === 'plan' && drops.length === 0 ? (
             <div className="stage-banner" data-testid="hint-banner">
               <span>{arena.hint}</span>
             </div>
           ) : null}
-
-          {/* Result Overlay */}
-          {phase === 'finished' && stats && (
-            <div className="overlay-backdrop" data-testid="result-overlay">
-              <div className="result-card">
-                <div className="result-header">
-                  <div>
-                    <h2 className="result-title">{arena.title}</h2>
-                    <div style={{ fontSize: 12, color: '#98a4b8', marginTop: 2 }}>
-                      {isReplayRun
-                        ? 'Challenge Replay Finished'
-                        : isNewBest
-                          ? 'NEW PERSONAL BEST!'
-                          : record
-                            ? `Best: ${record.bestScore.toLocaleString()}`
-                            : '15s Chain Complete'}
-                    </div>
-                  </div>
-                  <div className="result-stars" aria-label={`${starsEarned} of 3 stars`}>
-                    {renderStars(starsEarned)}
-                  </div>
-                </div>
-
-                <div className="result-grid">
-                  <div className="result-metric">
-                    <div className="result-metric-label">Score</div>
-                    <div className="result-metric-val" data-testid="result-score">
-                      {stats.score.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="result-metric">
-                    <div className="result-metric-label">Destroyed</div>
-                    <div className="result-metric-val">{stats.destructionPct}%</div>
-                  </div>
-                  <div className="result-metric">
-                    <div className="result-metric-label">Max Combo</div>
-                    <div className="result-metric-val" style={{ color: '#ffe066' }}>
-                      ×{stats.maxCombo}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="result-actions">
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={instantRetry}
-                    data-testid="result-retry-btn"
-                  >
-                    {isReplayRun ? 'Beat This Score (Remix)' : 'Retry (R)'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={goNextArena}
-                    data-testid="result-next-btn"
-                  >
-                    Next Arena →
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() =>
-                      loadArena(arena, {
-                        autoReplayDrops: drops,
-                        targetScore: stats.score,
-                      })
-                    }
-                    data-testid="result-replay-btn"
-                  >
-                    ▶ Replay
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={handleCopyShare}
-                    data-testid="result-share-btn"
-                  >
-                    {portalMode ? 'Copy Challenge Code' : 'Copy Replay Link'}
-                  </button>
-                </div>
-
-                {shareMsg && (
-                  <div className="share-toast" data-testid="share-toast">
-                    {shareMsg}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Arena Picker & Challenge Code Loader */}
-          {pickerOpen && (
-            <div className="overlay-backdrop" onClick={() => setPickerOpen(false)}>
-              <div className="picker-card" onClick={(e) => e.stopPropagation()} data-testid="arena-picker">
-                <div className="result-header">
-                  <h2 className="result-title">Select Blitz Arena</h2>
-                  <button type="button" className="icon-btn" onClick={() => setPickerOpen(false)}>
-                    ✕
-                  </button>
-                </div>
-
-                <div className="code-row">
-                  <input
-                    type="text"
-                    className="code-input"
-                    value={codeInput}
-                    onChange={(e) => setCodeInput(e.target.value)}
-                    placeholder="Paste Challenge Code (BLITZ:...)"
-                    aria-label="Challenge Code"
-                  />
-                  <button type="button" className="btn-primary" onClick={handleLoadCode}>
-                    Load
-                  </button>
-                </div>
-                {codeError && (
-                  <div style={{ color: '#ff6b6b', fontSize: 12, marginTop: 6 }}>{codeError}</div>
-                )}
-
-                <div className="picker-list">
-                  {allArenas.map((a) => {
-                    const rec = progress.records[a.id]
-                    return (
-                      <button
-                        key={a.id}
-                        type="button"
-                        className={`picker-item ${a.id === arena.id ? 'current' : ''}`}
-                        onClick={() => {
-                          setPickerOpen(false)
-                          loadArena(a)
-                        }}
-                      >
-                        <div>
-                          <div className="picker-item-title">
-                            {a.isDaily ? '★ ' : `${a.index}. `}
-                            {a.title}
-                          </div>
-                          <div className="picker-item-sub">{a.tagline}</div>
-                        </div>
-                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                          <div style={{ color: '#ffe066', fontSize: 13 }}>
-                            {renderStars(rec?.stars ?? 0)}
-                          </div>
-                          <div style={{ fontSize: 11, color: '#98a4b8' }}>
-                            {rec ? rec.bestScore.toLocaleString() : `${a.dropBudget} drops`}
-                          </div>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </main>
 
@@ -682,6 +571,162 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
           </button>
         </div>
       </footer>
+
+      {/* ── Viewport-Level Result Overlay (outside .stage-frame so mobile portrait never clips) ── */}
+      {phase === 'finished' && stats && (
+        <div className="overlay-backdrop" data-testid="result-overlay">
+          <div className="result-card" data-testid="result-card">
+            <div className="result-header">
+              <div>
+                <h2 className="result-title">{arena.title}</h2>
+                <div style={{ fontSize: 12, color: '#98a4b8', marginTop: 2 }}>
+                  {isReplayRun
+                    ? 'Challenge Replay Finished'
+                    : replayTargetScore && stats.score > replayTargetScore
+                      ? `TARGET BEATEN! (${replayTargetScore.toLocaleString()})`
+                      : isNewBest
+                        ? 'NEW PERSONAL BEST!'
+                        : record
+                          ? `Best: ${record.bestScore.toLocaleString()}`
+                          : '15s Chain Complete'}
+                </div>
+              </div>
+              <div className="result-stars" aria-label={`${starsEarned} of 3 stars`}>
+                {renderStars(starsEarned)}
+              </div>
+            </div>
+
+            <div className="result-grid">
+              <div className="result-metric">
+                <div className="result-metric-label">Score</div>
+                <div className="result-metric-val" data-testid="result-score">
+                  {stats.score.toLocaleString()}
+                </div>
+              </div>
+              <div className="result-metric">
+                <div className="result-metric-label">Destroyed</div>
+                <div className="result-metric-val">{stats.destructionPct}%</div>
+              </div>
+              <div className="result-metric">
+                <div className="result-metric-label">Max Combo</div>
+                <div className="result-metric-val" style={{ color: '#ffe066' }}>
+                  ×{stats.maxCombo}
+                </div>
+              </div>
+            </div>
+
+            <div className="result-actions">
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={isReplayRun ? remixReplay : instantRetry}
+                data-testid="result-retry-btn"
+              >
+                {isReplayRun ? 'Beat This Score (Remix)' : 'Retry (R)'}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={goNextArena}
+                data-testid="result-next-btn"
+              >
+                Next Arena →
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() =>
+                  loadArena(arena, {
+                    autoReplayDrops: drops,
+                    targetScore: stats.score,
+                  })
+                }
+                data-testid="result-replay-btn"
+              >
+                ▶ Replay
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={handleCopyShare}
+                data-testid="result-share-btn"
+              >
+                {portalMode ? 'Copy Challenge Code' : 'Copy Replay Link'}
+              </button>
+            </div>
+
+            {shareMsg && (
+              <div className="share-toast" data-testid="share-toast">
+                {shareMsg}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Viewport-Level Arena Picker & Challenge Code Loader ── */}
+      {pickerOpen && (
+        <div className="overlay-backdrop" onClick={() => setPickerOpen(false)}>
+          <div className="picker-card" onClick={(e) => e.stopPropagation()} data-testid="arena-picker">
+            <div className="result-header">
+              <h2 className="result-title">Select Blitz Arena</h2>
+              <button type="button" className="icon-btn" onClick={() => setPickerOpen(false)} aria-label="Close Arena Picker">
+                ✕
+              </button>
+            </div>
+
+            <div className="code-row">
+              <input
+                type="text"
+                className="code-input"
+                value={codeInput}
+                onChange={(e) => setCodeInput(e.target.value)}
+                placeholder="Paste Challenge Code (BLITZ:...)"
+                aria-label="Challenge Code"
+              />
+              <button type="button" className="btn-primary" onClick={handleLoadCode}>
+                Load
+              </button>
+            </div>
+            {codeError && (
+              <div style={{ color: '#ff6b6b', fontSize: 12, marginTop: 6 }}>{codeError}</div>
+            )}
+
+            <div className="picker-list">
+              {allArenas.map((a) => {
+                const rec = progress.records[a.id]
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className={`picker-item ${a.id === arena.id ? 'current' : ''}`}
+                    onClick={() => {
+                      setPickerOpen(false)
+                      loadArena(a)
+                    }}
+                  >
+                    <div>
+                      <div className="picker-item-title">
+                        {a.isDaily ? '★ ' : `${a.index}. `}
+                        {a.title}
+                      </div>
+                      <div className="picker-item-sub">{a.tagline}</div>
+                    </div>
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <div style={{ color: '#ffe066', fontSize: 13 }}>
+                        {renderStars(rec?.stars ?? 0)}
+                      </div>
+                      <div style={{ fontSize: 11, color: '#98a4b8' }}>
+                        {rec ? rec.bestScore.toLocaleString() : `${a.dropBudget} drops`}
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

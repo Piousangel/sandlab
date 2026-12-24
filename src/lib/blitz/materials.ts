@@ -103,8 +103,6 @@ export const BLITZ_MATS: readonly BlitzMaterial[] = RAW_MATS.map((m, id) => ({
   rgb: parseHex(m.color),
 }))
 
-export const BLITZ_MAT_COUNT = BLITZ_MATS.length
-
 export const MV_STATIC = 0
 export const MV_POWDER = 1
 export const MV_LIQUID = 2
@@ -124,7 +122,6 @@ export const LIFETIME = Uint8Array.from(BLITZ_MATS, (m) => m.lifetime)
 export const BURN_TICKS = Uint8Array.from(BLITZ_MATS, (m) => m.burnTicks)
 export const DESTRUCTIBLE = Uint8Array.from(BLITZ_MATS, (m) => (m.destructible ? 1 : 0))
 export const MAT_POINTS = Uint8Array.from(BLITZ_MATS, (m) => m.points)
-export const EMISSIVE = Float32Array.from(BLITZ_MATS, (m) => m.emissive)
 
 /** Precomputed RGBA little-endian packed uint32 colors (ABGR in memory on LE). */
 export const MAT_RGBA = Uint32Array.from(BLITZ_MATS, (m) => {

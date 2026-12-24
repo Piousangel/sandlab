@@ -125,7 +125,8 @@ export class BlitzEngine {
   popups: ScorePopup[] = []
 
   /** Pending blasts queued during reaction pass to avoid mutating mid-scan. */
-  private pendingBlasts: Array<{ x: number; y: number; r: number }> = []
+  private pendingBlasts: Array<{ x: number; y: number; r: number; key: number }> = []
+  private queuedBlastKeys = new Set<number>()
   /** Audio event counters reset each step so UI can trigger WebAudio SFX. */
   stepEvents = { explosions: 0, ignitions: 0, acidHiss: 0, comboUp: 0 }
 
@@ -160,7 +161,32 @@ export class BlitzEngine {
     this.bursts = []
     this.popups = []
     this.pendingBlasts = []
+    this.queuedBlastKeys.clear()
     this.stepEvents = { explosions: 0, ignitions: 0, acidHiss: 0, comboUp: 0 }
+  }
+
+  private queueChainBlast(x: number, y: number, r: number): void {
+    if (this.pendingBlasts.length >= 40) return
+    const key = ((y >> 3) << 8) | (x >> 3)
+    if (this.queuedBlastKeys.has(key)) return
+    this.queuedBlastKeys.add(key)
+    this.pendingBlasts.push({ x, y, r, key })
+  }
+
+  private hasBlastFuel(cx: number, cy: number, radius: number): boolean {
+    const r = Math.max(4, radius >> 1)
+    const y0 = Math.max(1, cy - r)
+    const y1 = Math.min(BLITZ_H - 2, cy + r)
+    const x0 = Math.max(1, cx - r)
+    const x1 = Math.min(BLITZ_W - 2, cx + r)
+    for (let y = y0; y <= y1; y += 2) {
+      const row = y * BLITZ_W
+      for (let x = x0; x <= x1; x += 2) {
+        const m = this.mat[row + x]
+        if (m === BM.gunpowder || m === BM.oil || DESTRUCTIBLE[m]) return true
+      }
+    }
+    return false
   }
 
   /** Apply all player drops at the start of the 15-second chain phase. */
@@ -206,7 +232,7 @@ export class BlitzEngine {
         const cur = this.mat[idx]
         if (cur === BM.wall) continue
         if (igniteTouch && cur === BM.gunpowder) {
-          this.pendingBlasts.push({ x, y, r: 14 })
+          this.queueChainBlast(x, y, 14)
           continue
         }
         if (igniteTouch && BURN_TICKS[cur] > 0) {
@@ -269,7 +295,7 @@ export class BlitzEngine {
         const h = hash32(x, y, this.tick, this.seed ^ 0x4b1d9)
         if (cur === BM.gunpowder && d2 > 9 && chainTriggered < 3 && (h & 7) === 0) {
           chainTriggered++
-          this.pendingBlasts.push({ x, y, r: 14 })
+          this.queueChainBlast(x, y, 14)
         }
         // Metal resists outer rim of small blasts
         if (cur === BM.metal && d2 > r2 * 0.45) continue
@@ -336,10 +362,15 @@ export class BlitzEngine {
       return
     }
 
-    // Drain any queued chain explosions (capped per tick for spectacle & performance)
+    // Drain any queued chain explosions (deduped, capped, and verified against live fuel)
     if (this.pendingBlasts.length > 0) {
       const batch = this.pendingBlasts.splice(0, 6)
-      for (const b of batch) this.detonate(b.x, b.y, b.r, false)
+      for (const b of batch) {
+        this.queuedBlastKeys.delete(b.key)
+        if (this.hasBlastFuel(b.x, b.y, b.r)) {
+          this.detonate(b.x, b.y, b.r, false)
+        }
+      }
     }
 
     this.moved.fill(0)
@@ -505,7 +536,7 @@ export class BlitzEngine {
             const nm = mat[ni]
             if (nm === BM.gunpowder) {
               this.setCell(ni, BM.fire)
-              this.pendingBlasts.push({ x: ni % W, y: (ni / W) | 0, r: 15 })
+              this.queueChainBlast(ni % W, (ni / W) | 0, 15)
               moved[ni] |= REACTED
             } else if (nm === BM.oil && ((h >>> (k * 3)) & 3) !== 0) {
               this.setCell(ni, BM.fire)
@@ -535,7 +566,7 @@ export class BlitzEngine {
           if (m === BM.fire || m === BM.spark) {
             if (nm === BM.gunpowder) {
               this.setCell(ni, BM.fire)
-              this.pendingBlasts.push({ x: ni % W, y: (ni / W) | 0, r: 15 })
+              this.queueChainBlast(ni % W, (ni / W) | 0, 15)
               moved[ni] |= REACTED
               this.reactions++
               break
@@ -559,7 +590,7 @@ export class BlitzEngine {
           } else if (m === BM.lava) {
             if (nm === BM.gunpowder) {
               this.setCell(ni, BM.fire)
-              this.pendingBlasts.push({ x: ni % W, y: (ni / W) | 0, r: 15 })
+              this.queueChainBlast(ni % W, (ni / W) | 0, 15)
               moved[ni] |= REACTED
               this.reactions++
               break
@@ -653,6 +684,15 @@ export class BlitzEngine {
       hitstopFrames: this.hitstopFrames,
       finished: this.finished,
     }
+  }
+
+  /** Count cells currently containing material id m. */
+  countMaterial(m: number): number {
+    let n = 0
+    for (let i = 0; i < BLITZ_N; i++) {
+      if (this.mat[i] === m) n++
+    }
+    return n
   }
 
   /** Fast FNV-1a32 state hash for determinism tests. */

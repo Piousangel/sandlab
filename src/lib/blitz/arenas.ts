@@ -2,6 +2,12 @@
  * Sandlab Blitz — 10 Handcrafted 15-Second Chain-Reaction Arenas + Daily Blitz Generator.
  * Every arena is built procedurally onto a 320x180 Uint8Array grid for 0-asset,
  * 100% deterministic, instant-load execution.
+ *
+ * Stability Invariant:
+ *   All reactive vats use inert containment:
+ *   - Acid vats: BM.wall shell + BM.sand stopper resting on a BM.plank release bar
+ *     (acid never reacts with wall or sand; burning/blasting the plank releases the acid).
+ *   - Lava vats: BM.stone shell (lava never reacts with stone; acid or bomb breaches the floor).
  */
 import { BLITZ_H, BLITZ_N, BLITZ_W } from './engine'
 import { BM, type BlitzMatId, type TriggerToolId } from './materials'
@@ -79,10 +85,37 @@ export class GridBuilder {
     this.rect(x + 2, y + 2, Math.max(2, w - 4), Math.max(2, h - 4), BM.gunpowder)
   }
 
-  /** Build a liquid tank with specified wall & fill material. */
+  /** Build a stable liquid tank with specified wall & fill material. */
   tank(x: number, y: number, w: number, h: number, wall: BlitzMatId, fill: BlitzMatId): void {
     this.rect(x, y, w, h, wall)
     this.rect(x + 3, y + 2, Math.max(2, w - 6), Math.max(2, h - 5), fill)
+  }
+
+  /**
+   * Build a 100% stable suspended acid vat:
+   * inert BM.wall cup + BM.sand plug resting on a BM.plank release valve.
+   * Acid never touches plank/metal/stone at rest; igniting or blasting the plank releases the acid!
+   */
+  acidVat(x: number, y: number, w: number, h: number): void {
+    const valveW = Math.max(12, Math.round(w * 0.42))
+    const valveX = Math.round(x + (w - valveW) / 2)
+    // Inert wall tank
+    this.rect(x, y, w, h, BM.wall)
+    this.rect(x + 3, y + 2, Math.max(2, w - 6), Math.max(2, h - 6), BM.acid)
+    // Open drain channel at bottom center filled with inert sand stopper
+    this.rect(valveX, y + h - 5, valveW, 5, BM.sand)
+    // Destructible plank release bar directly under the sand stopper
+    this.rect(valveX - 2, y + h, valveW + 4, 5, BM.plank)
+  }
+
+  /**
+   * Build a 100% stable suspended lava chamber:
+   * BM.stone walls + thin BM.stone floor plug (lava never reacts with stone).
+   * Drop Acid or Bomb on the stone floor to unleash magma!
+   */
+  lavaVat(x: number, y: number, w: number, h: number): void {
+    this.rect(x, y, w, h, BM.stone)
+    this.rect(x + 4, y + 3, Math.max(2, w - 8), Math.max(2, h - 7), BM.lava)
   }
 }
 
@@ -96,11 +129,9 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     seed: 101,
     dropBudget: 2,
     tools: ['fire', 'bomb'],
-    stars: [22000, 52000, 95000],
+    stars: [25000, 70000, 140000],
     build(g) {
-      // Castle floor & stone battlements
       g.rect(50, 166, 220, 10, BM.stone)
-      // Left & right towers
       for (const tx of [62, 206]) {
         g.rect(tx, 76, 52, 90, BM.wood)
         g.rect(tx + 4, 80, 44, 82, BM.empty)
@@ -109,16 +140,13 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
         g.rect(tx - 4, 68, 60, 8, BM.plank)
         g.rect(tx + 8, 48, 36, 20, BM.crate)
       }
-      // Central keep with oil vat & powder heart
       g.rect(120, 94, 80, 72, BM.plank)
       g.rect(125, 99, 70, 62, BM.empty)
       g.rect(130, 128, 60, 32, BM.gunpowder)
       g.tank(128, 56, 64, 34, BM.wood, BM.oil)
-      // Red fuses connecting towers to central powder heart
       g.line(110, 110, 134, 135, 3, BM.fuse)
       g.line(210, 110, 186, 135, 3, BM.fuse)
       g.line(160, 90, 160, 132, 3, BM.fuse)
-      // Decorative sand mounds
       g.circle(36, 168, 14, BM.sand)
       g.circle(284, 168, 14, BM.sand)
     },
@@ -128,27 +156,23 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     index: 2,
     title: 'Timber Dam',
     tagline: 'Oil reservoir perched above a wooden powder mill.',
-    hint: 'Melt the wooden dam wall or ignite the upper oil channel.',
+    hint: 'Ignite the wooden dam gate or blast the upper oil reservoir.',
     seed: 202,
     dropBudget: 2,
     tools: ['fire', 'acid', 'bomb'],
-    stars: [24000, 58000, 105000],
+    stars: [25000, 70000, 140000],
     build(g) {
-      // Upper left oil reservoir held by timber dam
       g.rect(18, 92, 118, 8, BM.stone)
       g.rect(18, 34, 8, 64, BM.stone)
-      g.rect(128, 36, 8, 56, BM.wood) // destructible dam gate
+      g.rect(128, 36, 8, 56, BM.wood)
       g.rect(26, 42, 102, 50, BM.oil)
-      // Sloped chute down to mill
       g.line(134, 96, 198, 126, 6, BM.plank)
-      // Lower mill filled with crates, gunpowder & fuse
       g.rect(170, 126, 124, 50, BM.wood)
       g.rect(175, 130, 114, 42, BM.empty)
       g.keg(182, 140, 34, 30)
       g.keg(222, 140, 34, 30)
       g.rect(260, 134, 24, 36, BM.crate)
       g.line(136, 86, 194, 144, 3, BM.fuse)
-      // Overhead hanging kegs
       g.keg(196, 56, 36, 26)
       g.keg(246, 72, 36, 26)
       g.line(214, 82, 214, 132, 2, BM.fuse)
@@ -159,20 +183,20 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     id: 'chem-works',
     index: 3,
     title: 'Chem Works',
-    tagline: 'Suspended acid vats over metal girders and powder crates.',
-    hint: 'Eat through the metal valve floors to rain acid down the whole factory.',
+    tagline: 'Sealed acid vats suspended over metal girders and powder vaults.',
+    hint: 'Burn or blast the plank valves under the acid vats to flood the factory.',
     seed: 303,
     dropBudget: 2,
-    tools: ['acid', 'bomb', 'fire'],
-    stars: [22000, 52000, 96000],
+    tools: ['fire', 'bomb', 'acid'],
+    stars: [25000, 70000, 140000],
     build(g) {
-      // Top 3 acid vats resting on thin metal floors
+      // Top 3 stable acid vats with sand-plugged plank release valves
       for (const vx of [44, 132, 220]) {
-        g.rect(vx, 24, 56, 40, BM.metal)
-        g.rect(vx + 4, 24, 48, 34, BM.acid)
-        g.rect(vx + 10, 58, 36, 6, BM.plank) // weak floor seal
+        g.acidVat(vx, 22, 56, 36)
       }
-      // Mid-level metal catwalk with crates & oil
+      // Connect the 3 plank valves with a horizontal fuse line
+      g.line(72, 60, 248, 60, 3, BM.fuse)
+      // Mid-level metal catwalk with crates & powder keg
       g.rect(28, 96, 264, 8, BM.metal)
       g.rect(48, 72, 48, 24, BM.crate)
       g.keg(136, 68, 48, 28)
@@ -193,45 +217,43 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     seed: 404,
     dropBudget: 2,
     tools: ['fire', 'lava', 'bomb'],
-    stars: [26000, 62000, 112000],
+    stars: [28000, 75000, 150000],
     build(g) {
-      // Bottom lava basin
-      g.rect(60, 158, 200, 18, BM.lava)
-      // Stepped wooden oil cauldrons
-      g.tank(32, 34, 72, 36, BM.wood, BM.oil)
-      g.tank(124, 54, 72, 36, BM.wood, BM.oil)
-      g.tank(216, 34, 72, 36, BM.wood, BM.oil)
+      // Bottom lava basin contained safely in stone walls with clear air gap above
+      g.rect(56, 154, 208, 22, BM.stone)
+      g.rect(62, 158, 196, 18, BM.lava)
+      // Stepped wooden oil cauldrons well above the lava basin
+      g.tank(32, 30, 72, 34, BM.wood, BM.oil)
+      g.tank(124, 46, 72, 34, BM.wood, BM.oil)
+      g.tank(216, 30, 72, 34, BM.wood, BM.oil)
       // Lower powder & crate shelves
-      g.rect(44, 106, 232, 8, BM.plank)
-      g.keg(56, 80, 40, 26)
-      g.keg(140, 114, 40, 32)
-      g.keg(224, 80, 40, 26)
-      g.rect(98, 114, 34, 34, BM.crate)
-      g.rect(188, 114, 34, 34, BM.crate)
-      // Fuse web
-      g.line(76, 106, 160, 124, 3, BM.fuse)
-      g.line(244, 106, 160, 124, 3, BM.fuse)
+      g.rect(44, 102, 232, 8, BM.plank)
+      g.keg(56, 76, 40, 26)
+      g.keg(140, 110, 40, 30)
+      g.keg(224, 76, 40, 26)
+      g.rect(98, 110, 34, 30, BM.crate)
+      g.rect(188, 110, 34, 30, BM.crate)
+      g.line(76, 102, 160, 120, 3, BM.fuse)
+      g.line(244, 102, 160, 120, 3, BM.fuse)
     },
   },
   {
     id: 'frost-citadel',
     index: 5,
     title: 'Frost Citadel',
-    tagline: 'Glacial walls sealing volatile lava & gunpowder cores.',
-    hint: 'Melt the ice seals with lava or blast the inner powder vaults.',
+    tagline: 'Glacial fortress beneath a stone-sealed magma crucible.',
+    hint: 'Breach the stone magma crucible with Bomb or Acid to melt the citadel.',
     seed: 505,
     dropBudget: 3,
-    tools: ['lava', 'fire', 'bomb'],
-    stars: [25000, 60000, 108000],
+    tools: ['bomb', 'acid', 'fire', 'lava'],
+    stars: [28000, 75000, 150000],
     build(g) {
-      // Ice dome & pillars
-      g.rect(46, 52, 228, 12, BM.ice)
+      // Stable stone magma crucible perched above the ice dome (4px air gap!)
+      g.lavaVat(116, 16, 88, 30)
+      // Ice dome & pillars separated from lava by air gap
+      g.rect(46, 54, 228, 10, BM.ice)
       g.rect(46, 64, 14, 112, BM.ice)
       g.rect(260, 64, 14, 112, BM.ice)
-      // Lava pocket perched on ice ceiling
-      g.rect(118, 22, 84, 30, BM.stone)
-      g.rect(124, 24, 72, 24, BM.lava)
-      g.rect(134, 48, 52, 8, BM.ice) // ice plug holding lava
       // Interior wooden & powder tiers
       g.rect(68, 114, 184, 8, BM.plank)
       g.keg(76, 82, 46, 32)
@@ -253,9 +275,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     seed: 606,
     dropBudget: 1,
     tools: ['fire'],
-    stars: [24000, 56000, 102000],
+    stars: [25000, 75000, 160000],
     build(g) {
-      // 5-story pagoda of powder kegs & oil balconies
       const floors = [146, 118, 90, 62, 34]
       floors.forEach((fy, idx) => {
         const w = 220 - idx * 28
@@ -273,7 +294,6 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
           g.line(x + w - 24, fy, x + w - 34, fy - 12, 3, BM.fuse)
         }
       })
-      // Vertical central fuse spine
       g.line(BLITZ_W / 2, 40, BLITZ_W / 2, 166, 3, BM.fuse)
     },
   },
@@ -281,28 +301,26 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     id: 'acid-silo',
     index: 7,
     title: 'Acid Silo',
-    tagline: 'Double acid drums poised over a fortified metal bunker.',
-    hint: 'Dissolve the bunker roof with Acid, then ignite the powder inside.',
+    tagline: 'Twin sealed acid drums poised over a fortified metal bunker.',
+    hint: 'Ignite the release planks under the acid drums, then spark the bunker!',
     seed: 707,
     dropBudget: 2,
-    tools: ['acid', 'fire', 'bomb'],
-    stars: [23000, 54000, 98000],
+    tools: ['fire', 'bomb', 'acid'],
+    stars: [25000, 70000, 140000],
     build(g) {
-      // Twin elevated acid drums
-      g.tank(52, 22, 76, 42, BM.metal, BM.acid)
-      g.tank(192, 22, 76, 42, BM.metal, BM.acid)
-      // Thin wood valves
-      g.rect(74, 58, 32, 6, BM.wood)
-      g.rect(214, 58, 32, 6, BM.wood)
-      // Fortified bunker
+      // Twin stable acid vats with plank release valves
+      g.acidVat(52, 20, 76, 36)
+      g.acidVat(192, 20, 76, 36)
+      g.line(90, 58, 230, 58, 3, BM.fuse)
+      // Overgrown canopy & fortified metal bunker
+      g.rect(60, 76, 200, 20, BM.plant)
       g.rect(40, 100, 240, 10, BM.metal)
       g.rect(40, 110, 10, 66, BM.stone)
       g.rect(270, 110, 10, 66, BM.stone)
-      // Inside bunker: packed powder, crates, oil & plants
+      // Inside bunker: packed powder, oil & fuse
       g.keg(58, 126, 48, 44)
       g.tank(114, 126, 92, 44, BM.wood, BM.oil)
       g.keg(214, 126, 48, 44)
-      g.rect(60, 76, 200, 20, BM.plant)
       g.line(106, 148, 214, 148, 3, BM.fuse)
     },
   },
@@ -315,21 +333,17 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     seed: 808,
     dropBudget: 2,
     tools: ['bomb', 'fire', 'acid'],
-    stars: [25000, 59000, 108000],
+    stars: [28000, 75000, 150000],
     build(g) {
-      // Left & right canyon cliffs
       g.rect(3, 84, 46, 92, BM.stone)
       g.rect(271, 84, 46, 92, BM.stone)
-      // Wooden bridge deck & trestle supports
       g.rect(46, 86, 228, 9, BM.plank)
       g.line(54, 95, 92, 168, 6, BM.wood)
       g.line(266, 95, 228, 168, 6, BM.wood)
       g.line(160, 95, 160, 168, 6, BM.wood)
-      // 3 oil tankers on the bridge
       g.tank(62, 54, 58, 32, BM.wood, BM.oil)
       g.tank(131, 50, 58, 36, BM.wood, BM.oil)
       g.tank(200, 54, 58, 32, BM.wood, BM.oil)
-      // Gorge floor packed with powder kegs & fuse
       g.keg(64, 142, 46, 32)
       g.keg(137, 140, 46, 34)
       g.keg(210, 142, 46, 32)
@@ -341,19 +355,15 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     id: 'volcano-vault',
     index: 9,
     title: 'Volcano Vault',
-    tagline: 'Pressurized magma chamber above an overgrown timber town.',
-    hint: 'Breach the magma seals and watch lava sweep the village.',
+    tagline: 'Pressurized stone magma chamber above an overgrown timber town.',
+    hint: 'Blast or corrode the stone magma floor to unleash lava on the village.',
     seed: 909,
     dropBudget: 2,
     tools: ['bomb', 'acid', 'fire'],
-    stars: [26000, 62000, 115000],
+    stars: [28000, 75000, 155000],
     build(g) {
-      // Upper magma dome
-      g.rect(84, 18, 152, 54, BM.stone)
-      g.rect(92, 24, 136, 40, BM.lava)
-      // Two destructible plugs in the magma floor
-      g.rect(108, 64, 28, 10, BM.ice)
-      g.rect(184, 64, 28, 10, BM.wood)
+      // 100% stable stone magma chamber (lava never reacts with stone!)
+      g.lavaVat(84, 18, 152, 48)
       // Village houses & forest below
       for (const hx of [26, 96, 174, 244]) {
         g.rect(hx, 126, 50, 48, BM.wood)
@@ -361,7 +371,6 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
         g.keg(hx + 10, 142, 30, 26)
         g.rect(hx - 4, 118, 58, 8, BM.plank)
       }
-      // Overgrown vines & oil barrels between houses
       g.rect(76, 110, 20, 64, BM.plant)
       g.tank(146, 128, 28, 44, BM.wood, BM.oil)
       g.rect(224, 110, 20, 64, BM.plant)
@@ -372,16 +381,15 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     id: 'grand-dominion',
     index: 10,
     title: 'Grand Dominion',
-    tagline: 'Three-wing mega fortress: acid spire, oil moat & powder citadel.',
-    hint: 'Coordinate 3 drops across all three wings for a ×10 chain mega-combo!',
+    tagline: 'Three-wing mega fortress: acid spire, oil moat & magma vault.',
+    hint: 'Coordinate 3 drops across all three wings for a ×10 mega-combo!',
     seed: 1010,
     dropBudget: 3,
-    tools: ['fire', 'acid', 'bomb', 'lava'],
-    stars: [35000, 82000, 148000],
+    tools: ['fire', 'bomb', 'acid', 'lava'],
+    stars: [40000, 110000, 220000],
     build(g) {
-      // Left wing: Acid tower over metal & powder
-      g.tank(20, 26, 68, 38, BM.metal, BM.acid)
-      g.rect(38, 58, 32, 6, BM.plank)
+      // Left wing: stable acid vat over metal & powder
+      g.acidVat(20, 22, 68, 34)
       g.rect(18, 96, 74, 8, BM.metal)
       g.keg(26, 116, 58, 56)
 
@@ -393,8 +401,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
       g.keg(166, 118, 44, 54)
       g.rect(154, 118, 12, 54, BM.fuse)
 
-      // Right wing: Ice dome with lava core over timber crates
-      g.tank(232, 26, 68, 38, BM.ice, BM.lava)
+      // Right wing: stable stone lava vault over timber crates & powder
+      g.lavaVat(232, 22, 68, 34)
       g.rect(228, 96, 74, 8, BM.plank)
       g.rect(236, 70, 58, 26, BM.crate)
       g.keg(236, 116, 58, 56)
@@ -408,7 +416,7 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
   },
 ]
 
-/** Build a deterministic Daily Blitz arena for any YYYY-MM-DD date string. */
+/** Build a deterministic, 100% self-stable Daily Blitz arena for any YYYY-MM-DD date string. */
 export function createDailyArena(dateKey: string = todayDateKey()): BlitzArenaMeta {
   const id = `daily-${dateKey}`
   const seed = fnv1a32(`sandlab-blitz:${id}`)
@@ -417,11 +425,11 @@ export function createDailyArena(dateKey: string = todayDateKey()): BlitzArenaMe
     index: 0,
     title: `Daily Blitz · ${dateKey}`,
     tagline: 'Fresh seeded chain-reaction fortress — identical for every player today.',
-    hint: 'Scout the fuses and suspended vats, then trigger your biggest chain!',
+    hint: 'Scout the fuses and sealed vats, then trigger your biggest chain!',
     seed,
     dropBudget: 3,
     tools: ['fire', 'bomb', 'acid', 'lava'],
-    stars: [26000, 62000, 115000],
+    stars: [35000, 95000, 190000],
     isDaily: true,
     build(g) {
       const rnd = createPrng(seed)
@@ -433,18 +441,18 @@ export function createDailyArena(dateKey: string = todayDateKey()): BlitzArenaMe
       for (let c = 0; c < cols; c++) {
         const cx = startX + c * (colW + gap)
         const topType = Math.floor(rnd() * 3)
-        // Upper suspended vat
+        const topY = 20 + Math.floor(rnd() * 10)
+        // Upper suspended vat — always 100% stable containment!
         if (topType === 0) {
-          g.tank(cx + 8, 24 + Math.floor(rnd() * 14), colW - 16, 36, BM.wood, BM.oil)
+          g.tank(cx + 8, topY, colW - 16, 34, BM.wood, BM.oil)
         } else if (topType === 1) {
-          g.tank(cx + 8, 24 + Math.floor(rnd() * 14), colW - 16, 36, BM.metal, BM.acid)
-          g.rect(cx + 22, 56, colW - 44, 6, BM.plank)
+          g.acidVat(cx + 8, topY, colW - 16, 32)
         } else {
-          g.tank(cx + 8, 24 + Math.floor(rnd() * 14), colW - 16, 36, BM.ice, BM.lava)
+          g.lavaVat(cx + 8, topY, colW - 16, 34)
         }
 
-        // Mid shelf
-        const midY = 92 + Math.floor(rnd() * 14)
+        // Mid shelf (always safely below the top vat)
+        const midY = 96 + Math.floor(rnd() * 10)
         g.rect(cx, midY, colW, 8, rnd() > 0.4 ? BM.plank : BM.wood)
         if (rnd() > 0.35) {
           g.keg(cx + 12, midY - 26, colW - 24, 26)
@@ -458,11 +466,11 @@ export function createDailyArena(dateKey: string = todayDateKey()): BlitzArenaMe
         g.line(cx + colW / 2, midY + 4, cx + colW / 2, 134, 3, BM.fuse)
       }
 
-      // Cross-chamber fuses for guaranteed domino chain potential
+      // Cross-chamber fuses (positioned strictly below the top vats so they never touch lava/acid!)
       g.line(startX + colW - 8, 146, startX + colW + gap + 8, 146, 3, BM.fuse)
       g.line(startX + 2 * colW + gap - 8, 146, startX + 2 * (colW + gap) + 8, 146, 3, BM.fuse)
-      g.line(startX + colW / 2, 62, startX + colW + gap + colW / 2, 86, 3, BM.fuse)
-      g.line(startX + colW + gap + colW / 2, 86, startX + 2 * (colW + gap) + colW / 2, 62, 3, BM.fuse)
+      g.line(startX + colW / 2, 102, startX + colW + gap + colW / 2, 102, 3, BM.fuse)
+      g.line(startX + colW + gap + colW / 2, 102, startX + 2 * (colW + gap) + colW / 2, 102, 3, BM.fuse)
     },
   }
 }

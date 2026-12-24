@@ -76,11 +76,11 @@ body,
 }
 
 .hud-badge {
-  background: linear-gradient(135deg, #ff7a18, #ff4757);
-  color: #07090d;
+  background: linear-gradient(135deg, #ffb830, #ffe066);
+  color: #120b04;
   font-size: 11px;
   font-weight: 900;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 5px;
   letter-spacing: 0.06em;
 }
@@ -254,13 +254,13 @@ body,
 }
 
 .stage-banner-btn {
-  min-height: 36px;
-  padding: 4px 12px;
+  min-height: 44px;
+  padding: 8px 14px;
   border-radius: 999px;
   border: none;
-  background: linear-gradient(135deg, #ff7a18, #ffe066);
-  color: #07090d;
-  font-size: 12px;
+  background: linear-gradient(135deg, #ffb830 0%, #ffe066 100%);
+  color: #120b04;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
@@ -340,13 +340,13 @@ body,
   padding: 8px 18px;
   border-radius: 11px;
   border: none;
-  background: linear-gradient(135deg, #ff7a18 0%, #ff4757 100%);
-  color: #ffffff;
+  background: linear-gradient(135deg, #ffb830 0%, #ffe066 100%);
+  color: #120b04;
   font-size: 14px;
   font-weight: 900;
   letter-spacing: 0.06em;
   cursor: pointer;
-  box-shadow: 0 4px 18px rgba(255, 71, 87, 0.42);
+  box-shadow: 0 4px 18px rgba(255, 184, 48, 0.38);
   white-space: nowrap;
 }
 
@@ -375,24 +375,24 @@ body,
   color: var(--good);
 }
 
-/* ── Result & Picker Overlays ── */
+/* ── Result & Picker Overlays (viewport-level so mobile portrait never clips) ── */
 .overlay-backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  background: rgba(5, 7, 11, 0.72);
-  backdrop-filter: blur(5px);
+  background: rgba(5, 7, 11, 0.78);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
-  z-index: 10;
+  padding: 16px;
+  z-index: 50;
 }
 
 .result-card,
 .picker-card {
   width: 100%;
   max-width: 440px;
-  max-height: 92%;
+  max-height: calc(100dvh - 32px);
   overflow-y: auto;
   border-radius: 16px;
   background: var(--surface-strong);
@@ -468,8 +468,8 @@ body,
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #ff7a18, #ff4757);
-  color: #ffffff;
+  background: linear-gradient(135deg, #ffb830 0%, #ffe066 100%);
+  color: #120b04;
 }
 
 .btn-secondary {

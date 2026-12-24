@@ -13,6 +13,7 @@ import {
   computeStars,
   type PlacedDrop,
 } from './engine'
+import { BM } from './materials'
 import { loadProgress, recordArenaRun, saveProgress } from './storage'
 import {
   decodeChallengeCode,
@@ -22,6 +23,19 @@ import {
   encodeDrops,
   encodeShareQuery,
 } from './url'
+
+function runFull(arenaId: string, drops: readonly PlacedDrop[]) {
+  const arena = getArenaById(arenaId)
+  const eng = new BlitzEngine()
+  eng.resetFromGrid(buildArenaGrid(arena), arena.seed)
+  if (drops.length > 0) eng.applyDrops(drops)
+  let guard = 0
+  while (!eng.finished && guard < BLITZ_MAX_TICKS + 200) {
+    eng.step()
+    guard++
+  }
+  return { arena, eng, stats: eng.getStats() }
+}
 
 describe('Sandlab Blitz — 10 Handcrafted Arenas & Determinism', () => {
   it('defines exactly 10 unique handcrafted arenas with destructible targets', () => {
@@ -68,6 +82,120 @@ describe('Sandlab Blitz — 10 Handcrafted Arenas & Determinism', () => {
   }, 30_000)
 })
 
+describe('Sandlab Blitz — Stability & Zero Ghost-Explosion Invariants', () => {
+  it('never self-detonates with an empty-corner dummy drop across all 10 arenas and 7 Daily seeds', () => {
+    const dummyDrop: PlacedDrop[] = [{ tool: 'fire', x: 8, y: 8 }]
+
+    for (const arena of HANDCRAFTED_ARENAS) {
+      const { stats } = runFull(arena.id, dummyDrop)
+      const stars = computeStars(stats.score, arena.stars)
+      expect(stats.destructionPct, `${arena.id} self-destructed (${stats.destructionPct}%)`).toBeLessThan(5)
+      expect(stars, `${arena.id} earned ${stars} stars on dummy drop`).toBe(0)
+    }
+
+    const dailyDates = [
+      '2026-12-25',
+      '2026-12-26',
+      '2026-12-27',
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+    ]
+    for (const dateKey of dailyDates) {
+      const id = `daily-${dateKey}`
+      const { arena, stats } = runFull(id, dummyDrop)
+      const stars = computeStars(stats.score, arena.stars)
+      expect(stats.destructionPct, `${id} self-destructed (${stats.destructionPct}%)`).toBeLessThan(5)
+      expect(stars, `${id} earned ${stars} stars on dummy drop`).toBe(0)
+    }
+  }, 120_000)
+
+  it('produces zero ghost explosions after gunpowder is exhausted', () => {
+    const arena = getArenaById('powder-keep')
+    const eng = new BlitzEngine()
+    eng.resetFromGrid(buildArenaGrid(arena), arena.seed)
+    eng.applyDrops([
+      { tool: 'fire', x: 160, y: 120 },
+      { tool: 'bomb', x: 90, y: 140 },
+    ])
+
+    let ticksSinceZeroPowder = 0
+    let ghostExplosions = 0
+    let guard = 0
+    while (!eng.finished && guard < BLITZ_MAX_TICKS + 200) {
+      eng.step()
+      guard++
+      if (eng.countMaterial(BM.gunpowder) === 0) {
+        ticksSinceZeroPowder++
+        // Allow up to 8 ticks for immediate in-flight chain blasts, then 0 ghost blasts allowed
+        if (ticksSinceZeroPowder > 8 && eng.stepEvents.explosions > 0) {
+          ghostExplosions += eng.stepEvents.explosions
+        }
+      } else {
+        ticksSinceZeroPowder = 0
+      }
+    }
+
+    expect(eng.finished).toBe(true)
+    expect(eng.explosions).toBeGreaterThan(3)
+    expect(eng.explosions).toBeLessThan(350)
+    expect(ghostExplosions).toBe(0)
+  }, 30_000)
+
+  it('achieves >= 1 star with intended trigger drops across all 10 handcrafted arenas', () => {
+    const solutions: Record<string, PlacedDrop[]> = {
+      'powder-keep': [
+        { tool: 'fire', x: 160, y: 120 },
+        { tool: 'bomb', x: 88, y: 140 },
+      ],
+      'timber-dam': [
+        { tool: 'fire', x: 132, y: 68 },
+        { tool: 'bomb', x: 204, y: 152 },
+      ],
+      'chem-works': [
+        { tool: 'fire', x: 160, y: 60 },
+        { tool: 'bomb', x: 160, y: 146 },
+      ],
+      'oil-foundry': [
+        { tool: 'fire', x: 160, y: 68 },
+        { tool: 'bomb', x: 76, y: 88 },
+      ],
+      'frost-citadel': [
+        { tool: 'bomb', x: 160, y: 44 },
+        { tool: 'fire', x: 160, y: 98 },
+        { tool: 'bomb', x: 108, y: 150 },
+      ],
+      'fuse-spire': [{ tool: 'fire', x: 160, y: 150 }],
+      'acid-silo': [
+        { tool: 'fire', x: 160, y: 58 },
+        { tool: 'bomb', x: 160, y: 146 },
+      ],
+      'canyon-bridge': [
+        { tool: 'bomb', x: 160, y: 86 },
+        { tool: 'fire', x: 160, y: 154 },
+      ],
+      'volcano-vault': [
+        { tool: 'bomb', x: 160, y: 64 },
+        { tool: 'fire', x: 160, y: 150 },
+      ],
+      'grand-dominion': [
+        { tool: 'fire', x: 160, y: 82 },
+        { tool: 'bomb', x: 54, y: 58 },
+        { tool: 'bomb', x: 266, y: 54 },
+      ],
+    }
+
+    for (const arena of HANDCRAFTED_ARENAS) {
+      const drops = solutions[arena.id]
+      expect(drops, `missing solution for ${arena.id}`).toBeDefined()
+      const { stats } = runFull(arena.id, drops)
+      const stars = computeStars(stats.score, arena.stars)
+      expect(stars, `${arena.id} scored ${stats.score} (${stats.destructionPct}%), expected >= 1 star`).toBeGreaterThanOrEqual(1)
+    }
+  }, 120_000)
+})
+
 describe('Sandlab Blitz — Scoring, Combo & 15s Timer', () => {
   it('scales combo multiplier monotonically from x1 to x10', () => {
     expect(computeComboMultiplier(0)).toBe(1)
@@ -87,18 +215,7 @@ describe('Sandlab Blitz — Scoring, Combo & 15s Timer', () => {
   })
 
   it('finishes cleanly at BLITZ_MAX_TICKS (15.0s) with chain-reaction score & combo', () => {
-    const arena = getArenaById('fuse-spire')
-    const eng = new BlitzEngine()
-    eng.resetFromGrid(buildArenaGrid(arena), arena.seed)
-    eng.applyDrops([{ tool: 'fire', x: 160, y: 150 }])
-
-    // Step enough frames (accounting for brief hitstop frames)
-    let guard = 0
-    while (!eng.finished && guard < BLITZ_MAX_TICKS + 200) {
-      eng.step()
-      guard++
-    }
-    const stats = eng.getStats()
+    const { stats } = runFull('fuse-spire', [{ tool: 'fire', x: 160, y: 150 }])
     expect(stats.finished).toBe(true)
     expect(stats.timeLeftSec).toBe(0)
     expect(stats.score).toBeGreaterThan(10000)

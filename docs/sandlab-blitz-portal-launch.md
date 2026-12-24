@@ -9,7 +9,7 @@ Standalone 15-second falling-sand chain-reaction arcade build derived from Sandl
 pnpm build:blitz-portal
 
 # Build & export upload-ready ZIP artifact (outside git repo)
-node scripts/build-blitz-portal.mjs --zip /Users/hyunseok/projects/sandlab-game/media/sandlab-blitz/sandlab-blitz-portal.zip
+node scripts/build-blitz-portal.mjs --zip ../media/sandlab-blitz/sandlab-blitz-portal.zip
 ```
 
 ## Portal Technical Requirements Checklist
@@ -28,7 +28,7 @@ node scripts/build-blitz-portal.mjs --zip /Users/hyunseok/projects/sandlab-game/
 - **Short Description (~100 chars)**:
   `Place 1–3 elemental triggers, hit IGNITE, and watch 15 seconds of chain-reaction sand chaos.`
 - **Long Description**:
-  `Sandlab Blitz is a fast 15-second falling-sand chain-reaction arcade game. Scout 10 handcrafted fortresses — powder keeps, timber dams, acid silos, oil foundries, and frozen citadels — plus a fresh Daily Blitz seed every day. Place 1 to 3 triggers (Fire, Bomb, Acid, Lava, Water), hit IGNITE, and rack up ×1 to ×10 chain combos as gunpowder vaults explode, acid melts metal girders, and lava floods timber towns. Instant 0.2s restart (R) and shareable challenge codes let you chase 3-star runs.`
+  `Sandlab Blitz is a fast 15-second falling-sand chain-reaction arcade game. Scout 10 handcrafted fortresses — powder keeps, timber dams, acid silos, oil foundries, and frozen citadels — plus a fresh Daily Blitz seed every day. Place 1 to 3 triggers (Fire, Bomb, Acid, Lava), hit IGNITE, and rack up ×1 to ×10 chain combos as gunpowder vaults explode, acid melts metal girders, and lava floods timber towns. Instant 0.2s restart (R) and shareable challenge codes let you chase 3-star runs.`
 - **Category**: Arcade / Physics / Destruction
 - **Tags**: `physics`, `falling sand`, `destruction`, `chain reaction`, `arcade`, `15 seconds`, `casual`, `explosion`
 - **Controls**:

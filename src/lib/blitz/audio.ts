@@ -18,7 +18,9 @@ export class BlitzAudio {
       if (!this.ctx) this.ctx = new AudioCtx()
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume().catch(() => {})
+        return null
       }
+      if (this.ctx.state !== 'running') return null
       return this.ctx
     } catch {
       return null
