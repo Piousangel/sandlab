@@ -2,15 +2,15 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PRESETS } from '@/lib/sand/materials'
-import { sceneIdFromHash } from '@/lib/sand/urlState'
+import { sceneIdFromHash, hasEmbeddedScene, decodeScene, URL_BUDGET, encodeScene } from '@/lib/sand/urlState'
+import { gpuAdvice } from '@/lib/sand/gpuAdvice'
 import type { Stratum } from '@/lib/strata'
 import { LEVELS } from '@/lib/spill/levels'
 import { levelUnlocked, ordered } from '@/lib/spill/client/catalog'
 import { KEY_PREFIX } from '@/lib/spill/play/progress'
 import atlas from '../../../public/ui-next/posters/atlas.json'
-import { URL_BUDGET, encodeScene } from '@/lib/sand/urlState'
-import { PICKS, pickThumb } from '../gallery/picks'
-import { HomePour } from './HomePour'
+import { PICKS, SANDLAB_CREATOR, pickThumb } from '../gallery/picks'
+import { HomePour, NoGpuSceneCard } from './HomePour'
 import { ContinueCard, ContinueRoom, StartCard, TodayCard } from './HomeSections'
 import { TUBE_GLASS } from './Rack'
 import {
@@ -23,6 +23,9 @@ import {
   FIRST_LEVEL_ID,
   HEADLINE,
   HOME_START,
+  NO_GPU_HEADLINE,
+  NO_GPU_SCENE_NOTE,
+  NO_GPU_SUB,
   PALE,
   PUZZLES_HREF,
   RACK_FRONT,
@@ -34,7 +37,9 @@ import {
   demoBrush,
   entryHeadline,
   hashNeedsReload,
+  noGpuHeadline,
   rackOrder,
+  resolveNoGpuScene,
   rovingNext,
   rovingStop,
   shouldDemo,
@@ -399,5 +404,172 @@ describe('#464 홈 Continue · 다음 방', () => {
       continueFrom(LEVELS, f.storage)
       expect(f.writes).not.toHaveBeenCalled()
     }
+  })
+})
+
+describe('#498 무GPU 공유 장면 미리보기', () => {
+  const GOLDEN_G = 'Y9zAeYOFYUuDGM8JRoYX7PQmpzwXZn8QCwA'
+  const pick = PICKS.find((p) => p.id === '832_afMsVeU')!
+
+  const makeDeps = (over: Partial<Parameters<typeof resolveNoGpuScene>[1]> = {}): Parameters<typeof resolveNoGpuScene>[1] => ({
+    w: 1200,
+    h: 600,
+    sceneId: sceneIdFromHash,
+    hasLink: hasEmbeddedScene,
+    getScene: vi.fn().mockResolvedValue({ title: pick.title, creatorName: null }),
+    pickOf: (id) => PICKS.find((p) => p.id === id),
+    pickThumb,
+    sandlabCreator: SANDLAB_CREATOR,
+    readShare: vi.fn().mockImplementation(() => decodeScene(GOLDEN_G)),
+    renderThumb: vi.fn().mockResolvedValue('iVBORw0KGgoAAAANSUhEUg=='),
+    ...over,
+  })
+
+  it('헤드라인: 장면 없으면 기존 무GPU 그대로, 있으면 제목·작성자(있을 때) 또는 공유 링크 문구', () => {
+    expect(noGpuHeadline(null)).toEqual({ title: NO_GPU_HEADLINE, sub: NO_GPU_SUB })
+    expect(
+      noGpuHeadline({ kind: 'scene', id: pick.id, title: 'After Hours', creatorName: 'Sandlab', imgSrc: pickThumb(pick.id), alt: pick.alt }),
+    ).toEqual({ title: 'After Hours', sub: 'by Sandlab' })
+    expect(
+      noGpuHeadline({ kind: 'scene', id: 'AbC123', title: '', creatorName: null, imgSrc: '/api/scenes/AbC123/thumb', alt: 'Untitled' }),
+    ).toEqual({ title: 'Untitled', sub: 'From the gallery' })
+    expect(noGpuHeadline({ kind: 'link', imgSrc: 'data:image/png;base64,AA==', alt: 'A shared falling-sand scene' })).toEqual({
+      title: 'A scene someone shared',
+      sub: 'Made in Sandlab, sent as a link.',
+    })
+  })
+
+  it('해시 없음·무관 해시 -> null (API·디코드 호출 0)', async () => {
+    const deps = makeDeps()
+    expect(await resolveNoGpuScene('', deps)).toBeNull()
+    expect(await resolveNoGpuScene('#about', deps)).toBeNull()
+    expect(await resolveNoGpuScene('#s=abc12', deps)).toBeNull()
+    expect(deps.getScene).not.toHaveBeenCalled()
+    expect(deps.readShare).not.toHaveBeenCalled()
+    expect(deps.renderThumb).not.toHaveBeenCalled()
+  })
+
+  it('#s=<pick id>: 정적 픽 즉시 반환 (불필요한 API 호출·4초 대기 0)', async () => {
+    const deps = makeDeps()
+    const res = await resolveNoGpuScene(`#s=${pick.id}`, deps)
+    expect(deps.getScene).not.toHaveBeenCalled()
+    expect(res).toEqual({
+      kind: 'scene',
+      id: pick.id,
+      title: pick.title,
+      creatorName: SANDLAB_CREATOR,
+      imgSrc: pickThumb(pick.id),
+      alt: pick.alt,
+    })
+  })
+
+  it('#s=<사용자 장면 id>: 단건 API 제목·작성자 + /api/scenes/<id>/thumb, 없는 id면 null', async () => {
+    const ac = new AbortController()
+    const userDeps = makeDeps({
+      getScene: vi.fn().mockResolvedValue({ title: 'Lava bridge', creatorName: 'sora' }),
+      signal: ac.signal,
+    })
+    expect(await resolveNoGpuScene('#s=UserSc01', userDeps)).toEqual({
+      kind: 'scene',
+      id: 'UserSc01',
+      title: 'Lava bridge',
+      creatorName: 'sora',
+      imgSrc: '/api/scenes/UserSc01/thumb',
+      alt: 'Lava bridge',
+    })
+    expect(userDeps.getScene).toHaveBeenCalledWith('UserSc01', ac.signal)
+
+    const missingDeps = makeDeps({
+      getScene: vi.fn().mockRejectedValue(new Error('HTTP 404')),
+    })
+    expect(await resolveNoGpuScene('#s=zzzzzzzz404x', missingDeps)).toBeNull()
+  })
+
+  it('AbortSignal: 이미 취소됐거나 in-flight 중 취소되면 null 반환 (늦은 응답 오염 차단)', async () => {
+    const preAborted = new AbortController()
+    preAborted.abort()
+    const preDeps = makeDeps({ signal: preAborted.signal })
+    expect(await resolveNoGpuScene('#s=UserSc01', preDeps)).toBeNull()
+    expect(preDeps.getScene).not.toHaveBeenCalled()
+
+    const midAborted = new AbortController()
+    let finish!: (v: { title: string; creatorName: string }) => void
+    const midDeps = makeDeps({
+      signal: midAborted.signal,
+      getScene: vi.fn(
+        () =>
+          new Promise<{ title: string; creatorName: string }>((resolve) => {
+            finish = resolve
+          }),
+      ),
+    })
+    const pending = resolveNoGpuScene('#s=SlowSc01', midDeps)
+    midAborted.abort()
+    finish({ title: 'Stale Scene', creatorName: 'late' })
+    expect(await pending).toBeNull()
+  })
+
+  it('#s=와 #g=가 둘 다 있으면 #s= 우선(readShare 호출 0)', async () => {
+    const deps = makeDeps()
+    const res = await resolveNoGpuScene(`#s=${pick.id}&g=${GOLDEN_G}`, deps)
+    expect(res?.kind).toBe('scene')
+    expect(deps.readShare).not.toHaveBeenCalled()
+  })
+
+  it('#g=<골든셋>: decodeScene + makeThumb data URL, 깨진 #g=·크기 불일치면 null', async () => {
+    const deps = makeDeps()
+    const res = await resolveNoGpuScene(`#g=${GOLDEN_G}`, deps)
+    expect(res).toEqual({
+      kind: 'link',
+      imgSrc: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==',
+      alt: 'A shared falling-sand scene',
+    })
+    expect(deps.renderThumb).toHaveBeenCalledTimes(1)
+
+    const badDecode = makeDeps({ readShare: vi.fn().mockResolvedValue(null) })
+    expect(await resolveNoGpuScene('#g=AAAA', badDecode)).toBeNull()
+
+    const wrongSize = makeDeps({ readShare: vi.fn().mockResolvedValue({ cells: new Uint32Array(100), w: 10, h: 10 }) })
+    expect(await resolveNoGpuScene(`#g=${GOLDEN_G}`, wrongSize)).toBeNull()
+
+    const thumbFail = makeDeps({ renderThumb: vi.fn().mockRejectedValue(new Error('canvas failed')) })
+    expect(await resolveNoGpuScene(`#g=${GOLDEN_G}`, thumbFail)).toBeNull()
+  })
+
+  it('NoGpuSceneCard 마크업: 그림·한 줄 안내·Copy link·Kakao Open in browser 유지, SSR HomePour 변화 0', () => {
+    const ssr = renderToStaticMarkup(<HomePour />)
+    expect(ssr).not.toContain('sl-nogpu-scene')
+    expect(ssr).not.toContain(NO_GPU_SCENE_NOTE)
+
+    const firefox = gpuAdvice('Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0')
+    const url = `https://sandlab.app/#s=${pick.id}`
+    const sceneHtml = renderToStaticMarkup(
+      <NoGpuSceneCard
+        scene={{ kind: 'scene', id: pick.id, title: pick.title, creatorName: SANDLAB_CREATOR, imgSrc: pickThumb(pick.id), alt: pick.alt }}
+        advice={firefox}
+        here={url}
+        toast={null}
+        onCopy={() => {}}
+      />,
+    )
+    expect(sceneHtml).toContain(`src="${pickThumb(pick.id)}"`)
+    expect(sceneHtml).toContain(NO_GPU_SCENE_NOTE)
+    expect(sceneHtml).toContain('Copy link')
+    expect(sceneHtml).not.toContain('kakaotalk://web/openExternal')
+
+    const kakao = gpuAdvice('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 KAKAOTALK 10.0')
+    const kakaoHtml = renderToStaticMarkup(
+      <NoGpuSceneCard
+        scene={{ kind: 'link', imgSrc: 'data:image/png;base64,AA==', alt: 'A shared falling-sand scene' }}
+        advice={kakao}
+        here={`https://sandlab.app/#g=${GOLDEN_G}`}
+        toast={null}
+        onCopy={() => {}}
+      />,
+    )
+    expect(kakaoHtml).toContain('data:image/png;base64,AA==')
+    expect(kakaoHtml).toContain('Open in browser')
+    expect(kakaoHtml).toContain(encodeURIComponent(`https://sandlab.app/#g=${GOLDEN_G}`))
+    expect(kakaoHtml).toContain('Copy link')
   })
 })

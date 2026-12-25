@@ -38,7 +38,7 @@ import { BottomSheet } from '../sheet/BottomSheet'
 import { ShellHeader } from '../shell/ShellHeader'
 import { ShellFooter } from '../shell/ShellFooter'
 import { PREVIEW_READ_ONLY, READ_ONLY_NOTE } from '../shell/ReadOnlyNote'
-import { isSandlabPick, SANDLAB_CREATOR } from '../gallery/picks'
+import { isSandlabPick, PICKS, pickThumb, SANDLAB_CREATOR } from '../gallery/picks'
 import { Rack } from './Rack'
 import { ContinueRoom, StartCard, StrataBand, TodayCard, WallPreview } from './HomeSections'
 import { HomeAbout } from './HomeAbout'
@@ -49,18 +49,20 @@ import {
   DEMO_KEY,
   HOME_START,
   NO_BRUSH,
-  NO_GPU_HEADLINE,
-  NO_GPU_SUB,
+  NO_GPU_SCENE_NOTE,
   PUZZLES_HREF,
   demoBrush,
   entryHeadline,
   hashNeedsReload,
+  noGpuHeadline,
+  resolveNoGpuScene,
   rovingNext,
   shouldDemo,
   startCells,
   tabOf,
   wantsStart,
   type Entry,
+  type NoGpuScene,
 } from './model'
 
 /** 격자 — 옛 홈과 같은 1200×600(공유 URL이 w,h를 담는다. 바꾸면 기존 링크가 전부 깨진다). */
@@ -79,6 +81,12 @@ export function HomePour() {
   const [ready, setReady] = useState(false)
   const [lost, setLost] = useState(false)
   const [advice, setAdvice] = useState<GpuAdvice | null>(null)
+  const [noGpuScene, setNoGpuScene] = useState<NoGpuScene | null>(null)
+  // 무GPU 비동기 장면 요청 제어(#498): hashchange·언마운트 시 이전 요청 취소 + 최신 해시/시퀀스 재검증
+  const noGpuAdviceRef = useRef<GpuAdvice | null>(null)
+  const noGpuReqRef = useRef(0)
+  const noGpuAbortRef = useRef<AbortController | null>(null)
+  const mountedRef = useRef(true)
   const [sel, setSel] = useState('sand')
   const [radius, setRadius] = useState(DEFAULT_BRUSH)
   const radiusRef = useRef(radius)
@@ -110,10 +118,44 @@ export function HomePour() {
     toastTimer.current = setTimeout(() => setToast(null), 2600)
   }, [])
 
+  const syncNoGpuHash = useCallback((nextHash: string, nextAdvice: GpuAdvice) => {
+    noGpuAbortRef.current?.abort()
+    noGpuAbortRef.current = null
+    const req = ++noGpuReqRef.current
+    // 해시에 공유 장면이 없으면 즉시 기본 무GPU 홈으로 복원(지연·변화 0)
+    if (!sceneIdFromHash(nextHash) && !hasEmbeddedScene(nextHash)) {
+      loadedSceneId.current = null
+      setNoGpuScene(null)
+      setAdvice(nextAdvice)
+      return
+    }
+    const ac = new AbortController()
+    noGpuAbortRef.current = ac
+    void resolveNoGpuScene(nextHash, {
+      w: W,
+      h: H,
+      sceneId: sceneIdFromHash,
+      hasLink: hasEmbeddedScene,
+      getScene: (id, signal) => fetchSceneMeta(id, signal, 4000),
+      pickOf: (id) => PICKS.find((p) => p.id === id),
+      pickThumb,
+      sandlabCreator: SANDLAB_CREATOR,
+      readShare: readShareUrl,
+      renderThumb: (cells, w, h) => makeThumb(cells, w, h, PRESETS),
+      signal: ac.signal,
+    }).then((scene) => {
+      if (!mountedRef.current || ac.signal.aborted || req !== noGpuReqRef.current || location.hash !== nextHash) return
+      loadedSceneId.current = scene?.kind === 'scene' ? scene.id : null
+      setNoGpuScene(scene)
+      setAdvice(nextAdvice)
+    })
+  }, [])
+
   // 엔진 + 해시 진입. 옛 홈(SandCanvas)과 같은 순서: init → (#s= 갤러리 | #g= URL) 복원 → start.
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+    mountedRef.current = true
     let disposed = false
     const hash = location.hash
     if (sceneIdFromHash(hash) || hasEmbeddedScene(hash)) setEntry({ kind: 'opening' })
@@ -172,27 +214,39 @@ export function HomePour() {
         // init 실패(미지원 WebGPUUnsupported든 requestDevice 거부·파이프라인 실패든)만 미지원 화면 + 계측 — 옛 홈과 같은 분류
         if (disposed) return
         const ua = navigator.userAgent || ''
-        setAdvice(gpuAdvice(ua))
+        const nextAdvice = gpuAdvice(ua)
+        noGpuAdviceRef.current = nextAdvice
         trackEvent('gpu_unsupported', uaClass(ua), 0) // value 0 = 홈 샌드박스(옛 홈과 같은 계측)
+        // #498: 해시에 공유 장면(#s= · #g=)이 있을 때만 GPU 없이 미리보기를 읽어 함께 그린다(해시 없는 홈은 지연·변화 0)
+        syncNoGpuHash(location.hash, nextAdvice)
       },
     )
     return () => {
       disposed = true
+      mountedRef.current = false
+      noGpuReqRef.current++
+      noGpuAbortRef.current?.abort()
+      noGpuAbortRef.current = null
       eng.destroy()
       engineRef.current = null
     }
-  }, [])
+  }, [syncNoGpuHash])
 
   // 홈 안에서 /#s=… (벽 미리보기 카드)로 해시만 바뀌면 엔진이 다시 읽지 않는다 → 새로고침해서 연다.
+  // 무GPU 모드에서는 뒤로가기(빈 해시) 포함 모든 hashchange를 인플레이스 재동기화 + 진행 중 요청 취소로 처리한다(#498).
   useEffect(() => {
     // 비교 기준은 '지금 캔버스에 열린 장면'(공유 시트의 replaceState는 hashchange를 안 내므로 직전 해시를 믿지 않는다)
     const on = () => {
+      if (noGpuAdviceRef.current) {
+        syncNoGpuHash(location.hash, noGpuAdviceRef.current)
+        return
+      }
       const opened = loadedSceneId.current ? `#s=${loadedSceneId.current}` : ''
       if (hashNeedsReload(opened, location.hash, sceneIdFromHash)) location.reload()
     }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
-  }, [])
+  }, [syncNoGpuHash])
 
   useEffect(() => {
     radiusRef.current = radius
@@ -476,7 +530,7 @@ export function HomePour() {
 
   /* ---------- 그리기 ---------- */
   const noGpu = advice !== null
-  const head = noGpu ? { title: NO_GPU_HEADLINE, sub: NO_GPU_SUB } : entryHeadline(entry)
+  const head = noGpu ? noGpuHeadline(noGpuScene) : entryHeadline(entry)
   const mat = BY_SLUG[sel]
   const here = typeof location !== 'undefined' ? location.href : 'https://sandlab.app/'
 
@@ -529,7 +583,7 @@ export function HomePour() {
   )
 
   return (
-    <div className="sl-shell sl-home" data-sl-home={noGpu ? 'no-gpu' : entry.kind}>
+    <div className="sl-shell sl-home" data-sl-home={noGpu ? 'no-gpu' : entry.kind} data-sl-nogpu-scene={noGpu && noGpuScene ? noGpuScene.kind : undefined}>
       <ShellHeader />
       <main className="sl-home-main">
         <div className="sl-home-head">
@@ -549,50 +603,74 @@ export function HomePour() {
         </div>
 
         {noGpu ? (
-          <>
-            {/* #414: 1-1부터 하는 길이 주 CTA, 오늘 데일리는 보조(같은 줄기, 같은 폭).
-                key: SSR은 GPU 쪽(우물·도구·아래 구역)으로 그린다. key가 없으면 React가 같은 자리의 GPU 쪽 div 노드를 재사용하고,
-                시작 카드가 그 노드를 아래로 밀어 레이아웃 이동으로 잡힌다(무GPU 390 CLS 0.027 → 0.143, #423 리뷰). 새 노드로 끼우면 이동이 아니다 */}
-            <div key="nogpu-first" className="sl-home-below sl-home-below-first">
-              <StartCard />
-              <TodayCard quiet />
-            </div>
-            {/* 정지 프레임 카드(#252): bone 카드 한 장 — 썸네일 + 이유 제목, 오류 장문은 작은 보조 줄. 글자는 4단(12/14/17/24) */}
-            <section className="sl-nogpu" aria-labelledby="sl-nogpu-h">
-              <div className="sl-nogpu-top">
-                <div className="sl-nogpu-frame">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={STILL} alt="A still frame of the sandbox: sand, water and lava piled in the glass" width={1200} height={600} />
-                </div>
-                <div className="sl-nogpu-txt">
-                  <p className="sl-nogpu-kicker">Sandbox · still frame</p>
-                  <h2 className="sl-nogpu-h" id="sl-nogpu-h">
-                    {advice!.heading}
-                  </h2>
-                </div>
+          noGpuScene ? (
+            <>
+              <NoGpuSceneCard
+                key="nogpu-scene"
+                scene={noGpuScene}
+                advice={advice!}
+                here={here}
+                toast={toast}
+                onCopy={() => copyHere(here, flash)}
+                onImgError={() => {
+                  loadedSceneId.current = null
+                  setNoGpuScene(null)
+                }}
+              />
+              <div key="nogpu-first" className="sl-home-below sl-home-below-first">
+                <StartCard />
+                <TodayCard quiet />
               </div>
-              <p className="sl-nogpu-p">{advice!.body}</p>
-              {advice!.kind === 'insta' && <p className="sl-nogpu-p">Tap the menu at the top right, then Open in external browser.</p>}
-              <div className="sl-nogpu-acts">
-                {advice!.kind === 'kakao' && (
-                  <a href={`kakaotalk://web/openExternal?url=${encodeURIComponent(here)}`} className="sl-hit sl-text-link">
-                    <span>Open in browser</span>
-                    <Icon name="external" />
-                  </a>
-                )}
-                <button type="button" className="sl-hit sl-text-link" onClick={() => copyHere(here, flash)}>
-                  <Icon name="copy" />
-                  <span>Copy link</span>
-                </button>
+              <div key="nogpu-wall" className="sl-home-below sl-home-below-last">
+                <WallPreview />
               </div>
-              <p className="sl-well-toast-inline" role="status" aria-live="polite">
-                {toast}
-              </p>
-            </section>
-            <div key="nogpu-wall" className="sl-home-below sl-home-below-last">
-              <WallPreview />
-            </div>
-          </>
+            </>
+          ) : (
+            <>
+              {/* #414: 1-1부터 하는 길이 주 CTA, 오늘 데일리는 보조(같은 줄기, 같은 폭).
+                  key: SSR은 GPU 쪽(우물·도구·아래 구역)으로 그린다. key가 없으면 React가 같은 자리의 GPU 쪽 div 노드를 재사용하고,
+                  시작 카드가 그 노드를 아래로 밀어 레이아웃 이동으로 잡힌다(무GPU 390 CLS 0.027 → 0.143, #423 리뷰). 새 노드로 끼우면 이동이 아니다 */}
+              <div key="nogpu-first" className="sl-home-below sl-home-below-first">
+                <StartCard />
+                <TodayCard quiet />
+              </div>
+              {/* 정지 프레임 카드(#252): bone 카드 한 장 — 썸네일 + 이유 제목, 오류 장문은 작은 보조 줄. 글자는 4단(12/14/17/24) */}
+              <section className="sl-nogpu" aria-labelledby="sl-nogpu-h">
+                <div className="sl-nogpu-top">
+                  <div className="sl-nogpu-frame">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={STILL} alt="A still frame of the sandbox: sand, water and lava piled in the glass" width={1200} height={600} />
+                  </div>
+                  <div className="sl-nogpu-txt">
+                    <p className="sl-nogpu-kicker">Sandbox · still frame</p>
+                    <h2 className="sl-nogpu-h" id="sl-nogpu-h">
+                      {advice!.heading}
+                    </h2>
+                  </div>
+                </div>
+                <p className="sl-nogpu-p">{advice!.body}</p>
+                {advice!.kind === 'insta' && <p className="sl-nogpu-p">Tap the menu at the top right, then Open in external browser.</p>}
+                <div className="sl-nogpu-acts">
+                  {advice!.kind === 'kakao' && (
+                    <a href={`kakaotalk://web/openExternal?url=${encodeURIComponent(here)}`} className="sl-hit sl-text-link">
+                      <span>Open in browser</span>
+                      <Icon name="external" />
+                    </a>
+                  )}
+                  <button type="button" className="sl-hit sl-text-link" onClick={() => copyHere(here, flash)}>
+                    <Icon name="copy" />
+                    <span>Copy link</span>
+                  </button>
+                </div>
+                <p className="sl-well-toast-inline" role="status" aria-live="polite">
+                  {toast}
+                </p>
+              </section>
+              <div key="nogpu-wall" className="sl-home-below sl-home-below-last">
+                <WallPreview />
+              </div>
+            </>
+          )
         ) : (
           <>
             {well}
@@ -751,6 +829,77 @@ export function HomePour() {
       </BottomSheet>
     </div>
   )
+}
+
+/** 무GPU 공유 장면 미리보기 카드(#498): 해시에 #s= · #g= 장면이 있을 때만 표시(없는 id·깨진 링크·해시 없음은 기존 무GPU 홈). */
+export function NoGpuSceneCard({
+  scene,
+  advice,
+  here,
+  toast,
+  onCopy,
+  onImgError,
+}: {
+  scene: NoGpuScene
+  advice: GpuAdvice
+  here: string
+  toast: string | null
+  onCopy: () => void
+  onImgError?: () => void
+}) {
+  return (
+    <section className="sl-nogpu sl-nogpu-scene" aria-labelledby="sl-nogpu-h" data-sl-scene-preview={scene.kind}>
+      <div className="sl-nogpu-scene-frame">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={scene.imgSrc} alt={scene.alt} width={640} height={320} decoding="async" onError={onImgError} />
+      </div>
+      <p className="sl-nogpu-kicker">{scene.kind === 'scene' ? 'Shared scene · still preview' : 'Shared link · still preview'}</p>
+      <h2 className="sl-nogpu-h" id="sl-nogpu-h">
+        {NO_GPU_SCENE_NOTE}
+      </h2>
+      <p className="sl-nogpu-p">{advice.body}</p>
+      {advice.kind === 'insta' && <p className="sl-nogpu-p">Tap the menu at the top right, then Open in external browser.</p>}
+      <div className="sl-nogpu-acts">
+        {advice.kind === 'kakao' && (
+          <a href={`kakaotalk://web/openExternal?url=${encodeURIComponent(here)}`} className="sl-hit sl-text-link">
+            <span>Open in browser</span>
+            <Icon name="external" />
+          </a>
+        )}
+        <button type="button" className="sl-hit sl-text-link" onClick={onCopy}>
+          <Icon name="copy" />
+          <span>Copy link</span>
+        </button>
+      </div>
+      <p className="sl-well-toast-inline" role="status" aria-live="polite">
+        {toast}
+      </p>
+    </section>
+  )
+}
+
+/** 무GPU 일반 장면 단건 조회: 기존 /api/scenes/:id를 그대로 쓰되 AbortSignal·타임아웃 취소를 연결한다. */
+async function fetchSceneMeta(
+  id: string,
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): Promise<{ title?: string | null; creatorName?: string | null }> {
+  const ac = new AbortController()
+  const onAbort = () => ac.abort()
+  if (signal?.aborted) {
+    ac.abort()
+  } else {
+    signal?.addEventListener('abort', onAbort, { once: true })
+  }
+  const timer = setTimeout(() => ac.abort(), timeoutMs)
+  try {
+    const r = await fetch(`/api/scenes/${encodeURIComponent(id)}`, { signal: ac.signal })
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    return (await r.json()) as { title?: string | null; creatorName?: string | null }
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
+  }
 }
 
 async function copyHere(url: string, flash: (m: string) => void) {
