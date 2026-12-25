@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import Page from './page'
@@ -15,5 +17,18 @@ describe('/daily 꼬리말 정책 링크(#286)', () => {
   it('꼬리말은 <main> 안에 들어가지 않는다(본문 불변)', () => {
     expect(main).not.toContain('<footer')
     expect(main).not.toContain('href="/privacy"')
+  })
+})
+
+describe('/daily 하이드레이션 높이 예약(#496)', () => {
+  it('서버 HTML 로딩 분기는 sl-dr-load 클래스를 쓰고 아래 규칙 절(section.sl-dr)에는 붙지 않는다', () => {
+    expect(main).toContain('<div class="sl-dr sl-dr-load">')
+    expect(main).toContain('<section class="sl-dr"')
+    expect(main).not.toContain('<section class="sl-dr sl-dr-load"')
+  })
+  it('daily.css가 모바일·데스크톱(>=900px) 폭별 min-height를 예약한다', () => {
+    const css = readFileSync(resolve(__dirname, '../../ui-next/daily/daily.css'), 'utf8')
+    expect(css).toMatch(/\.sl-dr-load\s*\{[^}]*min-height:\s*max\(100dvh,/)
+    expect(css).toMatch(/@media\s*\(min-width:\s*900px\)\s*\{[\s\S]*?\.sl-dr-load\s*\{[^}]*min-height:\s*max\(100dvh,/)
   })
 })

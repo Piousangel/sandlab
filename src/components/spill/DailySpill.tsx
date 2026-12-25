@@ -44,7 +44,7 @@ export default function DailySpill({ children }: { children?: ReactNode }) {
   // 마운트 뒤에는 시작 화면(DailyStart)·플레이 화면(SpillHeader)이 h1을 하나씩 그리므로 이 h1은 사라진다(언제나 h1 1개).
   if (!today)
     return (
-      <div className="sl-dr">
+      <div className="sl-dr sl-dr-load">
         <h1>{DAILY_TITLE}</h1>
         <p>{DAILY_LEDE}</p>
         <p className="sl-dr-wait">Loading today&apos;s challenge…</p>
