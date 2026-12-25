@@ -7,6 +7,7 @@ import {
   type BlitzArenaMeta,
 } from '../lib/blitz/arenas'
 import { BlitzAudio } from '../lib/blitz/audio'
+import { getBiomePalette } from '../lib/blitz/biomes'
 import {
   BLITZ_H,
   BLITZ_W,
@@ -16,7 +17,7 @@ import {
   type PlacedDrop,
 } from '../lib/blitz/engine'
 import { TOOL_BY_ID, type TriggerToolId } from '../lib/blitz/materials'
-import { BlitzRenderer } from '../lib/blitz/renderer'
+import { BlitzRenderer, computeStageRect } from '../lib/blitz/renderer'
 import { loadProgress, recordArenaRun, saveProgress, type BlitzProgress } from '../lib/blitz/storage'
 import {
   decodeChallengeCode,
@@ -32,8 +33,146 @@ export interface BlitzAppProps {
   portalMode?: boolean
 }
 
-function renderStars(count: number): string {
-  return '★'.repeat(count) + '☆'.repeat(3 - count)
+function BrandEmblem() {
+  return (
+    <svg className="brand-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M13.5 2L5.5 13h5.2L9.5 22l9-11.5h-5.3L13.5 2z"
+        fill="url(#blitzBoltGrad)"
+        stroke="#2a1204"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <defs>
+        <linearGradient id="blitzBoltGrad" x1="5" y1="2" x2="18" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#fff3a8" />
+          <stop offset="55%" stopColor="#ffb82e" />
+          <stop offset="100%" stopColor="#ff5e1a" />
+        </linearGradient>
+      </defs>
+    </svg>
+  )
+}
+
+function StarSvg({ filled, size = 18 }: { filled: boolean; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={`star-svg ${filled ? 'filled' : 'empty'}`}
+    >
+      <path
+        d="M12 2.4l2.82 5.72 6.31.92-4.57 4.45 1.08 6.29L12 16.81 6.36 19.78l1.08-6.29L2.87 9.04l6.31-.92L12 2.4z"
+        fill={filled ? '#ffd84d' : 'rgba(255, 255, 255, 0.14)'}
+        stroke={filled ? '#fff6bd' : 'rgba(255, 255, 255, 0.36)'}
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function ToolIcon({ tool }: { tool: TriggerToolId }) {
+  switch (tool) {
+    case 'fire':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12.4 2.5c.4 3.4-2 5.4-2 8.1 0 1.4.9 2.4 2.1 2.4 1.5 0 2.5-1.5 2.5-3.4 2.3 1.7 3.8 4.2 3.8 6.9a6.8 6.8 0 1 1-13.6 0c0-4.4 3-7.6 7.2-14z"
+            fill="#ff8a24"
+            stroke="#ffe88a"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M12 13.5c1.5 1.2 2.4 2.4 2.4 3.9a2.4 2.4 0 1 1-4.8 0c0-1.5.9-2.7 2.4-3.9z"
+            fill="#fff5b8"
+          />
+        </svg>
+      )
+    case 'bomb':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="11" cy="14" r="6.8" fill="#2a2433" stroke="#ff6b78" strokeWidth="1.7" />
+          <path d="M14.8 8.2l1.8-1.8M15.6 5.6c1.5-1.4 3.6-1.4 4.4-.2" stroke="#ffd866" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="20" cy="5.4" r="1.9" fill="#ffe680" />
+          <path d="M8.2 12.2a3.3 3.3 0 0 1 3-2.1" stroke="#ff9aa4" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      )
+    case 'acid':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M9.5 3.5h5M10.5 3.5v4.8L5.8 16.5A3 3 0 0 0 8.4 21h7.2a3 3 0 0 0 2.6-4.5l-4.7-8.2V3.5"
+            stroke="#cfff8c"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M7.5 15.2h9l1.2 2.1a1.7 1.7 0 0 1-1.5 2.5H7.8a1.7 1.7 0 0 1-1.5-2.5l1.2-2.1z"
+            fill="#8cff2e"
+          />
+          <circle cx="11" cy="17.5" r="1" fill="#ecffcf" />
+          <circle cx="14.2" cy="16.8" r="0.8" fill="#ecffcf" />
+        </svg>
+      )
+    case 'lava':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 3.2C8.6 8 5.5 11.4 5.5 15a6.5 6.5 0 1 0 13 0c0-3.6-3.1-7-6.5-11.8z"
+            fill="#ff5a14"
+            stroke="#ffd280"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M9.2 15.6c.4 1.6 1.8 2.6 3.5 2.3"
+            stroke="#fff3b0"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+      )
+    case 'water':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 3.2C8.8 7.8 6 11.2 6 14.8a6 6 0 1 0 12 0c0-3.6-2.8-7-6-11.6z"
+            fill="#3284f0"
+            stroke="#a8dcff"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path d="M9.2 15.4a2.8 2.8 0 0 0 2.8 2.4" stroke="#e0f4ff" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      )
+  }
+}
+
+function RestartIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"
+        stroke="#f5f7fb"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4.5 4.5V9H9"
+        stroke="#ffe066"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
 }
 
 function SoundIcon({ muted }: { muted: boolean }) {
@@ -41,23 +180,18 @@ function SoundIcon({ muted }: { muted: boolean }) {
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
         d="M11 5L6 9H3v6h3l5 4V5z"
-        stroke="#f3f5f8"
+        stroke="#f5f7fb"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path
-        d="M21 9l-6 6M15 9l6 6"
-        stroke="#ff6b6b"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
+      <path d="M21 9l-6 6M15 9l6 6" stroke="#ff6b6b" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   ) : (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
         d="M11 5L6 9H3v6h3l5 4V5z"
-        stroke="#f3f5f8"
+        stroke="#f5f7fb"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -68,6 +202,28 @@ function SoundIcon({ muted }: { muted: boolean }) {
         strokeWidth="2"
         strokeLinecap="round"
       />
+    </svg>
+  )
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M6 9l6 6 6-6"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function CloseIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18" stroke="#f5f7fb" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   )
 }
@@ -86,6 +242,8 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
   const [drops, setDrops] = useState<PlacedDrop[]>([])
   const [stats, setStats] = useState<BlitzStats | null>(null)
   const [displayScore, setDisplayScore] = useState(0)
+  const [liveStars, setLiveStars] = useState<0 | 1 | 2 | 3>(0)
+  const [poppedStar, setPoppedStar] = useState<number>(0)
   const [isNewBest, setIsNewBest] = useState(false)
   const [replayTargetScore, setReplayTargetScore] = useState<number | null>(null)
   const [isReplayRun, setIsReplayRun] = useState(false)
@@ -105,6 +263,7 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
   const progressRef = useRef<BlitzProgress>(progress)
   const reducedMotionRef = useRef(false)
   const recordedRunRef = useRef(false)
+  const liveStarsRef = useRef<0 | 1 | 2 | 3>(0)
 
   phaseRef.current = phase
   dropsRef.current = drops
@@ -129,6 +288,28 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
     return () => mq.removeEventListener?.('change', onChange)
   }, [])
 
+  // Keep full-bleed canvas crisp at native DPR across desktop & mobile resize
+  useEffect(() => {
+    const syncSize = () => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const w = Math.max(320, Math.round(window.innerWidth * dpr))
+      const h = Math.max(240, Math.round(window.innerHeight * dpr))
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w
+        canvas.height = h
+      }
+    }
+    syncSize()
+    window.addEventListener('resize', syncSize)
+    window.addEventListener('orientationchange', syncSize)
+    return () => {
+      window.removeEventListener('resize', syncSize)
+      window.removeEventListener('orientationchange', syncSize)
+    }
+  }, [])
+
   const loadArena = useCallback(
     (
       nextArena: BlitzArenaMeta,
@@ -137,11 +318,15 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
       if (!engineRef.current) engineRef.current = new BlitzEngine()
       const grid = buildArenaGrid(nextArena)
       engineRef.current.resetFromGrid(grid, nextArena.seed)
+      rendererRef.current?.resetVfx()
 
       setArena(nextArena)
       setSelectedTool(nextArena.tools[0])
       setShareMsg(null)
       setIsNewBest(false)
+      setLiveStars(0)
+      setPoppedStar(0)
+      liveStarsRef.current = 0
       recordedRunRef.current = false
 
       const allowedTools = new Set<TriggerToolId>(nextArena.tools)
@@ -192,8 +377,11 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
     const activeDrops = customDrops ?? dropsRef.current
     if (!engine || activeDrops.length === 0 || phaseRef.current !== 'plan') return
     recordedRunRef.current = false
+    liveStarsRef.current = 0
+    setLiveStars(0)
+    setPoppedStar(0)
     engine.applyDrops(activeDrops)
-    audioRef.current?.playBoom(1.1)
+    audioRef.current?.playBoom(1.15)
     setPhase('running')
     setStats(engine.getStats())
   }, [])
@@ -233,7 +421,7 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [instantRetry, startIgnite])
 
-  // Main 60Hz simulation & render loop
+  // Main 60Hz simulation & full-bleed render loop
   useEffect(() => {
     let rafId = 0
     let lastTime = performance.now()
@@ -257,7 +445,7 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
           stepped = true
 
           const ev = engine.stepEvents
-          if (ev.explosions > 0) audioRef.current?.playBoom(1 + Math.min(0.4, ev.explosions * 0.1))
+          if (ev.explosions > 0) audioRef.current?.playBoom(1 + Math.min(0.45, ev.explosions * 0.1))
           if (ev.ignitions > 0) audioRef.current?.playIgnite()
           if (ev.acidHiss > 0) audioRef.current?.playAcidHiss()
           if (ev.comboUp > 1) audioRef.current?.playCombo(ev.comboUp)
@@ -268,9 +456,21 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
           setStats(nextStats)
           setDisplayScore((prev) =>
             prev < nextStats.score
-              ? Math.min(nextStats.score, prev + Math.max(120, Math.ceil((nextStats.score - prev) * 0.35)))
+              ? Math.min(nextStats.score, prev + Math.max(180, Math.ceil((nextStats.score - prev) * 0.38)))
               : nextStats.score,
           )
+
+          // Live 1★ / 2★ / 3★ star-threshold pop & golden spark celebration
+          const curStars = computeStars(nextStats.score, arenaRef.current.stars)
+          if (curStars > liveStarsRef.current) {
+            for (let s = (liveStarsRef.current + 1) as 1 | 2 | 3; s <= curStars; s = (s + 1) as 1 | 2 | 3) {
+              audioRef.current?.playStar(s)
+              renderer?.triggerStarUnlock(s, reducedMotionRef.current)
+            }
+            liveStarsRef.current = curStars
+            setLiveStars(curStars)
+            setPoppedStar(curStars)
+          }
 
           if (nextStats.finished && !recordedRunRef.current) {
             recordedRunRef.current = true
@@ -298,10 +498,20 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
       if (engine && renderer && canvas) {
         renderer.render(canvas, engine, {
           phase: phaseRef.current,
+          biome: arenaRef.current.biome,
+          sweetSpot: arenaRef.current.sweetSpot,
+          showSweetSpot:
+            phaseRef.current === 'plan' &&
+            dropsRef.current.length < arenaRef.current.dropBudget &&
+            !dropsRef.current.some(
+              (d) =>
+                Math.hypot(d.x - arenaRef.current.sweetSpot.x, d.y - arenaRef.current.sweetSpot.y) < 28,
+            ),
           drops: dropsRef.current,
           hover: phaseRef.current === 'plan' ? hoverRef.current : null,
           reducedMotion: reducedMotionRef.current,
           nowMs: now,
+          dtScale: dt / STEP_MS,
         })
       }
 
@@ -313,17 +523,26 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
   }, [isReplayRun])
 
   const toGridCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = Math.max(4, Math.min(BLITZ_W - 5, ((e.clientX - rect.left) / rect.width) * BLITZ_W))
-    const y = Math.max(4, Math.min(BLITZ_H - 5, ((e.clientY - rect.top) / rect.height) * BLITZ_H))
-    return { x: Math.round(x), y: Math.round(y) }
+    const canvas = e.currentTarget
+    const rect = canvas.getBoundingClientRect()
+    const scaleX = canvas.width / Math.max(1, rect.width)
+    const scaleY = canvas.height / Math.max(1, rect.height)
+    const px = (e.clientX - rect.left) * scaleX
+    const py = (e.clientY - rect.top) * scaleY
+    const stage = computeStageRect(canvas.width, canvas.height)
+    const gx = ((px - stage.x) / Math.max(1, stage.w)) * BLITZ_W
+    const gy = ((py - stage.y) / Math.max(1, stage.h)) * BLITZ_H
+    return {
+      x: Math.round(Math.max(4, Math.min(BLITZ_W - 5, gx))),
+      y: Math.round(Math.max(4, Math.min(BLITZ_H - 5, gy))),
+    }
   }
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (phase !== 'plan') return
     const { x, y } = toGridCoords(e)
     // Right-click or tapping directly on an existing drop removes it
-    const existingIdx = drops.findIndex((d) => Math.hypot(d.x - x, d.y - y) <= 12)
+    const existingIdx = drops.findIndex((d) => Math.hypot(d.x - x, d.y - y) <= 13)
     if (e.button === 2 || existingIdx >= 0) {
       if (existingIdx >= 0) {
         setDrops((prev) => prev.filter((_, i) => i !== existingIdx))
@@ -397,80 +616,137 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
   const timeLeft = stats?.timeLeftSec ?? 15
   const combo = stats?.combo ?? 1
   const destructionPct = stats?.destructionPct ?? 0
-  const starsEarned = computeStars(stats?.score ?? 0, arena.stars)
+  const liveScore = stats?.score ?? 0
+  const starsEarned = computeStars(liveScore, arena.stars)
+  const maxStarScore = arena.stars[2]
+  const starProgressPct = Math.min(100, (liveScore / Math.max(1, maxStarScore)) * 100)
+  const star1Pct = Math.round((arena.stars[0] / maxStarScore) * 100)
+  const star2Pct = Math.round((arena.stars[1] / maxStarScore) * 100)
   const record = progress.records[arena.id]
+  const biomePalette = getBiomePalette(arena.biome)
+  const comboTier = combo >= 8 ? 'inferno' : combo >= 4 ? 'hot' : combo >= 2 ? 'warm' : 'idle'
 
   return (
-    <div className="blitz-shell" data-phase={phase} data-arena={arena.id}>
-      {/* ── Top HUD ── */}
-      <header className="blitz-hud">
-        <div className="hud-left">
-          <div className="hud-brand">
-            <span className="hud-badge">BLITZ</span>
-            <span className="hud-brand-text">15S CHAIN LAB</span>
+    <div
+      className="blitz-shell"
+      data-phase={phase}
+      data-arena={arena.id}
+      data-biome={arena.biome}
+      style={{ '--biome-accent': biomePalette.accent } as React.CSSProperties}
+    >
+      {/* ── 100% Full-Bleed Atmospheric Gameplay Canvas ── */}
+      <canvas
+        ref={canvasRef}
+        className={`blitz-canvas ${phase === 'running' ? 'running' : ''}`}
+        data-testid="blitz-canvas"
+        onPointerDown={handleCanvasPointerDown}
+        onPointerMove={handleCanvasPointerMove}
+        onPointerLeave={() => {
+          hoverRef.current = null
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+      />
+
+      {/* ── Floating Translucent Glass Arcade Top HUD ── */}
+      <header className="arcade-hud-top">
+        <div className="hud-cluster hud-left">
+          <div className="brand-emblem">
+            <BrandEmblem />
+            <span className="brand-wordmark">
+              <span className="brand-sand">SANDLAB</span>
+              <span className="brand-blitz">BLITZ</span>
+            </span>
           </div>
+
           <button
             type="button"
-            className="arena-btn"
+            className="arena-pill"
             onClick={() => setPickerOpen(true)}
             aria-label="Choose Arena"
             data-testid="arena-picker-btn"
           >
-            <span>{arena.isDaily ? '★ Daily' : `#${arena.index}`}</span>
-            <span>{arena.title}</span>
-            <span aria-hidden="true">▾</span>
+            <span className="arena-biome-dot" />
+            <span className="arena-num">{arena.isDaily ? 'DAILY' : `#${arena.index}`}</span>
+            <span className="arena-name">{arena.title}</span>
+            <ChevronDownIcon />
           </button>
         </div>
 
-        <div className="hud-center">
-          <div className="hud-stats">
-            <div className={`stat-pill stat-timer ${phase === 'running' && timeLeft <= 3 ? 'urgent' : ''}`}>
-              <span className="stat-label">Time</span>
-              <span className="stat-value" data-testid="hud-timer">
-                {timeLeft.toFixed(1)}s
-              </span>
-            </div>
-            <div className="stat-pill">
-              <span className="stat-label">Score</span>
-              <span className="stat-value" data-testid="hud-score">
+        <div className="hud-cluster hud-center">
+          {/* Neon Gold Score + Live 3★ Star Gauge */}
+          <div className="score-gauge-pill" data-testid="star-progress">
+            <div className="score-row">
+              <span className="score-val" data-testid="hud-score">
                 {displayScore.toLocaleString()}
               </span>
-            </div>
-            <div className="stat-pill stat-combo">
-              <span className="stat-label">Combo</span>
-              <span className="stat-value" data-testid="hud-combo">
-                ×{combo}
-              </span>
-              <div className="combo-bar">
-                <div
-                  className="combo-bar-fill"
-                  style={{ width: `${Math.round((stats?.comboEnergy ?? 0) * 100)}%` }}
-                />
-              </div>
-            </div>
-            <div className="stat-pill">
-              <span className="stat-label">Clear</span>
-              <span className="stat-value" data-testid="hud-pct">
+              <span className="clear-chip" data-testid="hud-pct">
                 {destructionPct}%
               </span>
+            </div>
+            <div className="star-bar-wrap">
+              <div className="star-bar-track">
+                <div className="star-bar-fill" style={{ width: `${starProgressPct.toFixed(1)}%` }} />
+              </div>
+              <span
+                className={`star-marker ${liveStars >= 1 ? 'earned' : ''} ${poppedStar === 1 ? 'pop' : ''}`}
+                style={{ left: `${star1Pct}%` }}
+                data-testid="star-marker-1"
+              >
+                <StarSvg filled={liveStars >= 1} size={15} />
+              </span>
+              <span
+                className={`star-marker ${liveStars >= 2 ? 'earned' : ''} ${poppedStar === 2 ? 'pop' : ''}`}
+                style={{ left: `${star2Pct}%` }}
+                data-testid="star-marker-2"
+              >
+                <StarSvg filled={liveStars >= 2} size={15} />
+              </span>
+              <span
+                className={`star-marker star-marker-end ${liveStars >= 3 ? 'earned' : ''} ${poppedStar === 3 ? 'pop' : ''}`}
+                style={{ left: '100%' }}
+                data-testid="star-marker-3"
+              >
+                <StarSvg filled={liveStars >= 3} size={16} />
+              </span>
+            </div>
+          </div>
+
+          {/* 15.0s Countdown Pill */}
+          <div className={`timer-pill ${phase === 'running' && timeLeft <= 3 ? 'urgent' : ''}`}>
+            <span className="timer-val" data-testid="hud-timer">
+              {timeLeft.toFixed(1)}s
+            </span>
+          </div>
+
+          {/* Blazing Combo Pill */}
+          <div className={`combo-pill tier-${comboTier}`}>
+            <span className="combo-val" data-testid="hud-combo">
+              ×{combo}
+            </span>
+            <div className="combo-meter">
+              <div
+                className="combo-meter-fill"
+                style={{ width: `${Math.round((stats?.comboEnergy ?? 0) * 100)}%` }}
+              />
             </div>
           </div>
         </div>
 
-        <div className="hud-right">
+        <div className="hud-cluster hud-right">
           <button
             type="button"
-            className="icon-btn"
+            className="circle-btn"
             onClick={instantRetry}
             title="Instant Restart (R)"
             aria-label="Restart Arena"
             data-testid="restart-btn"
           >
-            ↻ R
+            <RestartIcon />
+            <span className="key-cap">R</span>
           </button>
           <button
             type="button"
-            className="icon-btn"
+            className="circle-btn"
             onClick={toggleMute}
             aria-label={progress.muted ? 'Unmute Sound' : 'Mute Sound'}
             data-testid="mute-btn"
@@ -480,161 +756,163 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
         </div>
       </header>
 
-      {/* ── Main 16:9 Canvas Stage ── */}
-      <main className="blitz-stage">
-        <div className="stage-frame">
-          <canvas
-            ref={canvasRef}
-            width={BLITZ_W * 2}
-            height={BLITZ_H * 2}
-            className={`blitz-canvas ${phase === 'running' ? 'running' : ''}`}
-            data-testid="blitz-canvas"
-            onPointerDown={handleCanvasPointerDown}
-            onPointerMove={handleCanvasPointerMove}
-            onPointerLeave={() => {
-              hoverRef.current = null
-            }}
-            onContextMenu={(e) => e.preventDefault()}
-          />
-
-          {/* Top floating guidance or Replay Beat-This-Score bar */}
-          {isReplayRun ? (
-            <div className="stage-banner" data-testid="replay-banner">
-              <span>
-                Replay{replayTargetScore ? ` · Target ${replayTargetScore.toLocaleString()}` : ''}
-              </span>
-              <button
-                type="button"
-                className="stage-banner-btn"
-                onClick={remixReplay}
-                data-testid="remix-btn"
-              >
-                Beat This Score (Remix)
-              </button>
-            </div>
-          ) : phase === 'plan' && replayTargetScore ? (
-            <div className="stage-banner" data-testid="target-banner">
-              <span>Beat Target: {replayTargetScore.toLocaleString()}</span>
-            </div>
-          ) : phase === 'plan' && drops.length === 0 ? (
-            <div className="stage-banner" data-testid="hint-banner">
-              <span>{arena.hint}</span>
-            </div>
-          ) : null}
-        </div>
-      </main>
-
-      {/* ── Bottom Trigger Tool Dock ── */}
-      <footer className="blitz-dock">
-        <div className="dock-tools" role="toolbar" aria-label="Trigger tools">
-          {arena.tools.map((toolId, idx) => {
-            const t = TOOL_BY_ID[toolId]
-            return (
-              <button
-                key={t.id}
-                type="button"
-                className={`tool-btn ${selectedTool === t.id ? 'active' : ''}`}
-                style={{ '--tool-color': t.color } as React.CSSProperties}
-                onClick={() => setSelectedTool(t.id)}
-                disabled={phase !== 'plan'}
-                data-testid={`tool-${t.id}`}
-              >
-                <span className="tool-dot" />
-                <span>
-                  {idx + 1}. {t.shortLabel}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="dock-actions">
-          <span className="drops-counter" data-testid="drops-counter">
-            Drops: {drops.length}/{arena.dropBudget}
+      {/* ── Sleek Challenge / Replay Floating Banner (only shown for replay/target runs, zero text wall!) ── */}
+      {isReplayRun ? (
+        <div className="floating-banner" data-testid="replay-banner">
+          <span>
+            Replay{replayTargetScore ? ` · Target ${replayTargetScore.toLocaleString()}` : ''}
           </span>
           <button
             type="button"
-            className={`toggle-chip ${progress.instantDrop ? 'on' : ''}`}
-            onClick={toggleInstantDrop}
-            title="Auto-ignite as soon as final drop is placed"
+            className="banner-cta"
+            onClick={remixReplay}
+            data-testid="remix-btn"
           >
-            Instant: {progress.instantDrop ? 'ON' : 'OFF'}
+            Beat This Score
           </button>
-          <button
-            type="button"
-            className="ignite-btn"
-            disabled={phase !== 'plan' || drops.length === 0}
-            onClick={() => startIgnite()}
-            data-testid="ignite-btn"
-          >
-            IGNITE!
-          </button>
+        </div>
+      ) : phase === 'plan' && replayTargetScore ? (
+        <div className="floating-banner" data-testid="target-banner">
+          <span>Target: {replayTargetScore.toLocaleString()}</span>
+        </div>
+      ) : null}
+
+      {/* ── Bottom Floating Elemental Trigger Dock ── */}
+      <footer className="arcade-dock-wrap">
+        <div className="arcade-dock">
+          <div className="dock-tools" role="toolbar" aria-label="Trigger tools">
+            {arena.tools.map((toolId, idx) => {
+              const t = TOOL_BY_ID[toolId]
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`trigger-card ${selectedTool === t.id ? 'active' : ''}`}
+                  style={
+                    {
+                      '--tool-color': t.color,
+                      '--tool-accent': t.accent,
+                    } as React.CSSProperties
+                  }
+                  onClick={() => setSelectedTool(t.id)}
+                  disabled={phase !== 'plan'}
+                  data-testid={`tool-${t.id}`}
+                >
+                  <span className="trigger-key">{idx + 1}</span>
+                  <span className="trigger-icon">
+                    <ToolIcon tool={t.id} />
+                  </span>
+                  <span className="trigger-label">{t.shortLabel}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="dock-divider" aria-hidden="true" />
+
+          <div className="dock-controls">
+            <div className="drops-pips" data-testid="drops-counter" aria-label={`Drops ${drops.length} of ${arena.dropBudget}`}>
+              <div className="pip-row">
+                {Array.from({ length: arena.dropBudget }, (_, i) => {
+                  const placed = i < drops.length
+                  return <span key={i} className={`drop-pip ${placed ? 'used' : 'ready'}`} />
+                })}
+              </div>
+              <span className="pip-text">
+                {drops.length}/{arena.dropBudget}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className={`instant-chip ${progress.instantDrop ? 'on' : ''}`}
+              onClick={toggleInstantDrop}
+              title="Auto-ignite as soon as final drop is placed"
+            >
+              Auto: {progress.instantDrop ? 'ON' : 'OFF'}
+            </button>
+
+            <button
+              type="button"
+              className={`ignite-cta ${phase === 'plan' && drops.length > 0 ? 'armed' : ''}`}
+              disabled={phase !== 'plan' || drops.length === 0}
+              onClick={() => startIgnite()}
+              data-testid="ignite-btn"
+            >
+              IGNITE!
+            </button>
+          </div>
         </div>
       </footer>
 
-      {/* ── Viewport-Level Result Overlay (outside .stage-frame so mobile portrait never clips) ── */}
+      {/* ── Viewport-Level Arcade Victory / Result Modal ── */}
       {phase === 'finished' && stats && (
         <div className="overlay-backdrop" data-testid="result-overlay">
-          <div className="result-card" data-testid="result-card">
-            <div className="result-header">
-              <div>
-                <h2 className="result-title">{arena.title}</h2>
-                <div style={{ fontSize: 12, color: '#98a4b8', marginTop: 2 }}>
-                  {isReplayRun
-                    ? 'Challenge Replay Finished'
-                    : replayTargetScore && stats.score > replayTargetScore
-                      ? `TARGET BEATEN! (${replayTargetScore.toLocaleString()})`
-                      : isNewBest
-                        ? 'NEW PERSONAL BEST!'
-                        : record
-                          ? `Best: ${record.bestScore.toLocaleString()}`
-                          : '15s Chain Complete'}
-                </div>
-              </div>
-              <div className="result-stars" aria-label={`${starsEarned} of 3 stars`}>
-                {renderStars(starsEarned)}
-              </div>
+          <div className={`result-card stars-${starsEarned}`} data-testid="result-card">
+            <div className="result-ribbon">
+              {starsEarned === 3
+                ? '3-STAR DOMINION!'
+                : isReplayRun
+                  ? 'REPLAY COMPLETE'
+                  : replayTargetScore && stats.score > replayTargetScore
+                    ? 'TARGET SMASHED!'
+                    : isNewBest
+                      ? 'NEW PERSONAL BEST!'
+                      : '15S CHAIN COMPLETE'}
             </div>
 
+            <div className="result-stars-hero" aria-label={`${starsEarned} of 3 stars`}>
+              {[1, 2, 3].map((idx) => (
+                <span key={idx} className={`hero-star ${starsEarned >= idx ? 'lit' : 'dim'} delay-${idx}`}>
+                  <StarSvg filled={starsEarned >= idx} size={42} />
+                </span>
+              ))}
+            </div>
+
+            <h2 className="result-title">{arena.title}</h2>
+            <p className="result-sub">
+              {record && !isNewBest
+                ? `Best Record: ${record.bestScore.toLocaleString()}`
+                : `${stats.explosions} Chain Detonations`}
+            </p>
+
             <div className="result-grid">
-              <div className="result-metric">
+              <div className="result-metric highlight">
                 <div className="result-metric-label">Score</div>
-                <div className="result-metric-val" data-testid="result-score">
+                <div className="result-metric-val gold" data-testid="result-score">
                   {stats.score.toLocaleString()}
                 </div>
               </div>
               <div className="result-metric">
-                <div className="result-metric-label">Destroyed</div>
+                <div className="result-metric-label">Cleared</div>
                 <div className="result-metric-val">{stats.destructionPct}%</div>
               </div>
               <div className="result-metric">
-                <div className="result-metric-label">Max Combo</div>
-                <div className="result-metric-val" style={{ color: '#ffe066' }}>
-                  ×{stats.maxCombo}
-                </div>
+                <div className="result-metric-label">Max Chain</div>
+                <div className="result-metric-val ember">×{stats.maxCombo}</div>
               </div>
             </div>
 
             <div className="result-actions">
               <button
                 type="button"
-                className="btn-primary"
-                onClick={isReplayRun ? remixReplay : instantRetry}
-                data-testid="result-retry-btn"
+                className="btn-arcade-primary"
+                onClick={isReplayRun ? remixReplay : goNextArena}
+                data-testid={isReplayRun ? 'result-retry-btn' : 'result-next-btn'}
               >
-                {isReplayRun ? 'Beat This Score (Remix)' : 'Retry (R)'}
+                {isReplayRun ? 'Beat This Score' : 'Next Arena'}
               </button>
               <button
                 type="button"
-                className="btn-secondary"
-                onClick={goNextArena}
-                data-testid="result-next-btn"
+                className="btn-arcade-secondary"
+                onClick={instantRetry}
+                data-testid={isReplayRun ? 'result-next-btn' : 'result-retry-btn'}
               >
-                Next Arena →
+                Retry (R)
               </button>
               <button
                 type="button"
-                className="btn-secondary"
+                className="btn-arcade-secondary"
                 onClick={() =>
                   loadArena(arena, {
                     autoReplayDrops: drops,
@@ -643,15 +921,15 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
                 }
                 data-testid="result-replay-btn"
               >
-                ▶ Replay
+                Watch Replay
               </button>
               <button
                 type="button"
-                className="btn-secondary"
+                className="btn-arcade-secondary"
                 onClick={handleCopyShare}
                 data-testid="result-share-btn"
               >
-                {portalMode ? 'Copy Challenge Code' : 'Copy Replay Link'}
+                {portalMode ? 'Challenge Code' : 'Copy Link'}
               </button>
             </div>
 
@@ -664,14 +942,19 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
         </div>
       )}
 
-      {/* ── Viewport-Level Arena Picker & Challenge Code Loader ── */}
+      {/* ── Viewport-Level Arena Selector & Challenge Code Loader ── */}
       {pickerOpen && (
         <div className="overlay-backdrop" onClick={() => setPickerOpen(false)}>
           <div className="picker-card" onClick={(e) => e.stopPropagation()} data-testid="arena-picker">
-            <div className="result-header">
-              <h2 className="result-title">Select Blitz Arena</h2>
-              <button type="button" className="icon-btn" onClick={() => setPickerOpen(false)} aria-label="Close Arena Picker">
-                ✕
+            <div className="picker-header">
+              <h2 className="picker-title">Select Arena</h2>
+              <button
+                type="button"
+                className="circle-btn"
+                onClick={() => setPickerOpen(false)}
+                aria-label="Close Arena Picker"
+              >
+                <CloseIcon />
               </button>
             </div>
 
@@ -684,39 +967,44 @@ export default function BlitzApp({ portalMode = true }: BlitzAppProps) {
                 placeholder="Paste Challenge Code (BLITZ:...)"
                 aria-label="Challenge Code"
               />
-              <button type="button" className="btn-primary" onClick={handleLoadCode}>
+              <button type="button" className="btn-arcade-primary compact" onClick={handleLoadCode}>
                 Load
               </button>
             </div>
-            {codeError && (
-              <div style={{ color: '#ff6b6b', fontSize: 12, marginTop: 6 }}>{codeError}</div>
-            )}
+            {codeError && <div className="code-error">{codeError}</div>}
 
             <div className="picker-list">
               {allArenas.map((a) => {
                 const rec = progress.records[a.id]
+                const pal = getBiomePalette(a.biome)
                 return (
                   <button
                     key={a.id}
                     type="button"
                     className={`picker-item ${a.id === arena.id ? 'current' : ''}`}
+                    style={{ '--item-accent': pal.accent } as React.CSSProperties}
                     onClick={() => {
                       setPickerOpen(false)
                       loadArena(a)
                     }}
                   >
-                    <div>
-                      <div className="picker-item-title">
-                        {a.isDaily ? '★ ' : `${a.index}. `}
-                        {a.title}
+                    <div className="picker-item-left">
+                      <span className="picker-biome-bar" />
+                      <div>
+                        <div className="picker-item-title">
+                          {a.isDaily ? 'DAILY · ' : `#${a.index} `}
+                          {a.title}
+                        </div>
+                        <div className="picker-item-sub">{a.tagline}</div>
                       </div>
-                      <div className="picker-item-sub">{a.tagline}</div>
                     </div>
-                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <div style={{ color: '#ffe066', fontSize: 13 }}>
-                        {renderStars(rec?.stars ?? 0)}
+                    <div className="picker-item-right">
+                      <div className="picker-stars">
+                        {[1, 2, 3].map((s) => (
+                          <StarSvg key={s} filled={(rec?.stars ?? 0) >= s} size={14} />
+                        ))}
                       </div>
-                      <div style={{ fontSize: 11, color: '#98a4b8' }}>
+                      <div className="picker-score">
                         {rec ? rec.bestScore.toLocaleString() : `${a.dropBudget} drops`}
                       </div>
                     </div>

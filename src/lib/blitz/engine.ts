@@ -54,6 +54,36 @@ export interface ScorePopup {
   maxAge: number
 }
 
+export type BlitzVfxEvent =
+  | {
+      kind: 'blast'
+      x: number
+      y: number
+      r: number
+      fromPlayer: boolean
+      combo: number
+      scoreDelta: number
+    }
+  | {
+      kind: 'debris'
+      x: number
+      y: number
+      matId: number
+    }
+  | {
+      kind: 'drop'
+      x: number
+      y: number
+      r: number
+      color: string
+    }
+  | {
+      kind: 'combo'
+      x: number
+      y: number
+      combo: number
+    }
+
 export interface BlitzStats {
   tick: number
   timeLeftSec: number
@@ -123,6 +153,11 @@ export class BlitzEngine {
 
   bursts: VisualBurst[] = []
   popups: ScorePopup[] = []
+  /** Purely observational visual events consumed by the VFX layer (never affects physics). */
+  vfxEvents: BlitzVfxEvent[] = []
+  private lastActionX = BLITZ_W >> 1
+  private lastActionY = BLITZ_H >> 1
+  private debrisSampleCounter = 0
 
   /** Pending blasts queued during reaction pass to avoid mutating mid-scan. */
   private pendingBlasts: Array<{ x: number; y: number; r: number; key: number }> = []
@@ -160,6 +195,10 @@ export class BlitzEngine {
     this.finished = false
     this.bursts = []
     this.popups = []
+    this.vfxEvents = []
+    this.lastActionX = BLITZ_W >> 1
+    this.lastActionY = BLITZ_H >> 1
+    this.debrisSampleCounter = 0
     this.pendingBlasts = []
     this.queuedBlastKeys.clear()
     this.stepEvents = { explosions: 0, ignitions: 0, acidHiss: 0, comboUp: 0 }
@@ -200,18 +239,22 @@ export class BlitzEngine {
       } else if (d.tool === 'fire') {
         this.paintCircle(cx, cy, tool.radius, BM.fire, true)
         this.bursts.push({ x: cx, y: cy, radius: tool.radius * 1.4, color: tool.color, age: 0, maxAge: 18 })
+        this.pushVfx({ kind: 'drop', x: cx, y: cy, r: tool.radius, color: tool.color })
         this.stepEvents.ignitions++
       } else if (d.tool === 'acid') {
         this.paintCircle(cx, cy, tool.radius, BM.acid, false)
         this.bursts.push({ x: cx, y: cy, radius: tool.radius * 1.3, color: tool.color, age: 0, maxAge: 16 })
+        this.pushVfx({ kind: 'drop', x: cx, y: cy, r: tool.radius, color: tool.color })
         this.stepEvents.acidHiss++
       } else if (d.tool === 'lava') {
         this.paintCircle(cx, cy, tool.radius, BM.lava, false)
         this.bursts.push({ x: cx, y: cy, radius: tool.radius * 1.3, color: tool.color, age: 0, maxAge: 16 })
+        this.pushVfx({ kind: 'drop', x: cx, y: cy, r: tool.radius, color: tool.color })
         this.stepEvents.ignitions++
       } else if (d.tool === 'water') {
         this.paintCircle(cx, cy, tool.radius, BM.water, false)
         this.bursts.push({ x: cx, y: cy, radius: tool.radius * 1.3, color: tool.color, age: 0, maxAge: 16 })
+        this.pushVfx({ kind: 'drop', x: cx, y: cy, r: tool.radius, color: tool.color })
       }
     }
   }
@@ -248,11 +291,40 @@ export class BlitzEngine {
     }
   }
 
+  private pushVfx(ev: BlitzVfxEvent): void {
+    if (this.vfxEvents.length < 72) this.vfxEvents.push(ev)
+  }
+
+  /** Drain queued visual events for the decoupled VFX renderer. */
+  drainVfxEvents(): BlitzVfxEvent[] {
+    if (this.vfxEvents.length === 0) return []
+    const out = this.vfxEvents
+    this.vfxEvents = []
+    return out
+  }
+
   private setCell(idx: number, m: number): void {
     const prev = this.mat[idx]
     if (prev !== m && this.targetMask[idx] === 1 && !DESTRUCTIBLE[m]) {
       this.targetMask[idx] = 2 // marked destroyed
       this.destroyedTargets++
+      const cx = idx % BLITZ_W
+      const cy = (idx / BLITZ_W) | 0
+      this.lastActionX = cx
+      this.lastActionY = cy
+      this.debrisSampleCounter++
+      if (
+        (this.debrisSampleCounter & 31) === 0 &&
+        (prev === BM.wood ||
+          prev === BM.plank ||
+          prev === BM.crate ||
+          prev === BM.stone ||
+          prev === BM.metal ||
+          prev === BM.ice ||
+          prev === BM.plant)
+      ) {
+        this.pushVfx({ kind: 'debris', x: cx, y: cy, matId: prev })
+      }
       this.awardPoints(MAT_POINTS[prev] || 2)
     }
     this.mat[idx] = m
@@ -266,6 +338,12 @@ export class BlitzEngine {
       this.combo = nextCombo
       if (this.combo > this.maxCombo) this.maxCombo = this.combo
       this.stepEvents.comboUp = this.combo
+      this.pushVfx({
+        kind: 'combo',
+        x: this.lastActionX,
+        y: this.lastActionY,
+        combo: this.combo,
+      })
       if (this.hitstopCooldown === 0) {
         this.hitstopFrames = Math.max(this.hitstopFrames, 2)
         this.hitstopCooldown = 28
@@ -275,6 +353,7 @@ export class BlitzEngine {
   }
 
   private detonate(cx: number, cy: number, radius: number, fromPlayer = false): void {
+    const scoreBefore = this.score
     const r2 = radius * radius
     const y0 = Math.max(1, cy - radius)
     const y1 = Math.min(BLITZ_H - 2, cy + radius)
@@ -311,11 +390,20 @@ export class BlitzEngine {
 
     this.explosions++
     this.stepEvents.explosions++
-    this.shake = Math.min(1, this.shake + (fromPlayer ? 0.55 : 0.35))
+    this.shake = Math.min(1, this.shake + (fromPlayer ? 0.62 : 0.38))
     if (fromPlayer || this.hitstopCooldown === 0) {
       this.hitstopFrames = Math.max(this.hitstopFrames, fromPlayer ? 2 : 1)
       this.hitstopCooldown = 25
     }
+    this.pushVfx({
+      kind: 'blast',
+      x: cx,
+      y: cy,
+      r: radius,
+      fromPlayer,
+      combo: this.combo,
+      scoreDelta: Math.round(this.score - scoreBefore),
+    })
     if (this.bursts.length < 28) {
       this.bursts.push({
         x: cx,

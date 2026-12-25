@@ -9,6 +9,7 @@
  *     (acid never reacts with wall or sand; burning/blasting the plank releases the acid).
  *   - Lava vats: BM.stone shell (lava never reacts with stone; acid or bomb breaches the floor).
  */
+import type { BiomeId } from './biomes'
 import { BLITZ_H, BLITZ_N, BLITZ_W } from './engine'
 import { BM, type BlitzMatId, type TriggerToolId } from './materials'
 import { createPrng, fnv1a32, todayDateKey } from './rng'
@@ -19,6 +20,8 @@ export interface BlitzArenaMeta {
   title: string
   tagline: string
   hint: string
+  biome: BiomeId
+  sweetSpot: { x: number; y: number }
   seed: number
   dropBudget: number
   tools: readonly TriggerToolId[]
@@ -126,6 +129,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     title: 'Powder Keep',
     tagline: 'Twin black-powder vaults linked by red fuse lines.',
     hint: 'Spark the central fuse or upper oil vat for a full fortress collapse.',
+    biome: 'sunset-keep',
+    sweetSpot: { x: 160, y: 122 },
     seed: 101,
     dropBudget: 2,
     tools: ['fire', 'bomb'],
@@ -157,6 +162,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     title: 'Timber Dam',
     tagline: 'Oil reservoir perched above a wooden powder mill.',
     hint: 'Ignite the wooden dam gate or blast the upper oil reservoir.',
+    biome: 'canyon-dusk',
+    sweetSpot: { x: 132, y: 68 },
     seed: 202,
     dropBudget: 2,
     tools: ['fire', 'acid', 'bomb'],
@@ -185,6 +192,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     title: 'Chem Works',
     tagline: 'Sealed acid vats suspended over metal girders and powder vaults.',
     hint: 'Burn or blast the plank valves under the acid vats to flood the factory.',
+    biome: 'acid-dome',
+    sweetSpot: { x: 160, y: 60 },
     seed: 303,
     dropBudget: 2,
     tools: ['fire', 'bomb', 'acid'],
@@ -214,6 +223,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     title: 'Oil Foundry',
     tagline: 'Cascading oil cauldrons suspended above a lava pit.',
     hint: 'Crack the cauldron bottoms or drop lava from the roof.',
+    biome: 'volcano-forge',
+    sweetSpot: { x: 160, y: 68 },
     seed: 404,
     dropBudget: 2,
     tools: ['fire', 'lava', 'bomb'],
@@ -243,6 +254,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     title: 'Frost Citadel',
     tagline: 'Glacial fortress beneath a stone-sealed magma crucible.',
     hint: 'Breach the stone magma crucible with Bomb or Acid to melt the citadel.',
+    biome: 'frost-citadel',
+    sweetSpot: { x: 160, y: 44 },
     seed: 505,
     dropBudget: 3,
     tools: ['bomb', 'acid', 'fire', 'lava'],
@@ -272,6 +285,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     title: 'Fuse Spire',
     tagline: 'One spark. Five stories of domino powder kegs.',
     hint: 'A single well-placed Fire drop can chain the entire tower!',
+    biome: 'sunset-keep',
+    sweetSpot: { x: 160, y: 150 },
     seed: 606,
     dropBudget: 1,
     tools: ['fire'],
@@ -303,6 +318,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     title: 'Acid Silo',
     tagline: 'Twin sealed acid drums poised over a fortified metal bunker.',
     hint: 'Ignite the release planks under the acid drums, then spark the bunker!',
+    biome: 'acid-dome',
+    sweetSpot: { x: 160, y: 58 },
     seed: 707,
     dropBudget: 2,
     tools: ['fire', 'bomb', 'acid'],
@@ -330,6 +347,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     title: 'Canyon Bridge',
     tagline: 'Timber trestle loaded with oil tankers over a powder gorge.',
     hint: 'Snap the bridge deck to send burning tankers into the gorge.',
+    biome: 'canyon-dusk',
+    sweetSpot: { x: 160, y: 86 },
     seed: 808,
     dropBudget: 2,
     tools: ['bomb', 'fire', 'acid'],
@@ -357,6 +376,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     title: 'Volcano Vault',
     tagline: 'Pressurized stone magma chamber above an overgrown timber town.',
     hint: 'Blast or corrode the stone magma floor to unleash lava on the village.',
+    biome: 'volcano-forge',
+    sweetSpot: { x: 160, y: 64 },
     seed: 909,
     dropBudget: 2,
     tools: ['bomb', 'acid', 'fire'],
@@ -383,6 +404,8 @@ export const HANDCRAFTED_ARENAS: readonly BlitzArenaMeta[] = [
     title: 'Grand Dominion',
     tagline: 'Three-wing mega fortress: acid spire, oil moat & magma vault.',
     hint: 'Coordinate 3 drops across all three wings for a ×10 mega-combo!',
+    biome: 'sunset-keep',
+    sweetSpot: { x: 160, y: 82 },
     seed: 1010,
     dropBudget: 3,
     tools: ['fire', 'bomb', 'acid', 'lava'],
@@ -426,6 +449,8 @@ export function createDailyArena(dateKey: string = todayDateKey()): BlitzArenaMe
     title: `Daily Blitz · ${dateKey}`,
     tagline: 'Fresh seeded chain-reaction fortress — identical for every player today.',
     hint: 'Scout the fuses and sealed vats, then trigger your biggest chain!',
+    biome: 'daily-alchemy',
+    sweetSpot: { x: 160, y: 102 },
     seed,
     dropBudget: 3,
     tools: ['fire', 'bomb', 'acid', 'lava'],
