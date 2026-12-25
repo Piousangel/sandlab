@@ -211,6 +211,16 @@
 .sl-dr .sl-dr-wait {
   color: var(--sl-ink-2);
 }
+/* 서버 HTML 로딩 분기(#496): 마운트 뒤 DailyStart(머리말·보드·버튼·지층) 높이를 폭별로 미리 잡아 아래 규칙 절(section.sl-dr) 밀림(CLS)을 막는다 */
+.sl-dr-load {
+  box-sizing: border-box;
+  min-height: max(100dvh, 1172px);
+}
+@media (min-width: 900px) {
+  .sl-dr-load {
+    min-height: max(100dvh, 712px);
+  }
+}
 .sl-dr h3 {
   font-size: 17px;
   margin: 20px 0 4px;
