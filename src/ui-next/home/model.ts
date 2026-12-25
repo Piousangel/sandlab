@@ -167,6 +167,90 @@ export const HEADLINE_SUB = 'Pick a tube, drag on the glass.'
 /** 무GPU(B4 ③, #414): 데일리만이 아니라 퍼즐 전체가 된다 — 1-1부터 시작하는 길이 주 CTA. */
 export const NO_GPU_HEADLINE = 'The puzzles work here.'
 export const NO_GPU_SUB = 'The sandbox can’t start in this browser, but every puzzle can.'
+/** 무GPU 공유 장면(#498): 해시 장면이 있을 때만 표시하는 한 줄 안내. */
+export const NO_GPU_SCENE_NOTE = 'This scene can be poured live in a WebGPU browser.'
+
+export type NoGpuScene =
+  | { kind: 'scene'; id: string; title: string; creatorName: string | null; imgSrc: string; alt: string }
+  | { kind: 'link'; imgSrc: string; alt: string }
+
+/** 무GPU 홈 헤드라인: 공유 장면이 열렸을 때만 그 장면의 제목·작성자(있을 때), 없으면 기존 무GPU 헤드라인 그대로. */
+export function noGpuHeadline(scene: NoGpuScene | null): { title: string; sub: string } {
+  if (!scene) return { title: NO_GPU_HEADLINE, sub: NO_GPU_SUB }
+  if (scene.kind === 'scene') {
+    return {
+      title: scene.title || 'Untitled',
+      sub: scene.creatorName ? `by ${scene.creatorName}` : 'From the gallery',
+    }
+  }
+  return { title: 'A scene someone shared', sub: 'Made in Sandlab, sent as a link.' }
+}
+
+/**
+ * 무GPU 분기(#498)에서 해시의 공유 장면(#s= · #g=)을 GPU 없이 읽어 미리보기 데이터로 만든다.
+ * 해시에 장면이 없거나 없는 id·깨진 #g=이면 null(오류 문구·빈 틀 0 — 기존 무GPU 홈 그대로 폴백).
+ */
+export async function resolveNoGpuScene(
+  hash: string,
+  deps: {
+    w: number
+    h: number
+    sceneId: (h: string) => string | null
+    hasLink: (h: string) => boolean
+    getScene: (id: string) => Promise<{ title?: string | null; creatorName?: string | null }>
+    pickOf: (id: string) => { id: string; title: string; alt: string } | undefined
+    pickThumb: (id: string) => string
+    sandlabCreator: string
+    readShare: () => Promise<{ cells: Uint32Array<ArrayBuffer>; w: number; h: number } | null>
+    renderThumb: (cells: Uint32Array<ArrayBuffer>, w: number, h: number) => Promise<string>
+  },
+): Promise<NoGpuScene | null> {
+  const sid = deps.sceneId(hash)
+  if (sid) {
+    const pick = deps.pickOf(sid)
+    try {
+      const sc = await deps.getScene(sid)
+      const title = (sc.title || '').trim() || 'Untitled'
+      const creatorName = sc.creatorName ?? (pick ? deps.sandlabCreator : null)
+      return {
+        kind: 'scene',
+        id: sid,
+        title,
+        creatorName,
+        imgSrc: pick ? deps.pickThumb(sid) : `/api/scenes/${encodeURIComponent(sid)}/thumb`,
+        alt: pick ? pick.alt : title,
+      }
+    } catch {
+      if (pick) {
+        return {
+          kind: 'scene',
+          id: pick.id,
+          title: pick.title,
+          creatorName: deps.sandlabCreator,
+          imgSrc: deps.pickThumb(pick.id),
+          alt: pick.alt,
+        }
+      }
+      return null
+    }
+  }
+  if (deps.hasLink(hash)) {
+    try {
+      const dec = await deps.readShare()
+      if (!dec || dec.w !== deps.w || dec.h !== deps.h) return null
+      const png = await deps.renderThumb(dec.cells, dec.w, dec.h)
+      if (!png) return null
+      return {
+        kind: 'link',
+        imgSrc: `data:image/png;base64,${png}`,
+        alt: 'A shared falling-sand scene',
+      }
+    } catch {
+      return null
+    }
+  }
+  return null
+}
 /** 모바일 첫 화면 퍼즐 진입점(#414) — 헤더 내비가 메뉴 시트에 숨는 폭(< 840px)에서만 보인다. */
 export const PUZZLES_HREF = '/play'
 /** 첫 레벨(무GPU 홈의 주 CTA). 레벨 id는 바꾸지 않는다. */
