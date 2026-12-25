@@ -244,29 +244,49 @@ export class BlitzRenderer {
 
         switch (m) {
           case BM.wood: {
-            // Warm mahogany timber with horizontal wood-grain fibers & sunlit top bevel
-            const grain = ((NOISE_A[(y * W + ((x >> 2) << 2)) % (W * H)] >> 4) - 8) * 2
+            // Powder-keg forged iron reinforcing bands when bordering gunpowder!
+            const nearPowder =
+              up === BM.gunpowder ||
+              dn === BM.gunpowder ||
+              lf === BM.gunpowder ||
+              rt === BM.gunpowder ||
+              (x > 1 && mat[i - 2] === BM.gunpowder) ||
+              (x < W - 2 && mat[i + 2] === BM.gunpowder) ||
+              (y > 1 && mat[i - W * 2] === BM.gunpowder) ||
+              (y < H - 2 && mat[i + W * 2] === BM.gunpowder)
+            if (nearPowder && ((y % 10 === 2 || y % 10 === 3) || (up === BM.gunpowder || dn === BM.gunpowder))) {
+              const rivet = ((x & 7) === 3 && (y % 10 === 2 || up === BM.gunpowder || dn === BM.gunpowder)) ? 46 : 0
+              const sheen = (exposedTop || exposedLeft ? 22 : 0) - (exposedBot ? 18 : 0)
+              const d = rivet + sheen + ((nA & 7) - 3)
+              buf[i] = rgba32(94 + d, 88 + d * 0.9, 92 + d * 0.85, 255)
+              break
+            }
+            // Rich mahogany timber with organic wood-grain waves, knots & sunlit top bevel
+            const grain = ((NOISE_A[(y * W + ((x >> 2) << 2)) % (W * H)] >> 4) - 8) * 2.4
+            const waveFiber = (((y + ((x >> 3) & 3)) & 3) === 0 ? -10 : 4)
+            const knot = nB > 246 ? -24 : 0
             const fine = ((nA & 7) - 3) * 2
-            const bevel = (exposedTop ? 36 : 0) + (exposedLeft ? 14 : 0) - (exposedBot ? 28 : 0) - (exposedRight ? 12 : 0)
-            const seam = (y & 7) === 0 ? -16 : 0
-            const d = grain + fine + bevel + seam
-            buf[i] = rgba32(128 + d, 76 + d * 0.72, 40 + d * 0.48, 255)
+            const bevel = (exposedTop ? 40 : 0) + (exposedLeft ? 16 : 0) - (exposedBot ? 30 : 0) - (exposedRight ? 14 : 0)
+            const seam = (y & 7) === 0 ? -18 : 0
+            const d = grain + waveFiber + knot + fine + bevel + seam
+            buf[i] = rgba32(132 + d, 78 + d * 0.72, 41 + d * 0.48, 255)
             break
           }
           case BM.plank: {
-            // Golden structural timber beam with plank joints & iron nail studs
-            const seamH = (y & 3) === 0 ? -22 : 0
-            const jointV = ((x + ((y >> 2) & 1) * 14) % 28) === 0 ? -18 : 0
-            const nail = ((y & 3) === 2 && ((x + ((y >> 2) & 1) * 14) % 28) === 2) ? -34 : 0
-            const grain = ((nA & 15) - 7) * 1.4
-            const bevel = (exposedTop ? 40 : 0) - (exposedBot ? 30 : 0)
+            // Golden structural timber beam with crisp plank joints, warm sheen & iron nail studs
+            const seamH = (y & 3) === 0 ? -24 : (y & 3) === 1 ? 10 : 0
+            const jointV = ((x + ((y >> 2) & 1) * 14) % 28) === 0 ? -20 : 0
+            const nail = ((y & 3) === 2 && ((x + ((y >> 2) & 1) * 14) % 28) === 2) ? -42 : 0
+            const grain = ((nA & 15) - 7) * 1.6
+            const bevel = (exposedTop ? 44 : 0) + (exposedLeft ? 12 : 0) - (exposedBot ? 32 : 0)
             const d = seamH + jointV + nail + grain + bevel
-            buf[i] = rgba32(184 + d, 126 + d * 0.82, 66 + d * 0.56, 255)
+            buf[i] = rgba32(188 + d, 129 + d * 0.82, 67 + d * 0.56, 255)
             break
           }
           case BM.crate: {
-            // Teardown/Noita supply crate: honey-ochre timber + dark perimeter frame + diagonal brace
+            // Forged-corner supply crate: iron corner brackets + honey-ochre timber + diagonal brace
             const border = up !== BM.crate || dn !== BM.crate || lf !== BM.crate || rt !== BM.crate
+            const corner = (up !== BM.crate || dn !== BM.crate) && (lf !== BM.crate || rt !== BM.crate)
             const innerBorder =
               (hasUp && y > 1 && mat[i - W * 2] !== BM.crate) ||
               (hasDn && y < H - 2 && mat[i + W * 2] !== BM.crate) ||
@@ -274,31 +294,37 @@ export class BlitzRenderer {
               (x < W - 2 && mat[i + 2] !== BM.crate)
             const diag = ((x + y) % 11 === 0 || (x - y + 512) % 11 === 0)
             const fine = (nA & 7) - 3
-            if (border) {
-              const bMod = exposedTop ? 26 : exposedBot ? -24 : 0
+            if (corner) {
+              // Cast-iron corner bracket with brass glint
+              buf[i] = rgba32(138 + fine, 118 + fine, 96 + fine, 255)
+            } else if (border) {
+              const bMod = exposedTop ? 32 : exposedBot ? -26 : 0
               buf[i] = rgba32(146 + bMod, 92 + bMod * 0.7, 34 + bMod * 0.4, 255)
             } else if (innerBorder) {
               buf[i] = rgba32(182 + fine, 124 + fine, 48 + fine, 255)
             } else if (diag) {
               buf[i] = rgba32(198 + fine, 138 + fine, 52 + fine, 255)
             } else {
-              buf[i] = rgba32(232 + fine * 2, 174 + fine * 1.6, 74 + fine, 255)
+              buf[i] = rgba32(234 + fine * 2, 176 + fine * 1.6, 74 + fine, 255)
             }
             break
           }
           case BM.stone: {
-            // Sculpted staggered ashlar masonry bricks with mortar & top-left bevel
+            // Deep 3D sculpted staggered ashlar masonry bricks with beveled top/bottom edges & dark mortar
             const bRow = y >> 2
-            const mortarH = (y & 3) === 0
-            const mortarV = (x + (bRow & 1) * 5) % 10 === 0
-            const brickShade = (((bRow * 37 + ((x + (bRow & 1) * 5) / 10 | 0) * 17) & 7) - 3) * 4
-            const grit = ((nA & 7) - 3) * 2
-            const bevel = (exposedTop ? 34 : 0) + (exposedLeft ? 16 : 0) - (exposedBot ? 28 : 0) - (exposedRight ? 14 : 0)
+            const yIn = y & 3
+            const xOff = (x + (bRow & 1) * 5) % 10
+            const mortarH = yIn === 0
+            const mortarV = xOff === 0
+            const brickShade = (((bRow * 37 + (((x + (bRow & 1) * 5) / 10) | 0) * 17) & 7) - 3) * 5
+            const grit = ((nA & 7) - 3) * 2.2
+            const brickBevel = (yIn === 1 || xOff === 1 ? 16 : 0) - (yIn === 3 || xOff === 9 ? 16 : 0)
+            const bevel = (exposedTop ? 38 : 0) + (exposedLeft ? 18 : 0) - (exposedBot ? 30 : 0) - (exposedRight ? 16 : 0)
             if (mortarH || mortarV) {
-              buf[i] = rgba32(72 + grit, 76 + grit, 88 + grit, 255)
+              buf[i] = rgba32(58 + grit, 62 + grit, 74 + grit, 255)
             } else {
-              const d = brickShade + grit + bevel
-              buf[i] = rgba32(134 + d, 138 + d, 152 + d, 255)
+              const d = brickShade + grit + brickBevel + bevel
+              buf[i] = rgba32(136 + d, 140 + d, 156 + d, 255)
             }
             break
           }
@@ -538,8 +564,8 @@ export class BlitzRenderer {
     ctx.save()
     ctx.drawImage(this.backdropCanvas, 0, 0)
 
-    // 2. Drifting ambient biome motes (golden embers / snow / bio-spores)
-    paintBiomeAmbience(ctx, cw, ch, biome, opts.nowMs, opts.reducedMotion)
+    // 2. Drifting clouds/ash, waving fortress banners, flickering torches & ambient motes
+    paintBiomeAmbience(ctx, cw, ch, biome, opts.nowMs, opts.reducedMotion, stage)
 
     // 3. Damped directional + subtle rotational camera shake on detonations
     if (!opts.reducedMotion && engine.shake > 0.015) {
@@ -692,21 +718,33 @@ export class BlitzRenderer {
       ctx.arc(px, py, r * 0.78, 0, Math.PI * 2)
       ctx.stroke()
 
-      // Numbered medal core
-      const badgeR = Math.max(10, Math.min(17, sx * 3.6))
-      ctx.fillStyle = '#120d16'
+      // Sculpted forged bronze-and-gold numbered medallion core
+      const badgeR = Math.max(11, Math.min(18, sx * 3.8))
+      ctx.fillStyle = '#0e0705'
+      ctx.beginPath()
+      ctx.arc(px, py + 2, badgeR + 1, 0, Math.PI * 2)
+      ctx.fill()
+
+      const medGrad = ctx.createLinearGradient(px, py - badgeR, px, py + badgeR)
+      medGrad.addColorStop(0, '#4c3424')
+      medGrad.addColorStop(0.5, '#261812')
+      medGrad.addColorStop(1, '#140b09')
+      ctx.fillStyle = medGrad
       ctx.beginPath()
       ctx.arc(px, py, badgeR, 0, Math.PI * 2)
       ctx.fill()
       ctx.strokeStyle = tool.accent
-      ctx.lineWidth = 2.2
+      ctx.lineWidth = 2.6
       ctx.stroke()
 
-      ctx.fillStyle = '#ffffff'
-      ctx.font = `900 ${Math.max(11, Math.round(badgeR * 1.08))}px ui-sans-serif, system-ui, sans-serif`
+      ctx.font = `900 ${Math.max(12, Math.round(badgeR * 1.12))}px 'Impact', 'Arial Black', 'Trebuchet MS', sans-serif`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillText(String(idx + 1), px, py + 0.5)
+      ctx.lineWidth = 3
+      ctx.strokeStyle = '#180a03'
+      ctx.strokeText(String(idx + 1), px, py + 1)
+      ctx.fillStyle = '#fff5cc'
+      ctx.fillText(String(idx + 1), px, py + 1)
       ctx.restore()
     })
 

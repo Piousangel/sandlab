@@ -22,7 +22,9 @@ import {
   encodeChallengeCode,
   encodeDrops,
   encodeShareQuery,
+  shouldBypassTitle,
 } from './url'
+import { BIOMES } from './biomes'
 
 function runFull(arenaId: string, drops: readonly PlacedDrop[]) {
   const arena = getArenaById(arenaId)
@@ -331,5 +333,45 @@ describe('Sandlab Blitz — Safe localStorage Persistence (Incognito Safe)', () 
     const { next: after2, isNewBest: nb2 } = recordArenaRun(reloaded, 'powder-keep', 30000, 1, 40)
     expect(nb2).toBe(false)
     expect(after2.records['powder-keep'].bestScore).toBe(42000)
+  })
+})
+
+describe('Sandlab Blitz v3 — Title Bypass & Biome Environment Tokens', () => {
+  it('shows title on normal entry and bypasses title on ?r=... or ?blitz=...&drops=... links', () => {
+    expect(shouldBypassTitle('')).toBe(false)
+    expect(shouldBypassTitle('?utm_source=portal')).toBe(false)
+    expect(shouldBypassTitle('?r=1')).toBe(true)
+
+    const code = encodeChallengeCode({
+      arenaId: 'powder-keep',
+      drops: [{ tool: 'fire', x: 160, y: 120 }],
+      targetScore: 150000,
+    })
+    const compactUrl = `?r=${encodeURIComponent(code)}`
+    expect(shouldBypassTitle(compactUrl)).toBe(true)
+    expect(decodeShareQuery(compactUrl)).toEqual({
+      arenaId: 'powder-keep',
+      drops: [{ tool: 'fire', x: 160, y: 120 }],
+      targetScore: 150000,
+    })
+
+    const shareUrl = encodeShareQuery({
+      arenaId: 'powder-keep',
+      drops: [{ tool: 'fire', x: 160, y: 120 }],
+    })
+    expect(shouldBypassTitle(shareUrl)).toBe(true)
+    expect(decodeShareQuery('?r=INVALID_GARBAGE')).toBeNull()
+  })
+
+  it('defines complete atmospheric environment tokens for every biome', () => {
+    for (const biome of Object.values(BIOMES)) {
+      expect(biome.cloudColor.length).toBeGreaterThan(0)
+      expect(biome.cloudRim.length).toBeGreaterThan(0)
+      expect(biome.torchCore.length).toBeGreaterThan(0)
+      expect(biome.torchGlow.length).toBeGreaterThan(0)
+      expect(biome.bannerPrimary.length).toBeGreaterThan(0)
+      expect(biome.bannerTrim.length).toBeGreaterThan(0)
+      expect(biome.archHighlight.length).toBeGreaterThan(0)
+    }
   })
 })

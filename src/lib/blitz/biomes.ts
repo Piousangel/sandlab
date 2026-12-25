@@ -41,6 +41,13 @@ export interface BiomePalette {
   frameMetal: string
   frameHighlight: string
   frameRivet: string
+  cloudColor: string
+  cloudRim: string
+  torchCore: string
+  torchGlow: string
+  bannerPrimary: string
+  bannerTrim: string
+  archHighlight: string
 }
 
 export const BIOMES: Record<BiomeId, BiomePalette> = {
@@ -51,20 +58,27 @@ export const BIOMES: Record<BiomeId, BiomePalette> = {
     skyTop: '#161129',
     skyMid: '#371e32',
     skyLow: '#7d3926',
-    horizonGlow: 'rgba(255, 146, 56, 0.42)',
-    horizonCore: 'rgba(255, 224, 130, 0.36)',
+    horizonGlow: 'rgba(255, 146, 56, 0.44)',
+    horizonCore: 'rgba(255, 224, 130, 0.38)',
     farSilhouette: '#241428',
     midSilhouette: '#1b1020',
     nearSilhouette: '#140c18',
     windowGlow: '#ffbe55',
     undercroftTop: '#1a1118',
     undercroftBot: '#0d080d',
-    undercroftGlow: 'rgba(255, 118, 42, 0.24)',
+    undercroftGlow: 'rgba(255, 118, 42, 0.26)',
     moteColor: '#ffd27d',
-    moteGlow: 'rgba(255, 174, 66, 0.55)',
+    moteGlow: 'rgba(255, 174, 66, 0.58)',
     frameMetal: '#3a2b28',
     frameHighlight: '#9a7144',
     frameRivet: '#e0ad63',
+    cloudColor: 'rgba(84, 42, 54, 0.34)',
+    cloudRim: 'rgba(255, 168, 88, 0.22)',
+    torchCore: '#fff3b8',
+    torchGlow: 'rgba(255, 132, 34, 0.56)',
+    bannerPrimary: '#9e1f28',
+    bannerTrim: '#f2be54',
+    archHighlight: 'rgba(255, 196, 122, 0.34)',
   },
   'volcano-forge': {
     id: 'volcano-forge',
@@ -73,20 +87,27 @@ export const BIOMES: Record<BiomeId, BiomePalette> = {
     skyTop: '#170a10',
     skyMid: '#3d1316',
     skyLow: '#8f2912',
-    horizonGlow: 'rgba(255, 88, 22, 0.48)',
-    horizonCore: 'rgba(255, 198, 86, 0.34)',
+    horizonGlow: 'rgba(255, 88, 22, 0.50)',
+    horizonCore: 'rgba(255, 198, 86, 0.36)',
     farSilhouette: '#260d12',
     midSilhouette: '#1c0a0e',
     nearSilhouette: '#120709',
     windowGlow: '#ff7a24',
     undercroftTop: '#1c0c0b',
     undercroftBot: '#0c0506',
-    undercroftGlow: 'rgba(255, 78, 16, 0.34)',
+    undercroftGlow: 'rgba(255, 78, 16, 0.36)',
     moteColor: '#ff9642',
-    moteGlow: 'rgba(255, 90, 24, 0.65)',
+    moteGlow: 'rgba(255, 90, 24, 0.68)',
     frameMetal: '#38221e',
     frameHighlight: '#a85a32',
     frameRivet: '#ff9848',
+    cloudColor: 'rgba(66, 22, 20, 0.42)',
+    cloudRim: 'rgba(255, 108, 36, 0.28)',
+    torchCore: '#fff0a8',
+    torchGlow: 'rgba(255, 92, 20, 0.62)',
+    bannerPrimary: '#7d1414',
+    bannerTrim: '#ff9e3b',
+    archHighlight: 'rgba(255, 136, 68, 0.36)',
   },
   'acid-dome': {
     id: 'acid-dome',
@@ -95,20 +116,27 @@ export const BIOMES: Record<BiomeId, BiomePalette> = {
     skyTop: '#08181f',
     skyMid: '#0e3036',
     skyLow: '#1d5c46',
-    horizonGlow: 'rgba(116, 255, 78, 0.30)',
-    horizonCore: 'rgba(176, 255, 134, 0.22)',
+    horizonGlow: 'rgba(116, 255, 78, 0.32)',
+    horizonCore: 'rgba(176, 255, 134, 0.24)',
     farSilhouette: '#0c2429',
     midSilhouette: '#0a1c21',
     nearSilhouette: '#071418',
     windowGlow: '#8cff4a',
     undercroftTop: '#0b1b1e',
     undercroftBot: '#050d10',
-    undercroftGlow: 'rgba(110, 255, 68, 0.24)',
+    undercroftGlow: 'rgba(110, 255, 68, 0.26)',
     moteColor: '#a8ff6b',
-    moteGlow: 'rgba(124, 255, 79, 0.55)',
+    moteGlow: 'rgba(124, 255, 79, 0.58)',
     frameMetal: '#223638',
     frameHighlight: '#5f8f7e',
     frameRivet: '#9ee6a8',
+    cloudColor: 'rgba(26, 86, 68, 0.32)',
+    cloudRim: 'rgba(138, 255, 112, 0.22)',
+    torchCore: '#e2ffad',
+    torchGlow: 'rgba(112, 255, 68, 0.52)',
+    bannerPrimary: '#1a5c44',
+    bannerTrim: '#9eff6e',
+    archHighlight: 'rgba(148, 255, 166, 0.28)',
   },
   'frost-citadel': {
     id: 'frost-citadel',
@@ -117,20 +145,27 @@ export const BIOMES: Record<BiomeId, BiomePalette> = {
     skyTop: '#0a1329',
     skyMid: '#152d52',
     skyLow: '#235a7a',
-    horizonGlow: 'rgba(84, 214, 255, 0.34)',
-    horizonCore: 'rgba(196, 244, 255, 0.30)',
+    horizonGlow: 'rgba(84, 214, 255, 0.36)',
+    horizonCore: 'rgba(196, 244, 255, 0.32)',
     farSilhouette: '#122442',
     midSilhouette: '#0e1b33',
     nearSilhouette: '#0a1426',
     windowGlow: '#7ee6ff',
     undercroftTop: '#101d33',
     undercroftBot: '#070e1c',
-    undercroftGlow: 'rgba(92, 206, 255, 0.24)',
+    undercroftGlow: 'rgba(92, 206, 255, 0.26)',
     moteColor: '#d9f6ff',
-    moteGlow: 'rgba(124, 224, 255, 0.55)',
+    moteGlow: 'rgba(124, 224, 255, 0.58)',
     frameMetal: '#253852',
     frameHighlight: '#7ba7cc',
     frameRivet: '#bce3ff',
+    cloudColor: 'rgba(42, 88, 134, 0.30)',
+    cloudRim: 'rgba(170, 236, 255, 0.24)',
+    torchCore: '#e6fcff',
+    torchGlow: 'rgba(94, 216, 255, 0.54)',
+    bannerPrimary: '#1b4a7a',
+    bannerTrim: '#b8ecff',
+    archHighlight: 'rgba(178, 234, 255, 0.34)',
   },
   'canyon-dusk': {
     id: 'canyon-dusk',
@@ -139,20 +174,27 @@ export const BIOMES: Record<BiomeId, BiomePalette> = {
     skyTop: '#16162e',
     skyMid: '#482633',
     skyLow: '#a8532a',
-    horizonGlow: 'rgba(255, 162, 66, 0.44)',
-    horizonCore: 'rgba(255, 232, 150, 0.34)',
+    horizonGlow: 'rgba(255, 162, 66, 0.46)',
+    horizonCore: 'rgba(255, 232, 150, 0.36)',
     farSilhouette: '#2d1824',
     midSilhouette: '#21121b',
     nearSilhouette: '#160c13',
     windowGlow: '#ffc966',
     undercroftTop: '#1d1216',
     undercroftBot: '#0e080b',
-    undercroftGlow: 'rgba(245, 134, 48, 0.22)',
+    undercroftGlow: 'rgba(245, 134, 48, 0.24)',
     moteColor: '#ffe094',
-    moteGlow: 'rgba(255, 180, 74, 0.50)',
+    moteGlow: 'rgba(255, 180, 74, 0.52)',
     frameMetal: '#3b2824',
     frameHighlight: '#a8764a',
     frameRivet: '#f0bc75',
+    cloudColor: 'rgba(108, 48, 46, 0.34)',
+    cloudRim: 'rgba(255, 194, 108, 0.24)',
+    torchCore: '#fff6c4',
+    torchGlow: 'rgba(255, 156, 48, 0.56)',
+    bannerPrimary: '#a6341c',
+    bannerTrim: '#ffd166',
+    archHighlight: 'rgba(255, 212, 138, 0.34)',
   },
   'daily-alchemy': {
     id: 'daily-alchemy',
@@ -161,20 +203,27 @@ export const BIOMES: Record<BiomeId, BiomePalette> = {
     skyTop: '#140f2b',
     skyMid: '#331b4a',
     skyLow: '#7d3a46',
-    horizonGlow: 'rgba(255, 152, 92, 0.38)',
-    horizonCore: 'rgba(255, 224, 132, 0.30)',
+    horizonGlow: 'rgba(255, 152, 92, 0.40)',
+    horizonCore: 'rgba(255, 224, 132, 0.32)',
     farSilhouette: '#221436',
     midSilhouette: '#180f28',
     nearSilhouette: '#110a1c',
     windowGlow: '#ffd46b',
     undercroftTop: '#171024',
     undercroftBot: '#0b0712',
-    undercroftGlow: 'rgba(232, 148, 72, 0.24)',
+    undercroftGlow: 'rgba(232, 148, 72, 0.26)',
     moteColor: '#ffe28c',
-    moteGlow: 'rgba(255, 198, 92, 0.55)',
+    moteGlow: 'rgba(255, 198, 92, 0.58)',
     frameMetal: '#352947',
     frameHighlight: '#9e7fb3',
     frameRivet: '#f5cc78',
+    cloudColor: 'rgba(78, 42, 102, 0.32)',
+    cloudRim: 'rgba(255, 206, 118, 0.22)',
+    torchCore: '#fff6c2',
+    torchGlow: 'rgba(255, 182, 68, 0.56)',
+    bannerPrimary: '#5b2278',
+    bannerTrim: '#ffd866',
+    archHighlight: 'rgba(255, 216, 152, 0.32)',
   },
 }
 
@@ -357,20 +406,46 @@ export function paintBiomeBackdrop(
   const archTopY = stage.y + stage.h * 0.68
   ctx.fillRect(0, archTopY, w, h - archTopY)
 
-  // Carve warm glowing gothic/industrial archway cutouts along the mid-ground aqueduct
+  // Carve warm glowing gothic/industrial archway cutouts + 3D stone arch rim highlights & keystones
   ctx.save()
+  // Top aqueduct stone cornice bevel
+  ctx.fillStyle = biome.archHighlight
+  ctx.fillRect(0, archTopY, w, 2.5)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)'
+  ctx.fillRect(0, archTopY + 2.5, w, 2)
+
   for (let ax = archSpan * 0.5; ax < w; ax += archSpan) {
     const archW = archSpan * 0.54
     const archH = stage.h * 0.22
+    const archCy = archTopY + archW * 0.55 + 8
+    const archR = archW * 0.45
     const ag = ctx.createLinearGradient(0, archTopY + 8, 0, archTopY + archH)
     ag.addColorStop(0, biome.skyMid)
     ag.addColorStop(1, biome.skyLow)
     ctx.fillStyle = ag
     ctx.globalAlpha = 0.55
     ctx.beginPath()
-    ctx.arc(ax, archTopY + archW * 0.55 + 8, archW * 0.45, Math.PI, 0)
-    ctx.lineTo(ax + archW * 0.45, archBaseY)
-    ctx.lineTo(ax - archW * 0.45, archBaseY)
+    ctx.arc(ax, archCy, archR, Math.PI, 0)
+    ctx.lineTo(ax + archR, archBaseY)
+    ctx.lineTo(ax - archR, archBaseY)
+    ctx.closePath()
+    ctx.fill()
+
+    // Crisp 3D rim-lit stone arch extrados highlight & keystone
+    ctx.globalAlpha = 0.72
+    ctx.strokeStyle = biome.archHighlight
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(ax, archCy, archR + 1.5, Math.PI * 1.08, Math.PI * 1.92)
+    ctx.stroke()
+
+    ctx.fillStyle = biome.frameHighlight
+    ctx.globalAlpha = 0.45
+    ctx.beginPath()
+    ctx.moveTo(ax - 3.5, archCy - archR - 5)
+    ctx.lineTo(ax + 3.5, archCy - archR - 5)
+    ctx.lineTo(ax + 2.2, archCy - archR + 2)
+    ctx.lineTo(ax - 2.2, archCy - archR + 2)
     ctx.closePath()
     ctx.fill()
   }
@@ -378,10 +453,10 @@ export function paintBiomeBackdrop(
 
   // Silhouetted flanking fortress towers / foundry smokestacks
   const towers = [
-    { rx: 0.04, rw: 0.075, rh: 0.54 },
-    { rx: 0.13, rw: 0.05, rh: 0.38 },
-    { rx: 0.82, rw: 0.055, rh: 0.42 },
-    { rx: 0.89, rw: 0.08, rh: 0.58 },
+    { rx: 0.04, rw: 0.075, rh: 0.54, flag: true },
+    { rx: 0.13, rw: 0.05, rh: 0.38, flag: false },
+    { rx: 0.82, rw: 0.055, rh: 0.42, flag: false },
+    { rx: 0.89, rw: 0.08, rh: 0.58, flag: true },
   ]
   for (let ti = 0; ti < towers.length; ti++) {
     const tw = towers[ti]
@@ -392,7 +467,15 @@ export function paintBiomeBackdrop(
     ctx.fillStyle = biome.midSilhouette
     ctx.fillRect(tx, ty, tWidth, tHeight + h * 0.2)
 
+    // Subtle sunlit vertical edge rim on the inner side facing the central glow
+    const innerEdgeX = ti < 2 ? tx + tWidth - 2 : tx
+    ctx.fillStyle = biome.archHighlight
+    ctx.globalAlpha = 0.38
+    ctx.fillRect(innerEdgeX, ty, 2, tHeight)
+    ctx.globalAlpha = 1
+
     // Crenellations / peaked spire / industrial vent cap
+    ctx.fillStyle = biome.midSilhouette
     if (biome.id === 'frost-citadel') {
       ctx.beginPath()
       ctx.moveTo(tx - 3, ty)
@@ -400,23 +483,63 @@ export function paintBiomeBackdrop(
       ctx.lineTo(tx + tWidth + 3, ty)
       ctx.closePath()
       ctx.fill()
+      ctx.strokeStyle = biome.archHighlight
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(tx + tWidth * 0.5, ty - tWidth * 0.75)
+      ctx.lineTo(ti < 2 ? tx + tWidth + 3 : tx - 3, ty)
+      ctx.stroke()
     } else if (biome.id === 'volcano-forge' || biome.id === 'acid-dome') {
       ctx.fillRect(tx - 3, ty - 6, tWidth + 6, 8)
       ctx.fillRect(tx + tWidth * 0.25, ty - 20, tWidth * 0.5, 16)
+      ctx.fillStyle = biome.archHighlight
+      ctx.globalAlpha = 0.42
+      ctx.fillRect(tx - 3, ty - 6, tWidth + 6, 2)
+      ctx.globalAlpha = 1
     } else {
       const merlons = 4
       const mw = tWidth / (merlons * 2 - 1)
       for (let m = 0; m < merlons; m++) {
-        ctx.fillRect(tx + m * mw * 2, ty - 8, mw, 9)
+        const mx = tx + m * mw * 2
+        ctx.fillStyle = biome.midSilhouette
+        ctx.fillRect(mx, ty - 8, mw, 9)
+        ctx.fillStyle = biome.archHighlight
+        ctx.globalAlpha = 0.42
+        ctx.fillRect(mx, ty - 8, mw, 1.8)
+        ctx.globalAlpha = 1
       }
     }
 
-    // Warm lit tower windows
+    // Iron banner mast on outer fortress towers (animated cloth drawn in paintBiomeAmbience)
+    if (tw.flag) {
+      const mastX = tx + tWidth * 0.5
+      const mastTop = biome.id === 'frost-citadel' ? ty - tWidth * 0.75 - 22 : ty - 34
+      ctx.strokeStyle = biome.frameHighlight
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(mastX, ty - 6)
+      ctx.lineTo(mastX, mastTop)
+      ctx.stroke()
+      ctx.fillStyle = biome.frameRivet
+      ctx.beginPath()
+      ctx.arc(mastX, mastTop, 2.4, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    // Iron torch brazier sconce mounted on inner tower parapet
+    const sconceX = ti < 2 ? tx + tWidth - 4 : tx + 4
+    const sconceY = ty + 8
+    ctx.fillStyle = biome.frameMetal
+    ctx.fillRect(sconceX - 3, sconceY, 6, 7)
+    ctx.fillStyle = biome.frameHighlight
+    ctx.fillRect(sconceX - 4.5, sconceY - 2, 9, 2.5)
+
+    // Warm lit tower windows with arch crown
     ctx.fillStyle = biome.windowGlow
     const winW = Math.max(3, tWidth * 0.14)
     const winH = Math.max(6, winW * 1.9)
-    for (let wy = ty + 18; wy < archTopY - 12; wy += winH * 2.6) {
-      ctx.globalAlpha = 0.42
+    for (let wy = ty + 22; wy < archTopY - 12; wy += winH * 2.6) {
+      ctx.globalAlpha = 0.46
       ctx.fillRect(tx + tWidth * 0.34, wy, winW, winH)
       if (tWidth > 42) {
         ctx.fillRect(tx + tWidth * 0.62, wy + winH * 0.5, winW, winH)
@@ -482,13 +605,14 @@ export function paintBiomeBackdrop(
     }
   }
 
-  // 7. Subtle warm stage atmosphere interior backlight so structures pop with crisp contrast
-  const stageGlow = ctx.createLinearGradient(0, stage.y, 0, stage.y + stage.h)
-  stageGlow.addColorStop(0, 'rgba(6, 8, 16, 0.16)')
-  stageGlow.addColorStop(0.75, 'rgba(0, 0, 0, 0.04)')
+  // 7. Soft feathered vertical backlight (zero boxy horizontal seam on mobile portrait!)
+  const stageGlow = ctx.createLinearGradient(0, Math.max(0, stage.y - 40), 0, stage.y + stage.h)
+  stageGlow.addColorStop(0, 'rgba(6, 8, 16, 0)')
+  stageGlow.addColorStop(0.28, 'rgba(6, 8, 16, 0.08)')
+  stageGlow.addColorStop(0.82, 'rgba(0, 0, 0, 0.02)')
   stageGlow.addColorStop(1, 'rgba(255, 168, 86, 0.09)')
   ctx.fillStyle = stageGlow
-  ctx.fillRect(stage.x, stage.y, stage.w, stage.h)
+  ctx.fillRect(0, Math.max(0, stage.y - 40), w, stage.h + 40)
 
   // 8. Sculpted forged-brass & stone floor plinth cornice beneath the arena floor (no boxy sky frame!)
   ctx.save()
@@ -528,7 +652,11 @@ export function paintBiomeBackdrop(
 }
 
 /**
- * Lightweight animated ambient layer: gently rising golden ember motes / snow / spores.
+ * Lightweight 60fps animated biome ambience:
+ *  - Slowly drifting volumetric clouds / volcanic ash haze / bio-mist
+ *  - Wind-fluttering fortress banners on outer towers
+ *  - Flickering brazier torches with warm radial glow halos on tower parapets
+ *  - Gently rising golden ember motes / snow / bio-spores
  */
 export function paintBiomeAmbience(
   ctx: CanvasRenderingContext2D,
@@ -537,13 +665,145 @@ export function paintBiomeAmbience(
   biome: BiomePalette,
   nowMs: number,
   reducedMotion: boolean,
+  stage?: StageRect,
 ): void {
-  const count = reducedMotion ? 10 : 28
   const t = reducedMotion ? 0 : nowMs * 0.001
-  const falling = biome.id === 'frost-citadel'
+  const st = stage ?? { x: 0, y: 0, w, h }
+  const archBaseY = st.y + st.h * 0.96
 
   ctx.save()
+
+  // 1. Drifting painterly atmospheric clouds / volcanic ash haze wisps (soft feathered gradients, zero hard ovals!)
+  const cloudCount = 5
+  const skyBandH = Math.max(120, st.y + st.h * 0.46)
+  for (let c = 0; c < cloudCount; c++) {
+    const baseSpeed = 4.2 + (c % 3) * 2.4
+    const cw = w * (0.34 + bhash(c * 17 + 5) * 0.22)
+    const ch = Math.max(24, skyBandH * (0.14 + bhash(c * 29 + 3) * 0.08))
+    const rawX = (bhash(c * 41 + 9) * (w + cw) + t * baseSpeed) % (w + cw * 1.4)
+    const cx = rawX - cw * 0.5
+    const cy = skyBandH * (0.14 + c * 0.14)
+
+    // Soft feathered multi-puff cloud bank via scaled radial gradient
+    const puffs = [
+      { ox: 0, oy: 0, rx: cw * 0.52, ry: ch * 0.52 },
+      { ox: -cw * 0.22, oy: ch * 0.1, rx: cw * 0.36, ry: ch * 0.4 },
+      { ox: cw * 0.24, oy: ch * 0.08, rx: cw * 0.38, ry: ch * 0.42 },
+    ]
+    for (const p of puffs) {
+      ctx.save()
+      ctx.translate(cx + p.ox, cy + p.oy)
+      ctx.scale(1, p.ry / Math.max(1, p.rx))
+      const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, p.rx)
+      cg.addColorStop(0, biome.cloudRim)
+      cg.addColorStop(0.55, biome.cloudColor)
+      cg.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.globalAlpha = 0.52
+      ctx.fillStyle = cg
+      ctx.beginPath()
+      ctx.arc(0, 0, p.rx, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+  }
+
+  // 2. Wind-waving heraldic banners on outer flanking towers
+  const flagTowers = [
+    { rx: 0.04, rw: 0.075, rh: 0.54, dir: 1 },
+    { rx: 0.89, rw: 0.08, rh: 0.58, dir: -1 },
+  ]
+  for (let fi = 0; fi < flagTowers.length; fi++) {
+    const ft = flagTowers[fi]
+    const tx = ft.rx * w
+    const tWidth = Math.max(26, ft.rw * w)
+    const ty = archBaseY - ft.rh * st.h
+    const mastX = tx + tWidth * 0.5
+    const mastTop = biome.id === 'frost-citadel' ? ty - tWidth * 0.75 - 20 : ty - 32
+    const flagLen = Math.max(22, Math.min(44, w * 0.032))
+    const flagH = Math.max(10, flagLen * 0.42)
+    const dir = ft.dir
+    const segs = 5
+
+    ctx.beginPath()
+    ctx.moveTo(mastX, mastTop + 2)
+    for (let s = 1; s <= segs; s++) {
+      const f = s / segs
+      const wave = Math.sin(t * 3.8 - f * 3.4 + fi * 1.9) * (3.2 * f)
+      ctx.lineTo(mastX + dir * flagLen * f, mastTop + 2 + wave + f * 1.5)
+    }
+    // Swallowtail pennant notch
+    const tailWave = Math.sin(t * 3.8 - 3.1 + fi * 1.9) * 3.2
+    ctx.lineTo(mastX + dir * flagLen * 0.78, mastTop + 2 + flagH * 0.5 + tailWave)
+    for (let s = segs; s >= 0; s--) {
+      const f = s / segs
+      const wave = Math.sin(t * 3.8 - f * 3.4 + fi * 1.9) * (3.2 * f)
+      ctx.lineTo(mastX + dir * flagLen * f, mastTop + 2 + flagH * (1 - f * 0.14) + wave)
+    }
+    ctx.closePath()
+    ctx.fillStyle = biome.bannerPrimary
+    ctx.fill()
+    ctx.strokeStyle = biome.bannerTrim
+    ctx.lineWidth = 1.2
+    ctx.stroke()
+  }
+
+  // 3. Flickering fortress torches / braziers on all 4 flanking towers
+  const torchTowers = [
+    { rx: 0.04, rw: 0.075, rh: 0.54, side: 1 },
+    { rx: 0.13, rw: 0.05, rh: 0.38, side: 1 },
+    { rx: 0.82, rw: 0.055, rh: 0.42, side: 0 },
+    { rx: 0.89, rw: 0.08, rh: 0.58, side: 0 },
+  ]
   ctx.globalCompositeOperation = 'lighter'
+  for (let ti = 0; ti < torchTowers.length; ti++) {
+    const tt = torchTowers[ti]
+    const tx = tt.rx * w
+    const tWidth = Math.max(26, tt.rw * w)
+    const ty = archBaseY - tt.rh * st.h
+    const fx = tt.side === 1 ? tx + tWidth - 4 : tx + 4
+    const fy = ty + 4
+
+    const flick = reducedMotion
+      ? 1
+      : 0.86 + Math.sin(t * 11.5 + ti * 2.1) * 0.12 + Math.cos(t * 19.3 + ti * 4.7) * 0.08
+    const sway = reducedMotion ? 0 : Math.sin(t * 8.4 + ti * 1.7) * 2.1
+    const glowR = Math.max(20, Math.min(40, w * 0.03)) * flick
+
+    // Warm torchlight radial halo illuminating nearby tower stonework
+    const tg = ctx.createRadialGradient(fx, fy - 3, 1.5, fx, fy - 3, glowR)
+    tg.addColorStop(0, biome.torchGlow)
+    tg.addColorStop(0.45, biome.moteGlow)
+    tg.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.globalAlpha = 0.72
+    ctx.fillStyle = tg
+    ctx.beginPath()
+    ctx.arc(fx, fy - 3, glowR, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Dancing outer flame tongue
+    ctx.globalAlpha = 0.92
+    ctx.fillStyle = biome.accent
+    ctx.beginPath()
+    ctx.moveTo(fx - 4.2, fy + 1)
+    ctx.quadraticCurveTo(fx - 4.8, fy - 7 * flick, fx + sway, fy - 13 * flick)
+    ctx.quadraticCurveTo(fx + 4.8, fy - 7 * flick, fx + 4.2, fy + 1)
+    ctx.closePath()
+    ctx.fill()
+
+    // Hot incandescent flame core
+    ctx.globalAlpha = 0.96
+    ctx.fillStyle = biome.torchCore
+    ctx.beginPath()
+    ctx.moveTo(fx - 2.2, fy + 0.5)
+    ctx.quadraticCurveTo(fx - 2, fy - 4.5 * flick, fx + sway * 0.5, fy - 8 * flick)
+    ctx.quadraticCurveTo(fx + 2, fy - 4.5 * flick, fx + 2.2, fy + 0.5)
+    ctx.closePath()
+    ctx.fill()
+  }
+
+  // 4. Gently rising golden ember motes / snow / spores
+  const count = reducedMotion ? 10 : 30
+  const falling = biome.id === 'frost-citadel'
   for (let i = 0; i < count; i++) {
     const seedX = bhash(i * 29 + 7)
     const seedY = bhash(i * 47 + 13)

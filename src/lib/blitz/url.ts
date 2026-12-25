@@ -61,6 +61,12 @@ export function encodeShareQuery(payload: BlitzSharePayload): string {
 export function decodeShareQuery(search: string): BlitzSharePayload | null {
   if (!search) return null
   const params = new URLSearchParams(search.startsWith('?') ? search : `?${search}`)
+  // Support compact ?r=<BLITZ:...> challenge/replay links as well as ?blitz=...&drops=...
+  const compactR = params.get('r')?.trim()
+  if (compactR) {
+    const fromCode = decodeChallengeCode(compactR)
+    if (fromCode) return fromCode
+  }
   const arenaId = params.get('blitz')?.trim() ?? ''
   if (!VALID_ARENA_RE.test(arenaId)) return null
   const drops = decodeDrops(params.get('drops'))
@@ -69,6 +75,17 @@ export function decodeShareQuery(search: string): BlitzSharePayload | null {
   const parsedScore = rawScore ? Number.parseInt(rawScore, 36) : undefined
   const targetScore = parsedScore && Number.isFinite(parsedScore) && parsedScore > 0 ? parsedScore : undefined
   return { arenaId, drops, targetScore }
+}
+
+/**
+ * Returns true when the URL carries a replay/challenge link (?r=... or ?blitz=...&drops=...)
+ * so the game bypasses the title screen and enters gameplay immediately.
+ */
+export function shouldBypassTitle(search: string): boolean {
+  if (!search) return false
+  const params = new URLSearchParams(search.startsWith('?') ? search : `?${search}`)
+  if (params.has('r')) return true
+  return decodeShareQuery(search) !== null
 }
 
 /** Portal-safe challenge code (no http/https URLs). */
