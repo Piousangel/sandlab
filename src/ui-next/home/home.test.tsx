@@ -449,21 +449,11 @@ describe('#498 무GPU 공유 장면 미리보기', () => {
     expect(deps.renderThumb).not.toHaveBeenCalled()
   })
 
-  it('#s=<pick id>: 단건 API + 정적 픽 썸네일, API 실패 시에도 정적 픽 폴백', async () => {
+  it('#s=<pick id>: 정적 픽 즉시 반환 (불필요한 API 호출·4초 대기 0)', async () => {
     const deps = makeDeps()
     const res = await resolveNoGpuScene(`#s=${pick.id}`, deps)
-    expect(deps.getScene).toHaveBeenCalledWith(pick.id)
+    expect(deps.getScene).not.toHaveBeenCalled()
     expect(res).toEqual({
-      kind: 'scene',
-      id: pick.id,
-      title: pick.title,
-      creatorName: SANDLAB_CREATOR,
-      imgSrc: pickThumb(pick.id),
-      alt: pick.alt,
-    })
-
-    const offline = makeDeps({ getScene: vi.fn().mockRejectedValue(new Error('offline')) })
-    expect(await resolveNoGpuScene(`#s=${pick.id}`, offline)).toEqual({
       kind: 'scene',
       id: pick.id,
       title: pick.title,
@@ -474,8 +464,10 @@ describe('#498 무GPU 공유 장면 미리보기', () => {
   })
 
   it('#s=<사용자 장면 id>: 단건 API 제목·작성자 + /api/scenes/<id>/thumb, 없는 id면 null', async () => {
+    const ac = new AbortController()
     const userDeps = makeDeps({
       getScene: vi.fn().mockResolvedValue({ title: 'Lava bridge', creatorName: 'sora' }),
+      signal: ac.signal,
     })
     expect(await resolveNoGpuScene('#s=UserSc01', userDeps)).toEqual({
       kind: 'scene',
@@ -485,11 +477,36 @@ describe('#498 무GPU 공유 장면 미리보기', () => {
       imgSrc: '/api/scenes/UserSc01/thumb',
       alt: 'Lava bridge',
     })
+    expect(userDeps.getScene).toHaveBeenCalledWith('UserSc01', ac.signal)
 
     const missingDeps = makeDeps({
       getScene: vi.fn().mockRejectedValue(new Error('HTTP 404')),
     })
     expect(await resolveNoGpuScene('#s=zzzzzzzz404x', missingDeps)).toBeNull()
+  })
+
+  it('AbortSignal: 이미 취소됐거나 in-flight 중 취소되면 null 반환 (늦은 응답 오염 차단)', async () => {
+    const preAborted = new AbortController()
+    preAborted.abort()
+    const preDeps = makeDeps({ signal: preAborted.signal })
+    expect(await resolveNoGpuScene('#s=UserSc01', preDeps)).toBeNull()
+    expect(preDeps.getScene).not.toHaveBeenCalled()
+
+    const midAborted = new AbortController()
+    let finish!: (v: { title: string; creatorName: string }) => void
+    const midDeps = makeDeps({
+      signal: midAborted.signal,
+      getScene: vi.fn(
+        () =>
+          new Promise<{ title: string; creatorName: string }>((resolve) => {
+            finish = resolve
+          }),
+      ),
+    })
+    const pending = resolveNoGpuScene('#s=SlowSc01', midDeps)
+    midAborted.abort()
+    finish({ title: 'Stale Scene', creatorName: 'late' })
+    expect(await pending).toBeNull()
   })
 
   it('#s=와 #g=가 둘 다 있으면 #s= 우선(readShare 호출 0)', async () => {

@@ -353,6 +353,127 @@ for (const badHash of ['#s=zzzzzzzz404x', '#g=AAAA', '#g=!!!!']) {
   await c.close()
 }
 
+// 7) #s= · #g= → 빈 / 뒤로가기(hashchange) 시 기본 무GPU 홈 복원
+for (const [label, startHash, expectedAttr] of [
+  ['#s=', `#s=${PICK_ID}`, 'scene'],
+  ['#g=', `#g=${GOLDEN_G}`, 'link'],
+]) {
+  const c = await newNoGpuContext({ width: 390, height: 844 })
+  const p = await c.newPage()
+  const errs = []
+  p.on('pageerror', (e) => errs.push(String(e)))
+  await p.goto(`${srv.base}/`, { waitUntil: 'load' })
+  await p.waitForSelector('[data-sl-home="no-gpu"]', { timeout: 15_000 })
+  await p.evaluate((h) => {
+    location.hash = h
+  }, startHash)
+  await p.waitForSelector(`[data-sl-home="no-gpu"][data-sl-nogpu-scene="${expectedAttr}"]`, { timeout: 15_000 }).catch(() => {})
+  const shownBefore = await p.getAttribute('[data-sl-home]', 'data-sl-nogpu-scene')
+  await p.goBack()
+  await p.waitForFunction(
+    () => !document.querySelector('[data-sl-home]')?.hasAttribute('data-sl-nogpu-scene') && document.querySelector('h1')?.textContent?.trim() === 'The puzzles work here.',
+    null,
+    { timeout: 10_000 },
+  ).catch(() => {})
+  await p.waitForTimeout(300)
+  const snap = await plainNoGpuSnapshot(p)
+  const frames = await p.locator('.sl-nogpu-scene-frame').count()
+  const sameAsPlain = JSON.stringify(snap) === JSON.stringify(plainSnaps['390'])
+  check(
+    `390 ${label} → 빈 / hashchange 뒤로가기: 기본 무GPU 홈 복원`,
+    shownBefore === expectedAttr && sameAsPlain && frames === 0 && errs.length === 0,
+    `before=${shownBefore} sameAsPlain=${sameAsPlain} frames=${frames} errs=${errs.length}`,
+  )
+  await c.close()
+}
+
+// 8) 느린 in-flight #s= 응답이 hashchange(/) 이후 늦게 도착해도 화면 미오염 + 요청 취소 확인
+{
+  const c = await newNoGpuContext({ width: 390, height: 844 })
+  let aborted = false
+  let releaseSlow
+  let markStarted
+  const slowStarted = new Promise((r) => {
+    markStarted = r
+  })
+  const slowGate = new Promise((r) => {
+    releaseSlow = r
+  })
+  await c.route('**/api/scenes/SlowUser01', async (route) => {
+    markStarted()
+    await slowGate
+    try {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'SlowUser01', title: 'Stale Late Scene', creatorName: 'ghost', w: 1200, h: 600, votes: 0, createdAt: 0 }),
+      })
+    } catch {
+      aborted = true
+    }
+  })
+  const p = await c.newPage()
+  const errs = []
+  p.on('pageerror', (e) => errs.push(String(e)))
+  p.on('requestfailed', (req) => {
+    if (req.url().includes('/api/scenes/SlowUser01')) aborted = true
+  })
+  await p.goto(`${srv.base}/`, { waitUntil: 'load' })
+  await p.waitForSelector('[data-sl-home="no-gpu"]', { timeout: 15_000 })
+  await p.evaluate(() => {
+    location.hash = '#s=SlowUser01'
+  })
+  await Promise.race([slowStarted, p.waitForTimeout(3000)])
+  await p.goBack()
+  await p.waitForTimeout(100)
+  releaseSlow()
+  await p.waitForTimeout(500)
+  const snap = await plainNoGpuSnapshot(p)
+  const body = await p.locator('body').innerText()
+  const sameAsPlain = JSON.stringify(snap) === JSON.stringify(plainSnaps['390'])
+  check(
+    '390 느린 in-flight #s= hashchange(/) 이후 늦은 응답 미오염',
+    sameAsPlain && aborted && !body.includes('Stale Late Scene') && errs.length === 0,
+    `sameAsPlain=${sameAsPlain} aborted=${aborted} staleVisible=${body.includes('Stale Late Scene')} errs=${errs.length}`,
+  )
+  await c.close()
+}
+
+// 9) 썸네일 onError 시 오류 문구·빈 틀 0건으로 기본 무GPU 홈 폴백
+{
+  const c = await newNoGpuContext({ width: 390, height: 844 })
+  await c.route('**/api/scenes/BrokenThmb01', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: 'BrokenThmb01', title: 'Missing Thumb Scene', creatorName: 'tester', w: 1200, h: 600, votes: 0, createdAt: 0 }),
+    }),
+  )
+  await c.route('**/api/scenes/BrokenThmb01/thumb', (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' }))
+  const p = await c.newPage()
+  const errs = []
+  p.on('pageerror', (e) => errs.push(String(e)))
+  await p.goto(`${srv.base}/#s=BrokenThmb01`, { waitUntil: 'load' })
+  await p.waitForFunction(
+    () =>
+      document.querySelector('[data-sl-home]')?.getAttribute('data-sl-home') === 'no-gpu' &&
+      !document.querySelector('[data-sl-home]')?.hasAttribute('data-sl-nogpu-scene') &&
+      document.querySelector('.sl-nogpu-scene-frame') === null,
+    null,
+    { timeout: 15_000 },
+  ).catch(() => {})
+  await p.waitForTimeout(400)
+  const snap = await plainNoGpuSnapshot(p)
+  const frames = await p.locator('.sl-nogpu-scene-frame').count()
+  const sameAsPlain = JSON.stringify(snap) === JSON.stringify(plainSnaps['390'])
+  check(
+    '390 썸네일 onError: 오류 문구·빈 틀 0, 기본 무GPU 홈 폴백',
+    sameAsPlain && frames === 0 && errs.length === 0,
+    `sameAsPlain=${sameAsPlain} frames=${frames} errs=${errs.length}`,
+  )
+  await c.close()
+}
+
 await browser.close()
 srv.close()
 baseSrv?.close()

@@ -188,7 +188,8 @@ export function noGpuHeadline(scene: NoGpuScene | null): { title: string; sub: s
 
 /**
  * 무GPU 분기(#498)에서 해시의 공유 장면(#s= · #g=)을 GPU 없이 읽어 미리보기 데이터로 만든다.
- * 해시에 장면이 없거나 없는 id·깨진 #g=이면 null(오류 문구·빈 틀 0 — 기존 무GPU 홈 그대로 폴백).
+ * 정적 Sandlab pick은 네트워크 없이 즉시 반환하고, 일반 장면(#s=)은 AbortSignal과 함께 단건 API를 조회한다.
+ * 해시에 장면이 없거나 취소됨·없는 id·깨진 #g=이면 null(오류 문구·빈 틀 0 — 기존 무GPU 홈 그대로 폴백).
  */
 export async function resolveNoGpuScene(
   hash: string,
@@ -197,49 +198,52 @@ export async function resolveNoGpuScene(
     h: number
     sceneId: (h: string) => string | null
     hasLink: (h: string) => boolean
-    getScene: (id: string) => Promise<{ title?: string | null; creatorName?: string | null }>
+    getScene: (id: string, signal?: AbortSignal) => Promise<{ title?: string | null; creatorName?: string | null }>
     pickOf: (id: string) => { id: string; title: string; alt: string } | undefined
     pickThumb: (id: string) => string
     sandlabCreator: string
     readShare: () => Promise<{ cells: Uint32Array<ArrayBuffer>; w: number; h: number } | null>
     renderThumb: (cells: Uint32Array<ArrayBuffer>, w: number, h: number) => Promise<string>
+    signal?: AbortSignal
   },
 ): Promise<NoGpuScene | null> {
+  if (deps.signal?.aborted) return null
   const sid = deps.sceneId(hash)
   if (sid) {
     const pick = deps.pickOf(sid)
+    if (pick) {
+      return {
+        kind: 'scene',
+        id: pick.id,
+        title: pick.title,
+        creatorName: deps.sandlabCreator,
+        imgSrc: deps.pickThumb(pick.id),
+        alt: pick.alt,
+      }
+    }
     try {
-      const sc = await deps.getScene(sid)
+      const sc = await deps.getScene(sid, deps.signal)
+      if (deps.signal?.aborted) return null
       const title = (sc.title || '').trim() || 'Untitled'
-      const creatorName = sc.creatorName ?? (pick ? deps.sandlabCreator : null)
+      const creatorName = sc.creatorName ?? null
       return {
         kind: 'scene',
         id: sid,
         title,
         creatorName,
-        imgSrc: pick ? deps.pickThumb(sid) : `/api/scenes/${encodeURIComponent(sid)}/thumb`,
-        alt: pick ? pick.alt : title,
+        imgSrc: `/api/scenes/${encodeURIComponent(sid)}/thumb`,
+        alt: title,
       }
     } catch {
-      if (pick) {
-        return {
-          kind: 'scene',
-          id: pick.id,
-          title: pick.title,
-          creatorName: deps.sandlabCreator,
-          imgSrc: deps.pickThumb(pick.id),
-          alt: pick.alt,
-        }
-      }
       return null
     }
   }
   if (deps.hasLink(hash)) {
     try {
       const dec = await deps.readShare()
-      if (!dec || dec.w !== deps.w || dec.h !== deps.h) return null
+      if (deps.signal?.aborted || !dec || dec.w !== deps.w || dec.h !== deps.h) return null
       const png = await deps.renderThumb(dec.cells, dec.w, dec.h)
-      if (!png) return null
+      if (deps.signal?.aborted || !png) return null
       return {
         kind: 'link',
         imgSrc: `data:image/png;base64,${png}`,

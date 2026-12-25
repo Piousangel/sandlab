@@ -82,6 +82,11 @@ export function HomePour() {
   const [lost, setLost] = useState(false)
   const [advice, setAdvice] = useState<GpuAdvice | null>(null)
   const [noGpuScene, setNoGpuScene] = useState<NoGpuScene | null>(null)
+  // 무GPU 비동기 장면 요청 제어(#498): hashchange·언마운트 시 이전 요청 취소 + 최신 해시/시퀀스 재검증
+  const noGpuAdviceRef = useRef<GpuAdvice | null>(null)
+  const noGpuReqRef = useRef(0)
+  const noGpuAbortRef = useRef<AbortController | null>(null)
+  const mountedRef = useRef(true)
   const [sel, setSel] = useState('sand')
   const [radius, setRadius] = useState(DEFAULT_BRUSH)
   const radiusRef = useRef(radius)
@@ -113,10 +118,44 @@ export function HomePour() {
     toastTimer.current = setTimeout(() => setToast(null), 2600)
   }, [])
 
+  const syncNoGpuHash = useCallback((nextHash: string, nextAdvice: GpuAdvice) => {
+    noGpuAbortRef.current?.abort()
+    noGpuAbortRef.current = null
+    const req = ++noGpuReqRef.current
+    // 해시에 공유 장면이 없으면 즉시 기본 무GPU 홈으로 복원(지연·변화 0)
+    if (!sceneIdFromHash(nextHash) && !hasEmbeddedScene(nextHash)) {
+      loadedSceneId.current = null
+      setNoGpuScene(null)
+      setAdvice(nextAdvice)
+      return
+    }
+    const ac = new AbortController()
+    noGpuAbortRef.current = ac
+    void resolveNoGpuScene(nextHash, {
+      w: W,
+      h: H,
+      sceneId: sceneIdFromHash,
+      hasLink: hasEmbeddedScene,
+      getScene: (id, signal) => fetchSceneMeta(id, signal, 4000),
+      pickOf: (id) => PICKS.find((p) => p.id === id),
+      pickThumb,
+      sandlabCreator: SANDLAB_CREATOR,
+      readShare: readShareUrl,
+      renderThumb: (cells, w, h) => makeThumb(cells, w, h, PRESETS),
+      signal: ac.signal,
+    }).then((scene) => {
+      if (!mountedRef.current || ac.signal.aborted || req !== noGpuReqRef.current || location.hash !== nextHash) return
+      loadedSceneId.current = scene?.kind === 'scene' ? scene.id : null
+      setNoGpuScene(scene)
+      setAdvice(nextAdvice)
+    })
+  }, [])
+
   // 엔진 + 해시 진입. 옛 홈(SandCanvas)과 같은 순서: init → (#s= 갤러리 | #g= URL) 복원 → start.
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+    mountedRef.current = true
     let disposed = false
     const hash = location.hash
     if (sceneIdFromHash(hash) || hasEmbeddedScene(hash)) setEntry({ kind: 'opening' })
@@ -176,49 +215,38 @@ export function HomePour() {
         if (disposed) return
         const ua = navigator.userAgent || ''
         const nextAdvice = gpuAdvice(ua)
+        noGpuAdviceRef.current = nextAdvice
         trackEvent('gpu_unsupported', uaClass(ua), 0) // value 0 = 홈 샌드박스(옛 홈과 같은 계측)
         // #498: 해시에 공유 장면(#s= · #g=)이 있을 때만 GPU 없이 미리보기를 읽어 함께 그린다(해시 없는 홈은 지연·변화 0)
-        const currentHash = location.hash
-        if (!sceneIdFromHash(currentHash) && !hasEmbeddedScene(currentHash)) {
-          setAdvice(nextAdvice)
-          return
-        }
-        void resolveNoGpuScene(currentHash, {
-          w: W,
-          h: H,
-          sceneId: sceneIdFromHash,
-          hasLink: hasEmbeddedScene,
-          getScene: (id) => withTimeout(getScene(id), 4000),
-          pickOf: (id) => PICKS.find((p) => p.id === id),
-          pickThumb,
-          sandlabCreator: SANDLAB_CREATOR,
-          readShare: readShareUrl,
-          renderThumb: (cells, w, h) => makeThumb(cells, w, h, PRESETS),
-        }).then((scene) => {
-          if (disposed) return
-          if (scene?.kind === 'scene') loadedSceneId.current = scene.id
-          setNoGpuScene(scene)
-          setAdvice(nextAdvice)
-        })
+        syncNoGpuHash(location.hash, nextAdvice)
       },
     )
     return () => {
       disposed = true
+      mountedRef.current = false
+      noGpuReqRef.current++
+      noGpuAbortRef.current?.abort()
+      noGpuAbortRef.current = null
       eng.destroy()
       engineRef.current = null
     }
-  }, [])
+  }, [syncNoGpuHash])
 
   // 홈 안에서 /#s=… (벽 미리보기 카드)로 해시만 바뀌면 엔진이 다시 읽지 않는다 → 새로고침해서 연다.
+  // 무GPU 모드에서는 뒤로가기(빈 해시) 포함 모든 hashchange를 인플레이스 재동기화 + 진행 중 요청 취소로 처리한다(#498).
   useEffect(() => {
     // 비교 기준은 '지금 캔버스에 열린 장면'(공유 시트의 replaceState는 hashchange를 안 내므로 직전 해시를 믿지 않는다)
     const on = () => {
+      if (noGpuAdviceRef.current) {
+        syncNoGpuHash(location.hash, noGpuAdviceRef.current)
+        return
+      }
       const opened = loadedSceneId.current ? `#s=${loadedSceneId.current}` : ''
       if (hashNeedsReload(opened, location.hash, sceneIdFromHash)) location.reload()
     }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
-  }, [])
+  }, [syncNoGpuHash])
 
   useEffect(() => {
     radiusRef.current = radius
@@ -584,7 +612,10 @@ export function HomePour() {
                 here={here}
                 toast={toast}
                 onCopy={() => copyHere(here, flash)}
-                onImgError={() => setNoGpuScene(null)}
+                onImgError={() => {
+                  loadedSceneId.current = null
+                  setNoGpuScene(null)
+                }}
               />
               <div key="nogpu-first" className="sl-home-below sl-home-below-first">
                 <StartCard />
@@ -847,16 +878,28 @@ export function NoGpuSceneCard({
   )
 }
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  let id: ReturnType<typeof setTimeout> | undefined
-  return Promise.race([
-    p.finally(() => {
-      if (id !== undefined) clearTimeout(id)
-    }),
-    new Promise<never>((_, rej) => {
-      id = setTimeout(() => rej(new Error('timeout')), ms)
-    }),
-  ])
+/** 무GPU 일반 장면 단건 조회: 기존 /api/scenes/:id를 그대로 쓰되 AbortSignal·타임아웃 취소를 연결한다. */
+async function fetchSceneMeta(
+  id: string,
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): Promise<{ title?: string | null; creatorName?: string | null }> {
+  const ac = new AbortController()
+  const onAbort = () => ac.abort()
+  if (signal?.aborted) {
+    ac.abort()
+  } else {
+    signal?.addEventListener('abort', onAbort, { once: true })
+  }
+  const timer = setTimeout(() => ac.abort(), timeoutMs)
+  try {
+    const r = await fetch(`/api/scenes/${encodeURIComponent(id)}`, { signal: ac.signal })
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    return (await r.json()) as { title?: string | null; creatorName?: string | null }
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
+  }
 }
 
 async function copyHere(url: string, flash: (m: string) => void) {
