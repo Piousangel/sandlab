@@ -10,7 +10,7 @@ export const MARKS = [AD_LOADER_MARK, AD_UNIT_MARK]
 // 광고 허용 페이지 (out/ 기준 상대 경로). 정규식은 동적 세그먼트용.
 // /privacy·/terms·/contact는 광고 없음(정책 페이지에 광고 = 인벤토리 부풀리기로 보인다, 2026-10-09 감사).
 // /learn 목록은 링크 모음이라 본문이 얇다(약 216단어) — 광고 없음(2026-11-16 AdSense 재검토 점검).
-export const ALLOW = [/^play\.html$/, /^play\/[^/]+\/guide\.html$/, /^learn\/[a-z0-9-]+\.html$/, /^materials\.html$/, /^materials\/[a-z]+\.html$/, /^about\.html$/]
+export const ALLOW = [/^guide\.html$/, /^play\.html$/, /^play\/[^/]+\/guide\.html$/, /^learn\/[a-z0-9-]+\.html$/, /^materials\.html$/, /^materials\/[a-z]+\.html$/, /^about\.html$/]
 export const CANVAS = [/^play\/(?!.*\/guide\.html$).+\.html$/, /^spill\//, /^d\//]
 
 /** out/ 상대 경로가 광고 허용 페이지인가(퍼즐·캔버스 화면은 허용 정규식에 걸려도 아니다) */

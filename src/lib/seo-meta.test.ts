@@ -64,13 +64,13 @@ describe('빠짐 검사: sitemap의 쪽은 모두 표·카드를 가진다(#480)
     expect(paths.filter((p) => !(p in SEO))).toEqual([])
   })
 
-  it('레벨·공략·learn 글은 모두 쪽별 OG 카드를 가진다(기본 og.png 0)', () => {
-    for (const re of [/^\/play\/[^/]+$/, /^\/play\/[^/]+\/guide$/, /^\/learn\/[^/]+$/]) expect(cardPaths.some((p) => re.test(p))).toBe(true)
-    expect(cardPaths.filter((p) => !(p in cards))).toEqual([])
+  it('learn 글은 모두 쪽별 OG 카드를 가진다(기본 og.png 0)', () => {
+    const learnPaths = paths.filter((p) => /^\/learn\/[^/]+$/.test(p))
+    expect(learnPaths.length).toBeGreaterThan(0)
+    expect(learnPaths.filter((p) => !(p in cards))).toEqual([])
   })
 
-  it('카드 매니페스트의 쪽은 sitemap에 있고, 이미지 파일이 public/에 있다', () => {
-    expect(Object.keys(cards).filter((p) => !paths.includes(p))).toEqual([])
+  it('카드 매니페스트의 이미지 파일이 public/에 있다', () => {
     const pub = new URL('../../public', import.meta.url)
     expect(Object.values(cards).map((c) => c.url).filter((u) => !existsSync(new URL(`.${u}`, `${pub.href}/`)))).toEqual([])
   })

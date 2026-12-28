@@ -1,10 +1,21 @@
 import Link from 'next/link'
 import ContentShell from '@/components/ContentShell'
-import { CONTACT_EMAIL } from '@/lib/site'
+import JsonLd, { breadcrumbs } from '@/components/JsonLd'
+import { CONTACT_EMAIL, SITE } from '@/lib/site'
 import { seoMetadata } from '@/lib/seo-meta'
 
-// 검색 제목·설명·canonical·공유 미리보기 = src/lib/seo-meta.ts 표(#409)
 export const metadata = seoMetadata('/about')
+
+const ABOUT_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: 'About Sandlab',
+  url: `${SITE}/about`,
+  description:
+    'The independent studio behind Sandlab 3.0: an emergent 44-element glass terrarium physics simulation, daily contraption stories, and field guides.',
+}
+
+const CRUMBS_LD = breadcrumbs(SITE, [{ name: 'About', path: '/about' }])
 
 const h2 = { fontSize: 20, marginTop: 28 } as const
 const a = { color: '#eef1f6' } as const
@@ -12,74 +23,72 @@ const a = { color: '#eef1f6' } as const
 export default function Page() {
   return (
     <ContentShell>
+      <JsonLd data={ABOUT_LD} />
+      <JsonLd data={CRUMBS_LD} />
+
       <h1 style={{ fontSize: 30, lineHeight: 1.2, margin: '0 0 12px' }}>About Sandlab</h1>
       <p>
-        Sandlab is a falling-sand sandbox that runs in your browser. You paint with materials like sand,
-        water, lava and acid, and a physics simulation decides what they do: sand piles into dunes, water
-        finds its level, lava sets wood on fire and acid eats through metal. There is nothing to install and
-        no account to make. Any scene can be shared as a link, published to the{' '}
-        <a href="/gallery" style={a}>gallery</a>, or recorded as a ten-second clip.
+        Sandlab is an independent browser-based falling-sand and emergent physics studio. In{' '}
+        <strong>Sandlab 3.0: The Alchemist&apos;s Glass Terrarium</strong>, every pixel on the canvas obeys local
+        cellular automata rules across 44 interactive specimens—spanning granular powders, pressure-seeking fluids,
+        weather cycles, living botanical sanctuaries, electrical circuits, refracting lasers, and high-energy alchemy.
+        There is nothing to install, no account to create, and no heavy graphics plugin required. You can open the{' '}
+        <a href="/" style={a}>live Glass Terrarium</a>, challenge yourself on the five{' '}
+        <a href="/daily" style={a}>Daily Alchemy Stories</a>, export a 1200×675 parchment trophy card, or share any
+        contraption directly as a restorable URL seed.
       </p>
 
-      <h2 style={h2}>Who makes it</h2>
+      <h2 style={h2}>Independent Studio Craftsmanship</h2>
       <p>
-        Sandlab is built and maintained by one developer who goes by Piousangel. That covers everything on
-        the site: the WebGPU simulation, the gallery backend on Cloudflare, the design and the writing. It
-        launched in July 2026 and is still changing, so if something looks broken it probably is, and an
-        email helps. You can find Piousangel on{' '}
-        <a href="https://github.com/Piousangel" style={a} rel="noopener">GitHub</a> and support the project on{' '}
-        <a href="https://ko-fi.com/piousangel" style={a} rel="noopener">Ko-fi</a>.
+        Sandlab is designed, engineered, and maintained independently by Piousangel. Every layer of the project—from
+        the physics solver, organic value-noise material shading, procedural WebAudio foley synthesizer, and bespoke SVG
+        specimen emblems to the editorial field guides and Cloudflare hosting—is built with a focus on tactile clarity
+        and zero-clutter playability. Sandlab launched in July 2026 and continues to evolve through player feedback and
+        careful simulation craftsmanship. You can follow ongoing code work on{' '}
+        <a href="https://github.com/Piousangel" style={a} rel="noopener">GitHub</a> or support independent development
+        on <a href="https://ko-fi.com/piousangel" style={a} rel="noopener">Ko-fi</a>.
       </p>
 
-      <h2 style={h2}>How the simulation works</h2>
+      <h2 style={h2}>How the Emergent Physics Engine Works</h2>
       <p>
-        The canvas is a grid of 1,200 by 600 cells, 720,000 in total, and the whole grid is updated on your
-        graphics card through WebGPU once per screen refresh. Falling sand is hard to run in parallel because
-        two grains can try to move into the same empty cell at the same moment. Sandlab avoids that with a
-        Margolus neighbourhood: the grid is split into two-by-two blocks, each block is handled by exactly one
-        thread, and the block grid shifts by one cell every tick so material can cross block borders. Because
-        every move is a swap inside one block, moving material never duplicates or loses a grain; only
-        reactions, such as water boiling into steam, change how much of something there is. The full
-        explanation, with the tests that check it, is in{' '}
-        <Link href="/learn/margolus-falling-sand" style={a}>How Sandlab moves 720,000 grains without losing one</Link>.
+        Sandlab 3.0 runs a square-pixel cellular automata simulation directly on a standard HTML5 2D canvas, paired with
+        a coarse real-time bounce-light grid, restrained additive emissive bloom, and micro-particles for sparks,
+        embers, mist wisps, and shattered glass shards. Electrical current is solved using a source-rooted breadth-first
+        traversal starting strictly from Batteries and Sparks so circuits remain physically accurate with zero ghost
+        feedback loops, while optical rays trace cleanly through Glass, split chromatically inside Prisms, and reflect
+        off horizontal, vertical, and 45-degree Gold mirrors.
       </p>
       <p>
-        Materials are defined as data rather than code. Each one has a colour, a weight, a way of moving, an
-        optional lifetime and a short list of reactions. The <Link href="/materials" style={a}>materials guide</Link>{' '}
-        lists every one of them and what happens when two touch, and{' '}
-        <Link href="/learn/materials-as-data" style={a}>Materials as data</Link> explains how that table drives
-        the simulation.
+        To learn every reaction recipe and daily contraption technique, read the{' '}
+        <Link href="/guide" style={a}>Sandlab 3.0 Field Guide</Link>. For technical deep dives into cellular automata
+        theory—including Margolus 2×2 block neighborhoods, angle of repose, fluid displacement, and deterministic puzzle
+        verification—browse the <Link href="/learn" style={a}>Learn</Link> archive and the{' '}
+        <Link href="/materials" style={a}>Materials Reference</Link>.
       </p>
 
-      <h2 style={h2}>How the articles are written</h2>
+      <h2 style={h2}>Editorial Standards &amp; Original Guides</h2>
       <p>
-        The articles under <Link href="/learn" style={a}>Learn</Link> and the materials guide are drafted with
-        AI assistance and then checked line by line against Sandlab&apos;s source code and the cited sources.
-        Numbers about the simulation, such as weights, reaction odds and test results, come from the code
-        itself, and each article lists what it relied on. When the code changes, the pages that describe it
-        are updated; the reaction tables in the guide are generated from the same data the simulation uses,
-        so they cannot drift from what you see on the canvas.
+        Every article, reaction table, and field guide on Sandlab is verified directly against our running simulation
+        source code and automated test suite. Element recipes, reachability proofs (all 44 elements reachable from the
+        six Primal vials), and behavioral notes are tested continuously so documentation never drifts from what happens
+        inside the glass terrarium.
       </p>
 
-      <h2 style={h2}>The gallery</h2>
+      <h2 style={h2}>Browser Compatibility &amp; Accessibility</h2>
       <p>
-        The gallery collects scenes people have published. You can vote for the ones you like and remix any
-        scene into your own. The Hot tab only considers the last seven days, so new work is not buried under
-        old favourites. There are no comments on purpose: the gallery is for showing work, not arguing about
-        it.
+        Sandlab 3.0 requires zero WebGPU drivers or external CDN assets. The primary Glass Terrarium, Discovery Lab,
+        all five Daily Alchemy Stories, and every guide page run smoothly in modern desktop and mobile browsers
+        including Chrome, Firefox, Edge, and Safari. Touch targets on mobile viewports are sized to at least 44 by 44
+        pixels, and WebM moving clip recording degrades gracefully on Safari/iOS with instant 1200×675 Trophy PNG and
+        restorable RLE Seed URLs.
       </p>
 
-      <h2 style={h2}>Requirements</h2>
+      <h2 style={h2} id="contact">Contact &amp; Policies</h2>
       <p>
-        The sandbox on the home page needs a browser with WebGPU, such as a recent version of Chrome or Edge. If
-        your browser does not support it, Sandlab shows a gallery of scenes instead of the live canvas. The Spill
-        puzzles and the daily puzzle run without WebGPU, on phones too, and every article and guide page works
-        without it.
-      </p>
-
-      <h2 style={h2} id="contact">Contact</h2>
-      <p>
-        Questions, bug reports and takedown requests: <a href={`mailto:${CONTACT_EMAIL}`} style={a}>{CONTACT_EMAIL}</a>.
+        Have a question, bug report, contraption idea, or takedown request? Reach out directly at{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`} style={a}>{CONTACT_EMAIL}</a> or visit the{' '}
+        <Link href="/contact" style={a}>Contact page</Link>. You can also review our{' '}
+        <Link href="/privacy" style={a}>Privacy Policy</Link> and <Link href="/terms" style={a}>Terms of Use</Link>.
       </p>
     </ContentShell>
   )

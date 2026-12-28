@@ -18,8 +18,13 @@ export const SEO: Readonly<Record<string, Seo>> = {
   // 홈·허브
   '/': {
     q: 'falling sand game online · sand simulator online',
-    title: 'Falling sand game online — free sand simulator | Sandlab.app',
-    description: 'Play a free falling sand game in your browser: pour sand, water, lava and acid, watch them react, and share any scene as a link. No download, no sign-up.',
+    title: 'Sandlab 3.0 — Free Falling Sand Terrarium | Sandlab.app',
+    description: 'Play Sandlab 3.0 in your browser: discover 44 emergent physics elements, explore 3 living dioramas, solve 5 daily stories, and share trophy cards.',
+  },
+  '/guide': {
+    q: 'sandlab 3.0 guide · 44 elements recipes',
+    title: 'Sandlab 3.0 Field Guide: All 44 Elements & Recipes' + T,
+    description: 'Complete player guide to Sandlab 3.0: 5 emergent ecosystems, 44-element reaction ledger, 5 daily alchemy story strategies, and workbench controls.',
   },
   '/gallery': {
     q: 'sand art online · falling sand creations',
@@ -28,15 +33,176 @@ export const SEO: Readonly<Record<string, Seo>> = {
   },
   '/daily': {
     q: 'daily puzzle game online · daily physics puzzle',
-    title: 'Daily puzzle game: one free physics puzzle a day' + T,
-    description: 'A daily physics puzzle with sand and water, the same for everyone. It changes at midnight UTC. Plan your moves, press Run, share your stars. Works on phones.',
+    title: 'Daily Alchemy Stories: 5 Physics Challenges' + T,
+    description: 'Solve 5 sculpted visual story physics challenges in Sandlab 3.0: protect glass bridges, conjure rain clouds, shield circuits, and refract lasers.',
   },
   '/play': {
     q: 'physics puzzle games online · water puzzle game online',
     title: 'Physics puzzle games online: sand and water levels' + T,
-    description: 'Free physics puzzles in your browser. Dig channels, open gates and light fuses so falling sand and water fill the pots. Three stars a level, works on phones.',
+    description: 'Free physics puzzles in your browser. Dig channels, open gates and light fuses so sand and water fill the pots. Three stars a level, works on phones.',
   },
 
+  // learn
+  '/learn': {
+    q: 'how falling sand games work · how to make a falling sand game',
+    title: 'How falling sand games work: simulation articles' + T,
+    description: 'How to make a falling sand game, explained from a working one: the GPU block rule, water flow, sand piles, reactions and material tables, with tests.',
+  },
+  '/learn/margolus-falling-sand': {
+    q: 'falling sand gpu · margolus neighborhood · compute shader falling sand',
+    title: 'Falling sand on the GPU with a Margolus block rule' + T,
+    description: 'Why falling sand is hard to run in parallel, how a Margolus 2×2 block cellular automaton avoids GPU races, and tests proving no grain is created or lost.',
+  },
+  '/learn/materials-as-data': {
+    q: 'falling sand game elements · making a falling sand simulator',
+    title: 'Falling sand elements as data: 18 materials, one table',
+    description: 'How a falling sand game runs 18 elements with no per-element physics code: one shader reads one material table. How each row becomes behaviour, with tests.',
+  },
+  '/learn/history-of-falling-sand-games': {
+    q: 'falling sand game original · history',
+    title: 'History of falling sand games, from 2005 to today' + T,
+    description: 'Where the falling sand game came from: a 2005 Java applet on a Japanese blog, the powder and sandbox games that followed, and what Sandlab took from them.',
+  },
+  '/learn/how-spill-puzzles-are-checked': {
+    q: 'puzzle solver · how puzzle levels are tested',
+    title: 'How a solver checks every physics puzzle before release',
+    description: 'Before a Sandlab puzzle goes live, a script replays it hundreds to thousands of times: 16 seeds, shifted moves, every shortcut. What it checks and finds.',
+  },
+  '/learn/how-water-flows-in-spill': {
+    q: '2d water simulation cellular automata · water simulation cellular automata',
+    title: 'Water simulation with cellular automata: pressure and flow',
+    description: 'How water flows in a cellular automaton: it remembers which way it was going, gets pushed sideways by the water above and settles on a gentle staircase.',
+  },
+  '/learn/spill-reaction-rules': {
+    q: 'falling sand reactions · element reactions game',
+    title: 'Falling sand reactions: 15 rules for burn, melt, dissolve',
+    description: "The chemistry of Sandlab's puzzles is 15 contact rules and a burn timer. What each rule does, why those numbers were chosen, and measured burn times.",
+  },
+  '/learn/how-sand-piles-in-spill': {
+    q: 'sand angle of repose · sandpile cellular automata',
+    title: 'Why simulated sand piles at 45 degrees (angle of repose)',
+    description: 'Two rules inside a 2×2 block give simulated sand a 45-degree angle of repose, trays that drain partway, and water rising by an exact amount. Measured.',
+  },
+  '/learn/ice-steam-and-lava': {
+    q: 'what happens when lava touches water · lava and water make stone',
+    title: 'Lava meets water: phase changes in a falling sand game',
+    description: 'What happens when lava meets water without temperature: ice, steam and stone emerge from contact rules and timers. Measured crusts and melts.',
+  },
+  '/learn/acid-versus-stone': {
+    q: 'acid dissolve stone simulation · cellular automaton randomness',
+    title: 'Acid versus stone: how much rock one drop of acid eats',
+    description: 'Each acid cell eats about four stone cells before dissolving. Why that average decides whether one drop bores through a slab, measured over 32 seeds.',
+  },
+  '/learn/measuring-puzzle-difficulty': {
+    q: 'how to measure puzzle difficulty · puzzle difficulty rating',
+    title: 'How to measure puzzle difficulty: random plans to Par−1',
+    description: 'How Sandlab puts a number on puzzle difficulty: 1,000 random plans, a scripted player who knows the idea, and an exhaustive search one move short of Par.',
+  },
+
+  // 재료 — 원소마다 실제로 치는 질문(자동완성 'does acid dissolve stone'·'oil floats on water'·'lava and water make stone' 등)
+  '/materials': {
+    q: 'falling sand elements list · sandbox elements',
+    title: 'Falling sand elements list: every material and reaction',
+    description: 'Every element in Sandlab and how it reacts: how sand, water, lava, acid, fire and the rest move, and exactly what happens when any two of them touch.',
+  },
+  '/materials/stone': {
+    q: 'does acid dissolve stone',
+    title: 'Stone in falling sand: the solid only acid dissolves',
+    description: 'Stone never moves and shrugs off fire and lava; only acid eats it, 15% per contact. Plus how water turns a lava river into stone, with experiments to try.',
+  },
+  '/materials/metal': {
+    q: 'metal element sandbox · acid metal',
+    title: 'Metal element: heat-proof, but acid cuts it' + T,
+    description: 'Metal is a pale, heat-proof block in Sandlab. Fire and lava leave it intact, while acid cuts it faster than stone. Weight, reactions and experiments.',
+  },
+  '/materials/wood': {
+    q: 'how wood burns · falling sand wood',
+    title: 'How wood burns in a falling sand game' + T,
+    description: 'Wood is a solid, flammable building block in Sandlab: fire and lava turn it into flame and acid eats it quickly. Burn speeds, reactions and things to try.',
+  },
+  '/materials/plant': {
+    q: 'plant element sandbox',
+    title: 'Plant element: grows into water, burns faster than wood',
+    description: 'Plant is static green growth that slowly turns touching water into more plant and burns faster than wood. How it spreads, how it burns, and experiments.',
+  },
+  '/materials/ice': {
+    q: 'ice melts lava · ice element',
+    title: 'Ice in a sand simulator: freezes water, melts near lava',
+    description: 'Ice is a faintly glowing solid that freezes neighbouring water and melts on contact with fire or lava, turning lava into stone. Odds and experiments.',
+  },
+  '/materials/sand': {
+    q: 'sand physics · falling sand',
+    title: 'Sand physics: how grains fall, pile and sink' + T,
+    description: 'Sand is the reference powder of a falling sand game: it falls, piles into cones and settles under every lighter liquid. Its weight, rules and experiments.',
+  },
+  '/materials/salt': {
+    q: 'salt dissolves in water',
+    title: 'Salt dissolves in water: a falling sand experiment' + T,
+    description: 'Salt behaves like sand until water touches it, then it slowly disappears. How one puddle can dissolve any amount of salt, and three experiments to try.',
+  },
+  '/materials/gunpowder': {
+    q: 'gunpowder sandbox · gunpowder trail',
+    title: 'Gunpowder in a sandbox: trails, fuses and flashes' + T,
+    description: 'Gunpowder is a dark powder that flashes into fire at the touch of flame or lava and carries a burn along any trail. Reactions and experiments to try.',
+  },
+  '/materials/seed': {
+    q: 'seed grows with water sandbox',
+    title: 'Seed element: add water and watch it sprout' + T,
+    description: 'Seed is a light green powder that sprouts into plant wherever water reaches it. How seeds fall and grow in Sandlab, what they react with, and what to try.',
+  },
+  '/materials/water': {
+    q: 'falling sand water · water physics game',
+    title: 'Water in a falling sand game: flow, steam, fire, lava',
+    description: 'Water is the central liquid of Sandlab: it levels out, puts out fire, cools lava to stone and feeds slow reactions. Every rule, plus experiments to try.',
+  },
+  '/materials/oil': {
+    q: 'oil floats on water',
+    title: 'Oil floats on water and burns fast: falling sand oil',
+    description: 'Oil is the lightest liquid in Sandlab: it floats on water and acid and catches fire readily. Why it sits on top, how fast it burns, and experiments to try.',
+  },
+  '/materials/acid': {
+    q: 'what does acid dissolve',
+    title: 'What acid dissolves in falling sand, and what stops it',
+    description: 'Acid eats wood, metal and stone without being used up, and destroys itself only against water. Its odds per contact, what it cannot touch, and experiments.',
+  },
+  '/materials/lava': {
+    q: 'lava and water make stone',
+    title: 'Lava and water make stone: how lava works' + T,
+    description: 'Lava is a heavy, glowing liquid that ignites wood, plant and oil without cooling, and turns to stone when water or ice reaches it. Odds and experiments.',
+  },
+  '/materials/fire': {
+    q: 'how fire spreads · fire simulation',
+    title: 'Fire in a sand simulator: rising, spreading, burning out',
+    description: 'Fire is a short-lived, glowing gas that rises, spreads into fuel and burns out on its own. What catches, how fast, and experiments to try in Sandlab.',
+  },
+
+  // 정책·소개 — 브랜드 검색(동명 'SandLab' 게임과 구분: 'Sandlab.app')
+  '/about': {
+    q: 'sandlab.app · sandlab falling sand',
+    title: 'About Sandlab.app: 44-Element Glass Terrarium Studio',
+    description: 'Meet the independent developer behind Sandlab 3.0, a free 44-element emergent physics glass terrarium, daily story puzzles, and original field guides.',
+  },
+  '/privacy': {
+    q: 'sandlab privacy',
+    title: 'Privacy Policy: What Sandlab.app Stores and Why',
+    description: 'How Sandlab.app protects privacy: local-only Codex saves, no accounts, hashed rate limits, visitor counts, and AdSense cookie choices.',
+  },
+  '/terms': {
+    q: 'sandlab terms',
+    title: 'Terms of Use for Sandlab.app and Community Gallery',
+    description: 'Clear terms for using Sandlab 3.0, sharing RLE contraption seeds and trophy cards, publishing to the gallery, and requesting content removal.',
+  },
+  '/contact': {
+    q: 'contact sandlab',
+    title: 'Contact Sandlab.app: Support, Bugs & Feedback',
+    description: 'Reach Piousangel at hello@sandlab.app for Sandlab 3.0 bug reports, contraption feedback, scene removal requests, and general studio support.',
+  },
+}
+
+/**
+ * Legacy /play/<id> and /play/<id>/guide SEO entries (routes remain live HTTP 200 with noindex, follow; pruned from sitemap.xml).
+ */
+export const LEGACY_PLAY_SEO: Readonly<Record<string, Seo>> = {
   // 레벨 — 쪽마다 장치·목표가 다른 문장(같은 틀 반복 금지)
   '/play/1-1': {
     q: 'dig water puzzle · water puzzle game',
@@ -255,161 +421,6 @@ export const SEO: Readonly<Record<string, Seo>> = {
     description: 'Stuck on 2-11 Stone Skin? Open the hints one at a time and stop when a nudge is enough, or read on for the two-move answer and the way to reach par.',
   },
 
-  // learn
-  '/learn': {
-    q: 'how falling sand games work · how to make a falling sand game',
-    title: 'How falling sand games work: simulation articles' + T,
-    description: 'How to make a falling sand game, explained from a working one: the GPU block rule, water flow, sand piles, reactions and material tables, with tests.',
-  },
-  '/learn/margolus-falling-sand': {
-    q: 'falling sand gpu · margolus neighborhood · compute shader falling sand',
-    title: 'Falling sand on the GPU with a Margolus block rule' + T,
-    description: 'Why falling sand is hard to run in parallel, how a Margolus 2×2 block cellular automaton avoids races on the GPU, and tests that no grain is created or lost.',
-  },
-  '/learn/materials-as-data': {
-    q: 'falling sand game elements · making a falling sand simulator',
-    title: 'Falling sand elements as data: 18 materials, one table',
-    description: 'How a falling sand game can run 18 elements with no per-element physics code: one shader reads one material table. How a row becomes behaviour, and its tests.',
-  },
-  '/learn/history-of-falling-sand-games': {
-    q: 'falling sand game original · history',
-    title: 'History of falling sand games, from 2005 to today' + T,
-    description: 'Where the falling sand game came from: a 2005 Java applet on a Japanese blog, the powder and sandbox games that followed, and what Sandlab took from them.',
-  },
-  '/learn/how-spill-puzzles-are-checked': {
-    q: 'puzzle solver · how puzzle levels are tested',
-    title: 'How a solver checks every physics puzzle before release',
-    description: 'Before a Sandlab puzzle goes live, a script replays it hundreds to thousands of times: 16 seeds, shifted moves, every shortcut. What it checks and finds.',
-  },
-  '/learn/how-water-flows-in-spill': {
-    q: '2d water simulation cellular automata · water simulation cellular automata',
-    title: 'Water simulation with cellular automata: pressure and flow',
-    description: 'How water flows in a cellular automaton: it remembers which way it was going, gets pushed sideways by the water above and settles on a gentle staircase.',
-  },
-  '/learn/spill-reaction-rules': {
-    q: 'falling sand reactions · element reactions game',
-    title: 'Falling sand reactions: 15 rules for burn, melt, dissolve',
-    description: "The whole chemistry of Sandlab's puzzles is 15 contact rules and a burn timer. What each rule does, why the numbers are what they are, and measured burn times.",
-  },
-  '/learn/how-sand-piles-in-spill': {
-    q: 'sand angle of repose · sandpile cellular automata',
-    title: 'Why simulated sand piles at 45 degrees (angle of repose)',
-    description: 'Two rules inside a 2×2 block give simulated sand a 45-degree angle of repose, trays that drain only partway and water that rises by an exact amount. Measured.',
-  },
-  '/learn/ice-steam-and-lava': {
-    q: 'what happens when lava touches water · lava and water make stone',
-    title: 'Lava meets water: phase changes in a falling sand game',
-    description: 'What happens when lava touches water in a simulation with no temperature: ice, steam and stone come from contact rules and timers. Measured crusts and melts.',
-  },
-  '/learn/acid-versus-stone': {
-    q: 'acid dissolve stone simulation · cellular automaton randomness',
-    title: 'Acid versus stone: how much rock one drop of acid eats',
-    description: 'Each acid cell eats about four stone cells before it is used up. Why that average decides whether one drop bores through a slab, measured over 32 random seeds.',
-  },
-  '/learn/measuring-puzzle-difficulty': {
-    q: 'how to measure puzzle difficulty · puzzle difficulty rating',
-    title: 'How to measure puzzle difficulty: random plans to Par−1',
-    description: 'How Sandlab puts a number on puzzle difficulty: 1,000 random plans, a scripted player who knows the idea, and an exhaustive search one move short of Par.',
-  },
-
-  // 재료 — 원소마다 실제로 치는 질문(자동완성 'does acid dissolve stone'·'oil floats on water'·'lava and water make stone' 등)
-  '/materials': {
-    q: 'falling sand elements list · sandbox elements',
-    title: 'Falling sand elements list: every material and reaction',
-    description: 'Every element in Sandlab and how it reacts: how sand, water, lava, acid, fire and the rest move, and exactly what happens when any two of them touch.',
-  },
-  '/materials/stone': {
-    q: 'does acid dissolve stone',
-    title: 'Stone in falling sand: the solid only acid dissolves',
-    description: 'Stone never moves and shrugs off fire and lava; only acid eats it, 15% per contact. Plus how water turns a lava river into stone, with experiments to try.',
-  },
-  '/materials/metal': {
-    q: 'metal element sandbox · acid metal',
-    title: 'Metal element: heat-proof, but acid cuts it' + T,
-    description: 'Metal is a pale, heat-proof block in Sandlab. Fire and lava leave it alone, but acid cuts through it faster than stone. Its weight, reactions and experiments.',
-  },
-  '/materials/wood': {
-    q: 'how wood burns · falling sand wood',
-    title: 'How wood burns in a falling sand game' + T,
-    description: 'Wood is a solid, flammable building block in Sandlab: fire and lava turn it into flame and acid eats it quickly. Burn speeds, reactions and things to try.',
-  },
-  '/materials/plant': {
-    q: 'plant element sandbox',
-    title: 'Plant element: grows into water, burns faster than wood',
-    description: 'Plant is static green growth that slowly turns touching water into more plant and burns faster than wood. How it spreads, how it burns, and experiments.',
-  },
-  '/materials/ice': {
-    q: 'ice melts lava · ice element',
-    title: 'Ice in a sand simulator: freezes water, melts near lava',
-    description: 'Ice is a faintly glowing solid that freezes neighbouring water and melts on contact with fire or lava, turning lava to stone. Reaction odds and experiments.',
-  },
-  '/materials/sand': {
-    q: 'sand physics · falling sand',
-    title: 'Sand physics: how grains fall, pile and sink' + T,
-    description: 'Sand is the reference powder of a falling sand game: it falls, piles into cones and settles under every lighter liquid. Its weight, rules and experiments.',
-  },
-  '/materials/salt': {
-    q: 'salt dissolves in water',
-    title: 'Salt dissolves in water: a falling sand experiment' + T,
-    description: 'Salt behaves like sand until water touches it, then it slowly disappears. How one puddle can dissolve any amount of salt, and three experiments to try.',
-  },
-  '/materials/gunpowder': {
-    q: 'gunpowder sandbox · gunpowder trail',
-    title: 'Gunpowder in a sandbox: trails, fuses and flashes' + T,
-    description: 'Gunpowder is a dark powder that flashes into fire at the touch of flame or lava and carries a burn along any trail it forms. Reactions and experiments to try.',
-  },
-  '/materials/seed': {
-    q: 'seed grows with water sandbox',
-    title: 'Seed element: add water and watch it sprout' + T,
-    description: 'Seed is a light green powder that sprouts into plant wherever water reaches it. How seeds fall and grow in Sandlab, what they react with, and what to try.',
-  },
-  '/materials/water': {
-    q: 'falling sand water · water physics game',
-    title: 'Water in a falling sand game: flow, steam, fire, lava',
-    description: 'Water is the central liquid of Sandlab: it levels out, puts out fire, cools lava into stone and feeds most of the slow reactions. Every rule, with experiments.',
-  },
-  '/materials/oil': {
-    q: 'oil floats on water',
-    title: 'Oil floats on water and burns fast: falling sand oil',
-    description: 'Oil is the lightest liquid in Sandlab: it floats on water and acid and catches fire readily. Why it sits on top, how fast it burns, and experiments to try.',
-  },
-  '/materials/acid': {
-    q: 'what does acid dissolve',
-    title: 'What acid dissolves in falling sand, and what stops it',
-    description: 'Acid eats wood, metal and stone without being used up, and destroys itself only against water. Its odds per contact, what it cannot touch, and experiments.',
-  },
-  '/materials/lava': {
-    q: 'lava and water make stone',
-    title: 'Lava and water make stone: how lava works' + T,
-    description: 'Lava is a heavy, glowing liquid that sets wood, plant and oil alight without cooling, and turns to stone when water or ice reaches it. Odds and experiments.',
-  },
-  '/materials/fire': {
-    q: 'how fire spreads · fire simulation',
-    title: 'Fire in a sand simulator: rising, spreading, burning out',
-    description: 'Fire is a short-lived, glowing gas that rises, spreads into fuel and burns out on its own. What catches, how fast, and experiments to try in Sandlab.',
-  },
-
-  // 정책·소개 — 브랜드 검색(동명 'SandLab' 게임과 구분: 'Sandlab.app')
-  '/about': {
-    q: 'sandlab.app · sandlab falling sand',
-    title: 'About Sandlab.app, a free falling sand game in your browser',
-    description: 'Who makes Sandlab.app, the free falling-sand game that runs in your browser: one developer, a WebGPU grid of 720,000 cells, and how to get in touch.',
-  },
-  '/privacy': {
-    q: 'sandlab privacy',
-    title: 'Privacy policy: what Sandlab.app stores and why',
-    description: 'What Sandlab.app stores and why: no accounts, no sign-up, a hashed IP for votes and rate limits, a few usage counts, and how advertising cookies work.',
-  },
-  '/terms': {
-    q: 'sandlab terms',
-    title: 'Terms of use for Sandlab.app and its scene gallery',
-    description: 'The short rules for using Sandlab.app: no accounts, what you may publish to the gallery, how others can remix your scenes, and how to ask for removal.',
-  },
-  '/contact': {
-    q: 'contact sandlab',
-    title: 'Contact Sandlab.app: bug reports and scene removal',
-    description: 'How to reach the developer of Sandlab.app by email: bug reports, questions, and requests to remove a published scene from the gallery.',
-  },
 }
 
 /** og:title·twitter:title = `<title>`에서 사이트 꼬리 ' — Sandlab'만 뺀 것(check:og TITLE_TAILS 규칙과 같다) */
@@ -422,7 +433,7 @@ type Extra = Omit<Parameters<typeof shareMeta>[0], 'title' | 'description' | 'pa
  * 표에 없으면 fallback — 레벨·공략·글·재료처럼 데이터에서 쪽이 늘어나는 곳만 넘긴다. 고정 쪽은 표에 꼭 있어야 한다(없으면 빌드 실패).
  */
 export function seoMetadata(path: string, fallback?: Seo, extra: Extra = {}) {
-  const s = SEO[path] ?? fallback
+  const s = SEO[path] ?? LEGACY_PLAY_SEO[path] ?? fallback
   if (!s) throw new Error(`seo-meta: ${path}의 제목·설명이 표에 없다`)
   const { title, description } = s
   return {

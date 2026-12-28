@@ -27,8 +27,11 @@ export async function generateMetadata({ params }: Props) {
   if (!l) return {}
   const d = describeLevel(l)
   const description = d.summary.slice(0, 155).replace(/\s\S*$/, '') + '…'
-  // 검색 제목·설명은 src/lib/seo-meta.ts 표(#409, 레벨마다 고유 문장). 표에 없는 새 레벨만 아래 값 — og:title은 ' — Sandlab' 꼬리를 뺀다
-  return seoMetadata(`/play/${l.id}`, { title: `${l.id} ${l.name}: a falling sand puzzle — Sandlab`, description })
+  // Legacy thin level routes stay HTTP 200 (never 404) with noindex, follow to keep sitemap clean for AdSense.
+  return {
+    ...seoMetadata(`/play/${l.id}`, { title: `${l.id} ${l.name}: a falling sand puzzle — Sandlab`, description }),
+    robots: { index: false, follow: true },
+  }
 }
 
 const guidePages = new Set(materialStaticParams().map((p) => p.slug))

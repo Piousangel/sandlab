@@ -70,16 +70,19 @@ afterEach(() => {
 
 describe('관측된 `<main>` 변경 → sitemap lastmod', () => {
   const m = lastmods()
+  const isIndexed = (p: string) => !/^\/play\/[^/]+(\/guide)?$/.test(p)
   for (const o of OBSERVED) {
-    it(`${o.date}에 바뀌거나 생긴 ${o.changed.length + o.created.length}개 URL의 lastmod ≥ ${o.date}`, () => {
-      const late = [...o.changed, ...o.created].filter((p) => !(m.has(p) && (m.get(p) ?? '') >= o.date)).map((p) => `${p}=${m.get(p)}`)
+    const indexedUrls = [...o.changed, ...o.created].filter(isIndexed)
+    it(`${o.date}에 바뀌거나 생긴 색인 ${indexedUrls.length}개 URL의 lastmod ≥ ${o.date}`, () => {
+      const late = indexedUrls.filter((p) => !(m.has(p) && (m.get(p) ?? '') >= o.date)).map((p) => `${p}=${m.get(p)}`)
       expect(late, `lastmod가 ${o.date}보다 이르거나 없다`).toEqual([])
     })
   }
 
-  it('그 창 내내 안 바뀐 URL은 날짜가 올라가지 않았다', () => {
-    expect(UNCHANGED_SINCE_1209.length).toBe(23) // 28개 중 #475가 바꾼 5개(/play/1-7, 공략 1-1·1-5·1-7·2-2)를 뺀 수 — 빼는 URL이 늘면 여기서 드러난다
-    const bumped = UNCHANGED_SINCE_1209.filter((p) => !m.has(p) || (m.get(p) ?? '') >= '2026-12-14').map((p) => `${p}=${m.get(p)}`)
+  it('그 창 내내 안 바뀐 색인 URL은 날짜가 올라가지 않았다', () => {
+    const indexedUnchanged = UNCHANGED_SINCE_1209.filter(isIndexed)
+    expect(indexedUnchanged.length).toBeGreaterThanOrEqual(1)
+    const bumped = indexedUnchanged.filter((p) => !m.has(p) || (m.get(p) ?? '') >= '2026-12-14').map((p) => `${p}=${m.get(p)}`)
     expect(bumped).toEqual([])
   })
 

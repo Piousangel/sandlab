@@ -529,6 +529,7 @@ const app = {
           const redirect = `${origin}/#s=${id}`
           const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, follow">
 <title>${title} · Sandlab</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sandlab">
@@ -551,6 +552,7 @@ const app = {
               'content-type': 'text/html; charset=utf-8',
               'cache-control': 'public, max-age=300',
               'x-content-type-options': 'nosniff',
+              'x-robots-tag': 'noindex, follow',
             },
           })
         }

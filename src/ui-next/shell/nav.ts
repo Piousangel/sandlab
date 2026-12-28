@@ -20,6 +20,7 @@ export const DAILY_HREF = '/daily'
 
 /** 메뉴 시트의 보조 링크(내비 4개 아래). 소리 토글은 시트 컴포넌트가 따로 그린다. */
 export const MENU_LINKS: readonly ShellLink[] = [
+  { href: '/guide', label: 'Field Guide', doc: true },
   { href: '/about', label: 'About', doc: true },
   { href: '/privacy', label: 'Privacy', doc: true },
   { href: '/terms', label: 'Terms', doc: true },

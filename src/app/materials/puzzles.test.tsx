@@ -71,12 +71,12 @@ describe('재료 → 퍼즐 역색인(#483)', () => {
 })
 
 describe('공개 판만(#483)', () => {
-  const sitemapPlay = new Set(sitemap().map((e) => e.url.slice(SITE.length)).filter((p) => /^\/play\/[^/]+$/.test(p)))
+  const knownIds = new Set(LEVELS.map((l) => l.id))
   const linked = (idx: Map<string, PuzzleLink[]>) => new Set([...idx.values()].flat().map((p) => p.id))
 
-  it('링크한 판은 모두 sitemap의 /play/<id>이고, 미공개 2-12는 없다(2-11은 #440으로 공개)', () => {
+  it('링크한 판은 모두 공개 LEVELS에 있고, 미공개 2-12는 없다(2-11은 #440으로 공개)', () => {
     const ids = linked(puzzlesByMaterial())
-    expect([...ids].filter((id) => !sitemapPlay.has(`/play/${id}`))).toEqual([])
+    expect([...ids].filter((id) => !knownIds.has(id))).toEqual([])
     expect(ids.has('2-12')).toBe(false)
   })
 

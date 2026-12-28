@@ -1,20 +1,41 @@
+import Link from 'next/link'
 import JsonLd from '@/components/JsonLd'
-import { gameJsonLd } from '@/lib/gameJsonLd'
-import { TAGLINE } from '@/lib/site'
+import SandlabStudio from '@/components/sandlab-v30/SandlabStudio'
+import { SITE } from '@/lib/site'
 import { SITE_JSON_LD } from '@/lib/seo-meta'
-// 홈 = 새 셸 「Pour」(리디자인 P6, P12 컷오버). 옛 홈(SandCanvas)은 #108에서 지웠다 — classic 빌드는 next.config.ts가 막는다.
-import { HomePour } from '@ui-shell'
 
-// 홈 샌드박스만 WebGPU가 필요하다 — 구조화 데이터도 홈에서만 WebGPU를 말한다.
-const JSON_LD = gameJsonLd('sandbox', { name: 'Sandlab', path: '', description: TAGLINE })
+const APP_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Sandlab 3.0',
+  alternateName: "Sandlab — The Alchemist's Glass Terrarium",
+  url: `${SITE}/`,
+  applicationCategory: 'GameApplication',
+  operatingSystem: 'Any (Web Browser)',
+  browserRequirements: 'Requires HTML5 Canvas and JavaScript. No WebGPU or install required.',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  description:
+    'Sandlab 3.0 is a 44-element emergent physics glass terrarium in your browser. Explore 3 living dioramas, discover 44 specimens from 6 primal vials, solve 5 daily alchemy stories, and share trophy cards.',
+}
 
 export default function Page() {
   return (
     <>
-      <JsonLd data={JSON_LD} />
-      {/* 사이트 이름·조직(#409) — <main> 밖 */}
+      <JsonLd data={APP_JSON_LD} />
       <JsonLd data={SITE_JSON_LD} />
-      {HomePour && <HomePour />}
+      <SandlabStudio initialMode="diorama" pageTitle="Sandlab 3.0 — The Alchemist's Glass Terrarium" />
+      <footer className="v30-sr-only" aria-label="Site navigation">
+        <nav aria-label="Footer links">
+          <Link href="/guide">Field Guide</Link>
+          <Link href="/daily">Daily Challenges</Link>
+          <Link href="/materials">Materials</Link>
+          <Link href="/learn">Learn</Link>
+          <Link href="/about">About</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+          <Link href="/contact">Contact</Link>
+        </nav>
+      </footer>
     </>
   )
 }

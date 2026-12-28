@@ -29,9 +29,10 @@ type Section = 'Start here' | 'Spill puzzle levels' | 'Level guides' | 'Learn' |
 const ORDER: Section[] = ['Start here', 'Spill puzzle levels', 'Level guides', 'Learn', 'Materials', 'About']
 
 const HUBS: Record<string, [Section, string, string]> = {
-  '': ['Start here', 'Sandlab sandbox', 'paint sand, water, lava, acid and more in the browser; share a scene as a link'],
+  '': ['Start here', 'Sandlab 3.0 Terrarium', '44-element emergent physics glass terrarium in the browser with 3 living dioramas and shareable seed links'],
+  '/guide': ['Start here', 'Sandlab 3.0 Field Guide', 'complete player reference for all 5 ecosystems, 44 element recipes, and 5 daily alchemy stories'],
   '/play': ['Start here', 'Spill puzzles', 'world map of hand-made levels: guide the falling material into the goal in as few moves as possible'],
-  '/daily': ['Start here', 'Daily Spill', 'one numbered puzzle per day, the same for everyone'],
+  '/daily': ['Start here', 'Daily Alchemy Stories', 'five sculpted visual story physics challenges playable directly in the browser'],
   '/gallery': ['Start here', 'Gallery', 'scenes shared by players, playable in the browser'],
   '/learn': ['Learn', 'Learn hub', 'long-form articles on how the simulation and the puzzles work'],
   '/materials': ['Materials', 'Materials hub', 'every material, how it moves and what it reacts with'],

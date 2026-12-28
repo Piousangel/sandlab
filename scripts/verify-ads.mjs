@@ -70,11 +70,12 @@ if (!process.argv.includes('--preview')) {
   const pages = walk(OUT)
   const roPages = pages.filter((f) => readFileSync(f, 'utf8').includes('data-sl-read-only'))
   if (roPages.length) failures.push(`prod HTML ${roPages.length}쪽에 프리뷰 읽기 전용 안내(data-sl-read-only) — 프리뷰 빌드 산출물. prod는 다시 빌드`)
-  // 원래 noindex인 쪽(404·검증 도구 화면)만 허용 — 그 밖에 하나라도 있으면 프리뷰 색인 차단이 섞인 것
+  // 원래 noindex인 쪽(404·검증 도구·프루닝된 레거시 /play/<id> 화면)만 허용 — 색인 대상(sitemap) 쪽에 noindex가 있으면 실패
   const NOINDEX_OK = new Set(['404.html', 'play/verify.html', 'spill/editor.html', 'spill/bench.html'])
+  const isAllowedNoindex = (rel) => NOINDEX_OK.has(rel) || /^play\/[^/]+(\/guide)?\.html$/.test(rel)
   // 속성 순서와 무관하게(content가 앞이어도), robots·googlebot 둘 다(독립 리뷰 ①)
   const isNoindexMeta = (tag) => /\bname="(robots|googlebot)"/i.test(tag) && /\bcontent="[^"]*noindex/i.test(tag)
-  const noindexPages = pages.filter((f) => !NOINDEX_OK.has(relative(OUT, f)) && (readFileSync(f, 'utf8').match(/<meta\b[^>]*>/gi) ?? []).some(isNoindexMeta))
+  const noindexPages = pages.filter((f) => !isAllowedNoindex(relative(OUT, f)) && (readFileSync(f, 'utf8').match(/<meta\b[^>]*>/gi) ?? []).some(isNoindexMeta))
   if (noindexPages.length) failures.push(`prod HTML ${noindexPages.length}쪽에 메타 robots noindex(예: ${relative(OUT, noindexPages[0])}) — 프리뷰 빌드 산출물. pnpm run build:prod로 다시 빌드`)
   // out/_headers는 public/_headers(정적 캐시 규칙)가 prod에도 실린다 — noindex 규칙이 섞였을 때만 프리뷰 산출물.
   const headersPath = join(OUT, '_headers')

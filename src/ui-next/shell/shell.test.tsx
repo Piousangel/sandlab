@@ -162,7 +162,7 @@ describe('@ui-shell 영역 치환(P11 LCP — next.config.ts SHELL_AREAS)', () =
     return new Set([...src.matchAll(/export\s*\{([^}]*)\}/g)].flatMap((m) => m[1].split(',').map((x) => x.trim())).concat([...src.matchAll(/export const (\w+)/g)].map((m) => m[1])))
   }
   it('`@ui-shell` 사용처 전부가 표에 있고(없으면 프리뷰 빌드가 멈춘다), 그 영역이 쓰는 이름을 모두 내보낸다', () => {
-    expect(users.length).toBeGreaterThanOrEqual(12)
+    expect(users.length).toBeGreaterThanOrEqual(11)
     for (const u of users) {
       const area = SHELL_AREAS[u.file]
       expect(area, u.file).toBeTruthy()

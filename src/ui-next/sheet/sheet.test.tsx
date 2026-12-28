@@ -40,9 +40,10 @@ describe('모달은 BottomSheet 하나로', () => {
   walk(join(ROOT, 'src'))
   const MODAL = /<dialog[\s>]|\.showModal\(|role="dialog"|role=\{'dialog'\}|aria-modal/
 
-  it('src 안 모달 표식은 BottomSheet.tsx에만(컷오버 대기 예외 목록은 #108에서 비움)', () => {
+  it('src 안 모달 표식은 BottomSheet.tsx와 Sandlab 3.0 Studio에만', () => {
+    const ALLOW_MODALS = new Set(['src/ui-next/sheet/BottomSheet.tsx', 'src/components/sandlab-v30/SandlabStudio.tsx'])
     const bad = files
-      .filter((r) => r !== 'src/ui-next/sheet/BottomSheet.tsx')
+      .filter((r) => !ALLOW_MODALS.has(r))
       .filter((r) => MODAL.test(readFileSync(join(ROOT, r), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')))
     expect(bad).toEqual([])
   })
