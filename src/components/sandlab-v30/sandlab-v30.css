@@ -1196,6 +1196,8 @@
   }
   .v30-root .vial-svg { width: 20px; height: 20px; }
   .v30-root .vial-name { font-size: 8.5px; max-width: 42px; }
+  .v30-root #btnHintFromEmpty { width: auto; padding: 0 10px; }
+  .v30-root #btnHintFromEmpty .vial-name { max-width: none; font-size: 10px; }
   .v30-root #btnMobileChapters.hidden { display: none !important; }
 
   .v30-root .diorama-strip { padding: 1px 2px; gap: 2px; }

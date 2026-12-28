@@ -54,14 +54,17 @@ describe('Sandlab 3.0 — Core Physics & Isolation Rules', () => {
     }
   })
 
-  it('keeps All 44 Sandbox Key non-mutating and disabled in Daily mode', () => {
+  it('keeps All 44 Sandbox Key non-mutating and disabled in Daily mode, and resets activeEco back to primal on exit', () => {
     const eng = new SandlabEngine()
     eng.resizeGrid(false, 1428, 888)
     eng.enterSandbox(true)
     eng.godMode = true
     expect(eng.discovered.size).toBe(6)
-    eng.loadDailyPuzzle(0)
+    eng.loadDailyPuzzle(4) // activeEco becomes 'weather' (EL.CRYO)
     expect(eng.godMode).toBe(false)
+    expect(eng.activeEco).toBe('weather')
+    eng.loadDiorama(0) // must fall back to 'primal' since 'weather' has 0 unlocked vials
+    expect(eng.activeEco).toBe('primal')
   })
 
   it('solves electricity with source-rooted BFS (zero disconnected ghost loops)', () => {

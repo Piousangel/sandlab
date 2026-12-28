@@ -660,6 +660,15 @@ export class SandlabEngine {
     }
   }
 
+  private ensureValidActiveEco(): void {
+    if (this.mode === 'daily' || this.godMode) return
+    const hasAny = ELEMENTS.some((e) => e && e.eco === this.activeEco && this.discovered.has(e.id))
+    if (!hasAny) {
+      this.activeEco = 'primal'
+      if (!this.discovered.has(this.brushEl)) this.brushEl = EL.FIRE
+    }
+  }
+
   /* =========================================================================
      3 LIVING INTERACTIVE DIORAMAS
      ========================================================================= */
@@ -668,6 +677,7 @@ export class SandlabEngine {
     if (!skipHash) this.viewingSharedSeed = false
     this.dioramaIdx = ((idx % 3) + 3) % 3
     this.puzzleState = null
+    this.ensureValidActiveEco()
     this.clearGrid()
 
     const W = this.W
@@ -1393,6 +1403,7 @@ export class SandlabEngine {
     if (!skipHash) this.viewingSharedSeed = false
     this.puzzleState = null
     if (clear) this.clearGrid()
+    this.ensureValidActiveEco()
     if (!this.godMode && !this.discovered.has(this.brushEl)) {
       this.brushEl = EL.SAND
       this.activeEco = 'primal'
