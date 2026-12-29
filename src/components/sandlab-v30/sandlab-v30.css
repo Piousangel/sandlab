@@ -147,6 +147,7 @@
   transform: translateX(-50%);
   flex-direction: column;
   gap: 5px;
+  max-width: calc(100% - 380px);
 }
 
 .v30-root .brass-plate {
@@ -350,7 +351,7 @@
   border: 1.5px solid var(--brass-mid);
   color: var(--ink);
   box-shadow: 0 5px 16px rgba(10, 6, 3, 0.55), inset 0 1px 0 rgba(255, 252, 240, 0.9);
-  max-width: min(560px, calc(100% - 380px));
+  max-width: min(580px, 100%);
 }
 .v30-root .daily-strip.hidden { display: none; }
 
@@ -1191,7 +1192,8 @@
   .v30-root .tools-cluster { display: none !important; }
   .v30-root .vials-scroll {
     flex: 0 1 auto;
-    max-width: calc(100% - 64px);
+    min-width: 0;
+    max-width: none;
     gap: 2px;
     padding: 0;
     justify-content: flex-start;

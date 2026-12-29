@@ -373,14 +373,24 @@ export default function RecipesPage() {
                     <tr key={`${item.a}-${item.b}-${item.result}`}>
                       <td>
                         <span className="v30-eq-inline">
-                          <EmblemChip id={ea.id} />
-                          <strong>{ea.name}</strong>
-                          <span className="v30-eq-op">+</span>
-                          <EmblemChip id={eb.id} />
-                          <strong>{eb.name}</strong>
-                          <span className="v30-eq-op">=</span>
-                          <EmblemChip id={er.id} />
-                          <strong>{er.name}</strong>
+                          <span className="v30-eq-row">
+                            <span className="v30-eq-term">
+                              <EmblemChip id={ea.id} />
+                              <strong>{ea.name}</strong>
+                            </span>
+                            <span className="v30-eq-op">+</span>
+                            <span className="v30-eq-term">
+                              <EmblemChip id={eb.id} />
+                              <strong>{eb.name}</strong>
+                            </span>
+                          </span>
+                          <span className="v30-eq-row">
+                            <span className="v30-eq-op">=</span>
+                            <span className="v30-eq-term">
+                              <EmblemChip id={er.id} />
+                              <strong>{er.name}</strong>
+                            </span>
+                          </span>
                         </span>
                       </td>
                       <td>{item.mechanism}</td>

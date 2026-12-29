@@ -763,10 +763,23 @@
 }
 .sl-cs .v30-eq-inline {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 196px;
+}
+.sl-cs .v30-eq-row {
+  display: inline-flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
-  vertical-align: middle;
+  white-space: nowrap;
+}
+.sl-cs .v30-eq-term {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
 }
 .sl-cs .v30-eq-op {
   font-family: var(--sl-font-mono);

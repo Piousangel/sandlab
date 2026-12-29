@@ -1,32 +1,14 @@
 #!/usr/bin/env node
 /**
  * Stage 2 Live E2E & Screenshot Verification Script for Sandlab 3.0 Production Port.
- * (DO NOT RUN IN STAGE 1 — run in Stage 2 after coordinator grants playwright-chrome lock.)
  *
- * Verifies against the built static production export (`out/`) served on an ephemeral loopback port:
- *  1. Desktop (1440×900) & Mobile (390×844) live rendering on `/` and `/daily`:
- *     - >= 90% unobstructed desktop canvas & >= 86% unobstructed mobile canvas at scroll y=0
- *     - Below-the-fold `#studioCompanion` warm parchment (#F4ECDD) editorial companion >= 450 words on `/`
- *     - Strict 1:1 square pixels, 0 mobile buttons < 44×44px, 0px overflow, 0 console/page/external CDN errors
- *  2. All 3 Living Dioramas (Volcano, Optics, Terrarium) + 0 Diorama Codex leaks
- *  3. Discovery Lab (6 -> 44) synthesis (Sand + Fire -> Glass), Parchment Codex Book, cycling Whisper Hint, non-mutating All 44 key
- *  4. godMode shared Diorama seed `activeEco` edge fix: visitor opening a godMode EL.LASER seed stays on unlocked Primal vials
- *  5. All 5 Daily Story Challenges (I..V) + anti-cheat (Ch1..Ch5)
- *  6. Share Studio: 1200×675 Parchment Trophy PNG, 3s WebM clip (+ external #recBadge), reload-safe RLE Seed URL preserving visitor localStorage
- *  7. Editorial & Policy routes (`/guide`, `/recipes`, `/puzzles`, `/changelog`, `/about`, `/privacy`, `/terms`, `/contact`) on 1440×900 and 390×844:
- *     - HTTP 200, warm parchment bg (#F4ECDD), 0px horizontal overflow, 1-click link back to `/`, 0 empty ad units
- *     - `/guide` & `/recipes`: `.v30-emblem-chip` computed dark walnut background `rgb(43, 31, 22)` + antique brass border `rgb(184, 146, 74)`
- *     - Unified `SANDLAB.` header wordmark baseline alignment (max bottom delta <= 1px across `.sl-wm-l` letters)
- *     - `/puzzles`: expandable `<details class="sl-cs-hint">` spoiler-free hints
- *     - Legacy `/play/1-1` returns HTTP 200 with `noindex, follow`
- *  8. Distinct mobile left (`#btnMobileChapters`, `chapters-grid`) vs right (`#btnMobileTools`, `tools-sliders`) drawer icons (>= 44×44px)
- *  9. Captures refreshed PNG screenshots to `/Users/hyunseok/projects/sandlab-game/reports/v30-sandlab-prod-port-1229/screenshots/`
- * 10. Strictly isolates `--user-data-dir=/tmp/pw-v30-prod-${process.pid}` and cleans with `pkill -9 -f` + `rm -rf` in `finally`.
+ * Strictly launches AT MOST 1 Headless Chromium browser (sequential desktop 1440×900 -> mobile 390×844)
+ * with isolated `--user-data-dir=/tmp/pw-v30-prod-${process.pid}` and full cleanup in `finally`.
  */
 
 import http from 'node:http'
 import { execSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync } from 'node:fs'
 import path from 'node:path'
 
 const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
@@ -107,13 +89,25 @@ async function main() {
     throw new Error('out/index.html missing — run `pnpm run build:prod` first')
   }
   mkdirSync(SHOT_DIR, { recursive: true })
+  // Clean old screenshots so SHOT_DIR reflects this exact run
+  for (const f of readdirSync(SHOT_DIR)) {
+    if (f.endsWith('.png')) unlinkSync(path.join(SHOT_DIR, f))
+  }
+
   const { server, baseUrl } = await startStaticServer()
   let context = null
   const errors = []
   const externalCdnRequests = []
+  const externalOtherRequests = []
   const CDN_RE = /fonts\.googleapis\.com|fonts\.gstatic\.com|unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com/i
 
   try {
+    // 0. Verify /ads.txt HTTP 200 via loopback fetch
+    const adsRes = await fetch(`${baseUrl}/ads.txt`)
+    const adsText = await adsRes.text()
+    assert(adsRes.status === 200 && adsText.includes('pub-9363381710674627'), `/ads.txt failed: status=${adsRes.status}`)
+    console.log('[PASS] /ads.txt HTTP 200 containing pub-9363381710674627')
+
     const { chromium } = await loadPlaywright()
     context = await chromium.launchPersistentContext(USER_DATA_DIR, {
       headless: true,
@@ -129,14 +123,18 @@ async function main() {
     // Intercept external requests: flag any forbidden CDN, stub AdSense verification loader so offline loopback stays zero-error
     await page.route('**/*', (route) => {
       const url = route.request().url()
+      if (url.startsWith(baseUrl) || url.startsWith('data:') || url.startsWith('blob:')) {
+        return route.continue()
+      }
       if (CDN_RE.test(url)) {
         externalCdnRequests.push(url)
         return route.abort()
       }
       if (url.includes('pagead2.googlesyndication.com')) {
-        return route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* stubbed adsbygoogle */' })
+        return route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* stubbed adsbygoogle verification loader */' })
       }
-      return route.continue()
+      externalOtherRequests.push(url)
+      return route.abort()
     })
 
     // 1. Desktop Home (1440x900) — Volcano Diorama at scroll y=0 + Below-the-Fold Companion
@@ -149,16 +147,19 @@ async function main() {
       reach: window.__SANDLAB__.verifyReachability(),
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       hasFieldGuideLink: Boolean(document.querySelector('#btnFieldGuide[href="/guide"]')),
+      adUnits: document.querySelectorAll('ins.adsbygoogle, [data-sl-ad]').length,
+      scrollY: window.scrollY,
     }))
     assert(deskMetrics.m.areaPct >= 90, `Desktop unobstructed canvas ${deskMetrics.m.areaPct}% < 90%`)
     assert(deskMetrics.m.pixelAspect >= 0.9 && deskMetrics.m.pixelAspect <= 1.1, `Pixel aspect ${deskMetrics.m.pixelAspect}`)
     assert(deskMetrics.overflow <= 0, `Desktop overflow ${deskMetrics.overflow}px`)
     assert(deskMetrics.reach.reachable === 44 && deskMetrics.reach.total === 44, `BFS reachability ${deskMetrics.reach.reachable}/44`)
     assert(deskMetrics.hasFieldGuideLink, 'Missing Field Guide link in desktop HUD')
-    await page.screenshot({ path: path.join(SHOT_DIR, '01-desktop-diorama-volcano.png') })
-    console.log(`[PASS] Desktop Volcano Diorama: canvas=${deskMetrics.m.areaPct}%, aspect=${deskMetrics.m.pixelAspect}, reach=44/44`)
+    assert(deskMetrics.adUnits === 0, `Ad placeholders found on /: ${deskMetrics.adUnits}`)
+    await page.screenshot({ path: path.join(SHOT_DIR, '01-desktop-lab-initial.png') })
+    console.log(`[PASS] Desktop / Initial: canvas=${deskMetrics.m.areaPct}% (gross=${deskMetrics.m.grossAreaPct}%), aspect=${deskMetrics.m.pixelAspect}, overflow=${deskMetrics.overflow}px, reach=44/44`)
 
-    // Verify below-the-fold warm parchment Studio Companion section on `/`
+    // 2. Desktop Home Below-the-Fold Companion
     await page.evaluate(() => document.getElementById('studioCompanion')?.scrollIntoView({ behavior: 'instant' }))
     await page.waitForTimeout(250)
     const compCheck = await page.evaluate(() => {
@@ -173,20 +174,19 @@ async function main() {
     assert(compCheck.words >= 450, `Companion words ${compCheck.words} < 450`)
     assert(compCheck.missing.length === 0, `Companion missing links: ${compCheck.missing.join(', ')}`)
     assert(compCheck.overflow <= 0, `Companion overflow ${compCheck.overflow}px`)
-    await page.screenshot({ path: path.join(SHOT_DIR, '09-desktop-home-companion.png') })
+    await page.screenshot({ path: path.join(SHOT_DIR, '02-desktop-lab-companion-scrolled.png') })
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.waitForTimeout(200)
-    console.log(`[PASS] Desktop Below-the-Fold Companion: ${compCheck.words} words, warm parchment, all core links present`)
+    console.log(`[PASS] Desktop Below-the-Fold Companion: ${compCheck.words} words, bg=${compCheck.bg}, overflow=${compCheck.overflow}px`)
 
     // Optics & Terrarium Dioramas + 0 Codex leaks
     await page.click('.scene-chip[data-diorama="1"]')
     await page.waitForTimeout(600)
-    await page.screenshot({ path: path.join(SHOT_DIR, '02-desktop-diorama-optics.png') })
     const opticsState = await page.evaluate(() => window.__SANDLAB__.getMetrics())
     assert(opticsState.discoveredCount === 6, `Diorama Codex leak: ${opticsState.discoveredCount}`)
     assert(opticsState.laserBeamCount >= 4, `Optics laser beams expected >=4, got ${opticsState.laserBeamCount}`)
 
-    // Test godMode shared Diorama seed activeEco edge fix on a clean visitor (6/44 discovered)
+    // Polish #3 Live Verification: godMode shared Diorama seed activeEco edge fix
     const godSeedUrl = await page.evaluate(() => {
       const s = window.__SANDLAB__
       s.setGodMode(true)
@@ -203,8 +203,8 @@ async function main() {
       discovered: window.__SANDLAB__.getMetrics().discoveredCount,
       godMode: window.__SANDLAB__.getMetrics().godMode,
     }))
-    assert(godSeedCheck.vialCount === 6 && !godSeedCheck.godMode && godSeedCheck.discovered === 6, `godMode seed left locked chapter: ${JSON.stringify(godSeedCheck)}`)
-    console.log('[PASS] godMode Shared Diorama Seed activeEco Edge Fix: visitor opens onto 6 Primal vials cleanly')
+    assert(godSeedCheck.vialCount === 6 && !godSeedCheck.godMode && godSeedCheck.discovered === 6, `Polish #3 failed: ${JSON.stringify(godSeedCheck)}`)
+    console.log('[PASS] Polish #3 godMode Shared Diorama Seed activeEco Edge Fix: visitor opens onto 6 Primal vials cleanly')
 
     await page.click('.scene-chip[data-diorama="2"]')
     await page.waitForTimeout(500)
@@ -212,7 +212,7 @@ async function main() {
     assert(terraState.discoveredCount === 6, `Terrarium Codex leak: ${terraState.discoveredCount}`)
     console.log(`[PASS] Dioramas Optics (${opticsState.laserBeamCount} beams) & Terrarium: 0 Codex leaks`)
 
-    // 2. Discovery Lab (6 -> 44), Glass synthesis, Parchment Codex & Whisper Hint, All 44 non-mutating toggle
+    // 3. Discovery Lab (6 -> 44), Glass synthesis, Parchment Codex & Whisper Hint, Non-Mutating All 44
     await page.click('#btnModeSandbox')
     await page.waitForTimeout(300)
     const labDisc = await page.evaluate(() => {
@@ -234,10 +234,9 @@ async function main() {
     await page.waitForTimeout(150)
     const hint2 = await page.textContent('#whisperHintBar')
     assert(hint1 && hint2 && hint1 !== hint2, `Whisper Hint did not cycle: "${hint1}" vs "${hint2}"`)
-    await page.screenshot({ path: path.join(SHOT_DIR, '03-desktop-codex-parchment.png') })
+    await page.screenshot({ path: path.join(SHOT_DIR, '04-desktop-codex-modal.png') })
     await page.click('#btnCloseCodex')
 
-    // All 44 non-mutating toggle
     await page.click('#btnGod')
     await page.waitForTimeout(150)
     const godCount = await page.evaluate(() => window.__SANDLAB__.getMetrics().discoveredCount)
@@ -245,7 +244,7 @@ async function main() {
     await page.click('#btnGod')
     console.log(`[PASS] Lab Discovery (${labDisc}/44), Parchment Codex, Cycling Whisper Hint & Non-Mutating All 44`)
 
-    // 3. Share Studio: Trophy PNG (1200x675), 3s WebM clip (+ external #recBadge), RLE Seed URL reload safety
+    // 4. Share Studio: Trophy PNG (1200x675), 3s WebM clip (+ external #recBadge), Reload-Safe RLE Seed
     await page.click('#btnShareTrophy')
     await page.waitForTimeout(250)
     const shareCheck = await page.evaluate(() => {
@@ -260,7 +259,7 @@ async function main() {
     const pngH = pngBuf.readUInt32BE(20)
     assert(pngW === 1200 && pngH === 675, `Trophy PNG dimensions ${pngW}x${pngH} !== 1200x675`)
     assert(!/Noita-grade|Classroom & Pro Edition|Trust Nothing/i.test(shareCheck.emoji), 'Forbidden copy in Trophy')
-    await page.screenshot({ path: path.join(SHOT_DIR, '04-desktop-share-trophy.png') })
+    await page.screenshot({ path: path.join(SHOT_DIR, '05-desktop-share-studio.png') })
 
     const recPromise = page.evaluate(() => window.__SANDLAB__.startWebmRecording(1500))
     await page.waitForSelector('#recBadge', { timeout: 2000 })
@@ -278,7 +277,7 @@ async function main() {
     assert(savedBeforeSeed === savedAfterSeed, 'Shared Seed URL mutated visitor localStorage!')
     console.log(`[PASS] Share Studio: Trophy PNG ${pngW}x${pngH}, WebM + #recBadge, Reload-Safe RLE Seed`)
 
-    // 4. All 5 Daily Story Challenges on /daily
+    // 5. All 5 Daily Story Challenges on /daily (1440x900)
     await page.goto(`${baseUrl}/daily`, { waitUntil: 'networkidle' })
     await page.waitForFunction(() => Boolean(window.__SANDLAB__))
     await page.waitForTimeout(400)
@@ -303,7 +302,24 @@ async function main() {
       const ch5Failed = s.getMetrics().puzzleState.failed
       s.loadDailyPuzzle(0)
       s.stepTicks(15)
-      return { ch1Target, ch1UnquenchedFailed, ch2HasSteam, ch3WireBefore, ch3WireAfter, ch4Blocked, ch5Failed, areaPct: s.getMetrics().areaPct }
+      const strip = document.getElementById('dailyStrip')
+      const resetBtn = document.getElementById('btnDailyReset')
+      const stripRect = strip?.getBoundingClientRect()
+      const resetRect = resetBtn?.getBoundingClientRect()
+      return {
+        ch1Target,
+        ch1UnquenchedFailed,
+        ch2HasSteam,
+        ch3WireBefore,
+        ch3WireAfter,
+        ch4Blocked,
+        ch5Failed,
+        areaPct: s.getMetrics().areaPct,
+        aspect: s.getMetrics().pixelAspect,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        dailyStripClipped: Boolean(stripRect && resetRect && resetRect.right > stripRect.right + 1),
+        dailyStripWidth: Math.round(stripRect?.width || 0),
+      }
     })
     assert(dailyAudit.ch1Target >= 180 && dailyAudit.ch1UnquenchedFailed, `Ch1 failed: ${JSON.stringify(dailyAudit)}`)
     assert(!dailyAudit.ch2HasSteam, 'Ch2 allows EL.STEAM bypass')
@@ -311,28 +327,31 @@ async function main() {
     assert(dailyAudit.ch4Blocked, 'Ch4 vaultBox failed to block direct paint')
     assert(dailyAudit.ch5Failed, 'Ch5 failed to deterministically fail AFK')
     assert(dailyAudit.areaPct >= 90, `Desktop /daily unobstructed canvas ${dailyAudit.areaPct}% < 90%`)
-    await page.screenshot({ path: path.join(SHOT_DIR, '05-desktop-daily-story.png') })
-    console.log(`[PASS] All 5 Daily Challenges (I-V) + Anti-Cheat, /daily canvas=${dailyAudit.areaPct}%`)
+    assert(dailyAudit.overflow <= 0, `Desktop /daily horizontal overflow ${dailyAudit.overflow}px`)
+    assert(!dailyAudit.dailyStripClipped && dailyAudit.dailyStripWidth >= 420, `Desktop /daily #dailyStrip clipped or collapsed: width=${dailyAudit.dailyStripWidth}px`)
+    await page.screenshot({ path: path.join(SHOT_DIR, '03-desktop-daily-challenge.png') })
+    console.log(`[PASS] Desktop /daily: All 5 Daily Challenges + Anti-Cheat, canvas=${dailyAudit.areaPct}%, aspect=${dailyAudit.aspect}, dailyStrip=${dailyAudit.dailyStripWidth}px`)
 
-    // 5. Editorial & Policy routes (1440x900) — warm parchment, emblem chip contrast, SANDLAB. logo alignment, 0 ad slots
+    // 6. Editorial & Policy routes (1440x900) — Polish #1 (emblem chip), Polish #2 (SANDLAB. alignment), 0 ad slots
     const editorialRoutes = [
       ['/guide', '06-desktop-field-guide.png'],
-      ['/recipes', '10-desktop-recipes.png'],
-      ['/puzzles', '11-desktop-puzzles.png'],
-      ['/changelog', '12-desktop-changelog.png'],
-      ['/about', '07-desktop-about-parchment.png'],
+      ['/recipes', '07-desktop-recipes.png'],
+      ['/puzzles', '08-desktop-puzzles.png'],
+      ['/changelog', '09-desktop-changelog.png'],
+      ['/about', '10-desktop-about-parchment.png'],
       ['/privacy', null],
       ['/terms', null],
       ['/contact', null],
     ]
+    const wmDeltas = {}
     for (const [route, shot] of editorialRoutes) {
       const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle' })
       assert(resp && resp.status() === 200, `${route} returned ${resp?.status()}`)
       await page.evaluate(() => document.fonts?.ready)
-      await page.waitForTimeout(250)
+      await page.waitForTimeout(300)
       const check = await page.evaluate(() => {
         const letters = [...document.querySelectorAll('.sl-wm-l')].map((el) => el.getBoundingClientRect().bottom)
-        const wmDelta = letters.length > 1 ? Math.max(...letters) - Math.min(...letters) : 0
+        const wmDelta = letters.length > 1 ? Number((Math.max(...letters) - Math.min(...letters)).toFixed(2)) : 0
         const chip = document.querySelector('.v30-emblem-chip')
         const chipStyle = chip ? getComputedStyle(chip) : null
         return {
@@ -345,6 +364,7 @@ async function main() {
           chipBorder: chipStyle?.borderTopColor ?? null,
         }
       })
+      wmDeltas[route] = check.wmDelta
       assert(check.ov <= 0, `${route} desktop horizontal overflow ${check.ov}px`)
       assert(check.bg === 'rgb(244, 236, 221)', `${route} expected warm parchment bg rgb(244, 236, 221), got ${check.bg}`)
       assert(check.hasHomeLink, `${route} missing 1-click link back to /`)
@@ -365,6 +385,16 @@ async function main() {
         assert(hintOpened, '/puzzles <details class="sl-cs-hint"> failed to open on click')
       }
       if (shot) await page.screenshot({ path: path.join(SHOT_DIR, shot) })
+      if (route === '/guide') {
+        await page.evaluate(() => document.getElementById('chapter-primal')?.scrollIntoView({ behavior: 'instant' }))
+        await page.waitForTimeout(150)
+        await page.screenshot({ path: path.join(SHOT_DIR, '06b-desktop-field-guide-table.png') })
+      }
+      if (route === '/recipes') {
+        await page.evaluate(() => document.getElementById('weather-cycle')?.scrollIntoView({ behavior: 'instant' }))
+        await page.waitForTimeout(150)
+        await page.screenshot({ path: path.join(SHOT_DIR, '07b-desktop-recipes-table.png') })
+      }
     }
 
     const legacyResp = await page.goto(`${baseUrl}/play/1-1`, { waitUntil: 'networkidle' })
@@ -372,9 +402,9 @@ async function main() {
     const legacyHtml = await legacyResp.text()
     const legacyRobots = await page.evaluate(() => document.querySelector('meta[name="robots"]')?.getAttribute('content') || '')
     assert(/name="robots"[^>]*noindex/i.test(legacyHtml) && /noindex/i.test(legacyRobots), `Legacy /play/1-1 missing noindex: ${legacyRobots}`)
-    console.log('[PASS] Desktop Editorial & Policy routes (warm parchment, dark walnut emblem chips, aligned SANDLAB. logo, 0px overflow) + Legacy /play/1-1 (200 noindex)')
+    console.log(`[PASS] Desktop Editorial & Policy routes: warm parchment, Polish #1 emblem chips rgb(43,31,22), Polish #2 SANDLAB. wmDeltas=${JSON.stringify(wmDeltas)}, Legacy /play/1-1 200 noindex`)
 
-    // 6. Mobile Viewport (390×844) — / & Editorial routes + Distinct Left/Right Drawer Icons
+    // 7. Mobile Viewport (390×844) — / & Drawer & /daily & Editorial routes
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' })
     await page.waitForFunction(() => Boolean(window.__SANDLAB__))
@@ -395,7 +425,13 @@ async function main() {
       }
       const chBtn = document.getElementById('btnMobileChapters')
       const tlBtn = document.getElementById('btnMobileTools')
+      const chRect = chBtn?.getBoundingClientRect()
+      const tlRect = tlBtn?.getBoundingClientRect()
       const drawerIcons = {
+        chaptersVisible: chBtn ? getComputedStyle(chBtn).display !== 'none' : false,
+        toolsVisible: tlBtn ? getComputedStyle(tlBtn).display !== 'none' : false,
+        chaptersSize: chRect ? `${Math.round(chRect.width)}x${Math.round(chRect.height)}` : '0x0',
+        toolsSize: tlRect ? `${Math.round(tlRect.width)}x${Math.round(tlRect.height)}` : '0x0',
         chaptersIcon: chBtn?.getAttribute('data-icon'),
         toolsIcon: tlBtn?.getAttribute('data-icon'),
         chaptersLabel: chBtn?.getAttribute('aria-label'),
@@ -408,22 +444,53 @@ async function main() {
       window.__SANDLAB__.loadDiorama(0)
       return { m, overflow, smallBtns, ch5MobFlowers, drawerIcons }
     })
-    await page.waitForTimeout(200)
+    await page.waitForTimeout(250)
     const mobVialCount = await page.evaluate(() => document.querySelectorAll('#dockElements .vial-btn[data-el]').length)
-    assert(mobVialCount === 6, `Mobile dock expected 6 Primal vials after leaving Daily, got ${mobVialCount}`)
+    assert(mobVialCount === 6, `Mobile dock expected 6 Primal vials after leaving Daily Ch5, got ${mobVialCount}`)
     assert(mobAudit.m.areaPct >= 86, `Mobile unobstructed canvas ${mobAudit.m.areaPct}% < 86%`)
     assert(mobAudit.overflow <= 0, `Mobile horizontal overflow ${mobAudit.overflow}px`)
     assert(mobAudit.smallBtns.length === 0, `Mobile buttons < 44px: ${JSON.stringify(mobAudit.smallBtns)}`)
     assert(mobAudit.ch5MobFlowers >= 16, `Mobile Ch5 flowers ${mobAudit.ch5MobFlowers} < 16`)
     assert(
-      mobAudit.drawerIcons.chaptersIcon === 'chapters-grid' &&
+      mobAudit.drawerIcons.chaptersVisible &&
+        mobAudit.drawerIcons.toolsVisible &&
+        mobAudit.drawerIcons.chaptersIcon === 'chapters-grid' &&
         mobAudit.drawerIcons.toolsIcon === 'tools-sliders' &&
         mobAudit.drawerIcons.chaptersLabel !== mobAudit.drawerIcons.toolsLabel &&
         mobAudit.drawerIcons.chaptersSvg !== mobAudit.drawerIcons.toolsSvg,
-      `Mobile left/right drawer icons not distinct: ${JSON.stringify(mobAudit.drawerIcons)}`,
+      `Polish #4 Mobile left/right drawer icons check failed: ${JSON.stringify(mobAudit.drawerIcons)}`,
     )
-    await page.screenshot({ path: path.join(SHOT_DIR, '08-mobile-390x844-terrarium.png') })
-    console.log(`[PASS] Mobile 390x844 Terrarium: canvas=${mobAudit.m.areaPct}%, 0 buttons < 44px, distinct drawer icons, Ch5 flowers=${mobAudit.ch5MobFlowers}`)
+    await page.screenshot({ path: path.join(SHOT_DIR, '11-mobile-lab-390.png') })
+
+    // Open mobile Chapters drawer and verify >= 44px buttons & unclipped layout
+    await page.click('#btnMobileChapters')
+    await page.waitForTimeout(200)
+    const drawerCheck = await page.evaluate(() => {
+      const pop = document.getElementById('mobileChaptersPopover')
+      const open = pop?.classList.contains('open') || false
+      const btns = [...(pop?.querySelectorAll('button') || [])].map((b) => {
+        const r = b.getBoundingClientRect()
+        return { text: b.textContent?.trim(), w: Math.round(r.width), h: Math.round(r.height) }
+      })
+      return { open, btns, overflow: document.documentElement.scrollWidth - window.innerWidth }
+    })
+    assert(drawerCheck.open && drawerCheck.btns.length >= 2, `Mobile chapters drawer failed: ${JSON.stringify(drawerCheck)}`)
+    assert(drawerCheck.btns.every((b) => b.w >= 44 && b.h >= 44), `Mobile chapters drawer small buttons: ${JSON.stringify(drawerCheck.btns)}`)
+    assert(drawerCheck.overflow <= 0, `Mobile chapters drawer overflow ${drawerCheck.overflow}px`)
+    await page.screenshot({ path: path.join(SHOT_DIR, '12-mobile-lab-drawer.png') })
+    console.log(`[PASS] Mobile 390x844 /: canvas=${mobAudit.m.areaPct}%, aspect=${mobAudit.m.pixelAspect}, Polish #4 icons=${mobAudit.drawerIcons.chaptersSize} & ${mobAudit.drawerIcons.toolsSize}, Ch5 flowers=${mobAudit.ch5MobFlowers}`)
+
+    // Mobile /daily (390x844)
+    await page.goto(`${baseUrl}/daily`, { waitUntil: 'networkidle' })
+    await page.waitForFunction(() => Boolean(window.__SANDLAB__))
+    await page.waitForTimeout(450)
+    const mobDaily = await page.evaluate(() => ({
+      m: window.__SANDLAB__.getMetrics(),
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+    }))
+    assert(mobDaily.overflow <= 0, `Mobile /daily horizontal overflow ${mobDaily.overflow}px`)
+    await page.screenshot({ path: path.join(SHOT_DIR, '13-mobile-daily-390.png') })
+    console.log(`[PASS] Mobile 390x844 /daily: canvas=${mobDaily.m.areaPct}%, overflow=${mobDaily.overflow}px`)
 
     // Mobile Editorial & Policy routes 0px overflow check
     for (const [route] of editorialRoutes) {
@@ -432,11 +499,12 @@ async function main() {
       const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       assert(ov <= 0, `Mobile ${route} horizontal overflow ${ov}px`)
     }
-    console.log('[PASS] Mobile 390x844 Editorial & Policy routes: 0px overflow')
+    console.log('[PASS] Mobile 390x844 Editorial & Policy routes: 0px overflow across all 8 routes')
 
     assert(externalCdnRequests.length === 0, `External CDN requests detected: ${externalCdnRequests.join(', ')}`)
+    assert(externalOtherRequests.length === 0, `Unexpected external requests detected: ${externalOtherRequests.join(', ')}`)
     assert(errors.length === 0, `Browser errors detected:\n${errors.join('\n')}`)
-    console.log('ALL STAGE 2 PLAYWRIGHT E2E CHECKS PASSED & SCREENSHOTS CAPTURED!')
+    console.log('ALL STAGE 2 PLAYWRIGHT E2E CHECKS PASSED & 15 SCREENSHOTS CAPTURED!')
   } finally {
     if (context) await context.close().catch(() => {})
     server.close()
