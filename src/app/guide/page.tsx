@@ -57,10 +57,10 @@ export default function GuidePage() {
       <JsonLd data={CRUMBS_LD} />
 
       <div className="v30-quick-links">
-        <a href="/">Open the live Terrarium</a>
-        <a href="/daily">Play Today&apos;s 5 Daily Stories</a>
-        <Link href="/recipes">44-Element Recipes</Link>
-        <Link href="/puzzles">Daily Puzzle Hints</Link>
+        <a href="/">Terrarium</a>
+        <a href="/daily">Daily Stories</a>
+        <Link href="/recipes">44 Recipes</Link>
+        <Link href="/puzzles">Puzzle Hints</Link>
         <Link href="/changelog">Changelog</Link>
       </div>
 

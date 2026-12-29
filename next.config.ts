@@ -24,7 +24,6 @@ if (process.env.NEXT_PUBLIC_UI === 'classic') {
  */
 export const SHELL_AREAS: Record<string, string> = {
   'src/app/layout.tsx': 'root',
-  'src/app/gallery/page.tsx': 'gallery',
   'src/app/play/page.tsx': 'play',
   'src/app/play/[id]/page.tsx': 'play',
   'src/components/spill/SpillPlayer.tsx': 'spill',

@@ -172,16 +172,18 @@ export function MenuSheet({ pathname, sound: soundProp, onSound }: { pathname: s
                     <SheetLink link={l} className="sl-sheet-link sl-sheet-link-big" current={isActive(pathname, l.href)} onClick={go(api)} />
                   </li>
                 ))}
-                <li>
-                  <a
-                    href={DAILY_HREF}
-                    className="sl-sheet-link sl-sheet-link-big"
-                    aria-current={isActive(pathname, DAILY_HREF) ? 'page' : undefined}
-                    onClick={go(api)}
-                  >
-                    Daily
-                  </a>
-                </li>
+                {!NAV.some((l) => l.href === DAILY_HREF) && (
+                  <li>
+                    <a
+                      href={DAILY_HREF}
+                      className="sl-sheet-link sl-sheet-link-big"
+                      aria-current={isActive(pathname, DAILY_HREF) ? 'page' : undefined}
+                      onClick={go(api)}
+                    >
+                      Daily
+                    </a>
+                  </li>
+                )}
               </ul>
             </nav>
             <div className="sl-sheet-rule" />

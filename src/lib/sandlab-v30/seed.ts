@@ -135,3 +135,20 @@ export function decodeSeedHash(hashStr: string): SeedPayload | null {
     return null
   }
 }
+
+/** Extract legacy shared scene ID from `#s=<id>` hashes (e.g., redirected from `/s/<id>`). */
+export function parseLegacySceneId(hashStr: string): string | null {
+  if (!hashStr) return null
+  const m = hashStr.match(/(?:^|[#&])s=([A-Za-z0-9_-]{2,64})(?:&|$)/)
+  return m ? m[1] : null
+}
+
+/** Deterministically map a legacy scene ID to one of the 3 living Sandlab 3.0 dioramas (0, 1, or 2). */
+export function legacySceneDioramaIndex(sceneId: string): number {
+  let h = 2166136261 >>> 0
+  for (let i = 0; i < sceneId.length; i++) {
+    h ^= sceneId.charCodeAt(i)
+    h = Math.imul(h, 16777619) >>> 0
+  }
+  return h % 3
+}

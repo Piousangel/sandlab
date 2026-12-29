@@ -660,16 +660,17 @@
 .sl-cs .v30-quick-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 6px 14px;
   align-items: center;
   margin: 0 0 16px;
-  font-size: 15px;
+  font-size: 14.5px;
 }
 .sl-cs .v30-quick-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .sl-cs .v30-table-wrap {
@@ -785,4 +786,35 @@
   font-family: var(--sl-font-mono);
   font-weight: 700;
   color: var(--sl-ink-2);
+}
+
+.sl-cs .v30-gallery-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin: 20px 0 32px;
+}
+.sl-cs .v30-gallery-card {
+  padding: 18px 18px 16px;
+  border-radius: var(--sl-r-md);
+  background: var(--sl-bone-2);
+  box-shadow: var(--sl-lift);
+}
+.sl-cs .v30-gallery-card h2 {
+  margin: 4px 0 8px;
+  font-size: 20px;
+}
+.sl-cs .v30-gallery-card p {
+  margin: 0 0 10px;
+}
+.sl-cs .v30-gallery-kicker {
+  font-family: var(--sl-font-mono);
+  font-weight: 500;
+  font-size: var(--sl-fs-label);
+  letter-spacing: var(--sl-ls-label);
+  text-transform: uppercase;
+  color: var(--sl-ink-2);
+}
+.sl-cs .v30-gallery-cta-wrap {
+  margin: 8px 0 0;
 }

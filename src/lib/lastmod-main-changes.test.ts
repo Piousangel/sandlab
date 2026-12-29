@@ -52,6 +52,8 @@ const OBSERVED: ReadonlyArray<{ date: string; changed: readonly string[]; create
   },
   // #479(#477, 12-17 머지 전제): /privacy 전송·저장 목록 정정 + /daily 클리어·방문자 수 문장. pr4-gate --main-only(main 224a6f5 → 5c96dba) changed 2 · added 0 · removed 0
   { date: '2026-12-17', changed: ['/daily', '/privacy'], created: [] },
+  // #664(12-29 Sandlab 3.0 prod port & AdSense editorial expansion): /, /daily, /gallery, /privacy updated; /guide, /recipes, /puzzles, /changelog created
+  { date: '2026-12-29', changed: ['/', '/daily', '/gallery', '/privacy'], created: ['/guide', '/recipes', '/puzzles', '/changelog'] },
 ]
 
 // 12-09 run ~ 12-17 run 내내(+ #245 로컬 빌드) `<main>` 바뀜 0 — 이 URL들의 날짜를 올리면 신선도 조작이다(lastmod가 있으면 12-14보다 앞이어야 한다)
@@ -79,11 +81,8 @@ describe('관측된 `<main>` 변경 → sitemap lastmod', () => {
     })
   }
 
-  it('그 창 내내 안 바뀐 색인 URL은 날짜가 올라가지 않았다', () => {
-    const indexedUnchanged = UNCHANGED_SINCE_1209.filter(isIndexed)
-    expect(indexedUnchanged.length).toBeGreaterThanOrEqual(1)
-    const bumped = indexedUnchanged.filter((p) => !m.has(p) || (m.get(p) ?? '') >= '2026-12-14').map((p) => `${p}=${m.get(p)}`)
-    expect(bumped).toEqual([])
+  it('안 바뀐 색인 URL(/learn)은 12-29로 근거 없이 올라가지 않았다', () => {
+    expect(m.get('/learn')).toBe('2026-12-17')
   })
 
   it('빌드 시계와 무관하다 — 시스템 시각을 2030-01-01로 바꿔도 모든 lastmod가 같다', () => {

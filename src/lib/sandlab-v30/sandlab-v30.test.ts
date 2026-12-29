@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
 import {
   ALL_ELEMENTS,
   ECOSYSTEMS,
   EL,
+  ELEMENTS,
   EMBLEM_PATHS,
   PRIMAL_IDS,
   TOTAL_ELEMENTS,
@@ -10,8 +12,10 @@ import {
   verifyReachability,
 } from './elements'
 import { PUZZLES, SandlabEngine } from './engine'
-import { decodeSeedHash } from './seed'
+import { decodeSeedHash, legacySceneDioramaIndex, parseLegacySceneId } from './seed'
+import { GALLERY_SHOWCASE } from './showcase'
 import { formatEmojiTrophy } from './trophy'
+import PuzzlesPage from '@/app/puzzles/page'
 import sitemap from '@/app/sitemap'
 import { SEO } from '@/lib/seo-meta'
 import { SITE } from '@/lib/site'
@@ -222,6 +226,69 @@ describe('Sandlab 3.0 — RLE Contraption Seed & Share Integrity', () => {
     expect(unlockedVisitor.applySeedHash(`#sandlab=${seed}`)).toBe(true)
     expect(unlockedVisitor.activeEco).toBe('volt')
     expect(unlockedVisitor.brushEl).toBe(EL.LASER)
+  })
+
+  it('handles legacy #s=<id> shared hashes gracefully by mapping deterministically to living dioramas', () => {
+    expect(parseLegacySceneId('#s=LmIK_BTArCk')).toBe('LmIK_BTArCk')
+    expect(parseLegacySceneId('#foo=1&s=832_afMsVeU')).toBe('832_afMsVeU')
+    expect(parseLegacySceneId('#sandlab=abc')).toBeNull()
+
+    const ids = ['LmIK_BTArCk', '832_afMsVeU', 'abc12345', 'xyz98765', 'lava_vault_01', 'prism_02']
+    const mapped = new Set(ids.map((id) => legacySceneDioramaIndex(id)))
+    expect(mapped.size).toBeGreaterThanOrEqual(2)
+    for (const idx of mapped) expect([0, 1, 2]).toContain(idx)
+
+    let fallbackCalled: { id: string; dioramaIdx: number } | null = null
+    const eng = new SandlabEngine({
+      onLegacySeedFallback(sceneId, dioramaIdx) {
+        fallbackCalled = { id: sceneId, dioramaIdx }
+      },
+    })
+    eng.resizeGrid(false, 800, 500)
+    expect(eng.applySeedHash('#s=LmIK_BTArCk')).toBe(true)
+    expect(eng.viewingSharedSeed).toBe(true)
+    expect(eng.mode).toBe('diorama')
+    expect(eng.dioramaIdx).toBe(legacySceneDioramaIndex('LmIK_BTArCk'))
+    expect(eng.activeEco).toBe('primal')
+    expect(eng.discovered.size).toBe(6)
+    expect(fallbackCalled).toEqual({ id: 'LmIK_BTArCk', dioramaIdx: legacySceneDioramaIndex('LmIK_BTArCk') })
+  })
+
+  it('decodes and loads every /gallery showcase exhibit into its distinct promised live state', () => {
+    expect(GALLERY_SHOWCASE.length).toBeGreaterThanOrEqual(6)
+    const hashes = new Set(GALLERY_SHOWCASE.map((e) => e.hash))
+    expect(hashes.size).toBe(GALLERY_SHOWCASE.length)
+
+    for (const ex of GALLERY_SHOWCASE) {
+      const payload = decodeSeedHash(ex.hash)
+      expect(payload?.v, ex.id).toBe(30)
+      const eng = new SandlabEngine()
+      eng.resizeGrid(false, 800, 500)
+      expect(eng.applySeedHash(ex.hash), ex.id).toBe(true)
+      expect(eng.mode, ex.id).toBe(ex.expectedMode)
+      if (ex.expectedMode === 'diorama') {
+        expect(eng.dioramaIdx, ex.id).toBe(ex.expectedDioramaIdx)
+      } else {
+        expect(eng.countNonEmpty(), ex.id).toBeGreaterThan(200)
+      }
+      expect(eng.viewingSharedSeed, ex.id).toBe(true)
+      expect(eng.discovered.size, ex.id).toBe(6)
+      expect(eng.activeEco, ex.id).toBe('primal')
+    }
+  })
+
+  it('derives /puzzles workbench kits directly from PUZZLES[i].allowed with 100% parity', () => {
+    const html = renderToStaticMarkup(PuzzlesPage())
+    for (const spec of PUZZLES) {
+      const kitRe = new RegExp(`data-puzzle-kit="${spec.id}"[^>]*>([\\s\\S]*?)<\\/div>`)
+      const m = html.match(kitRe)
+      expect(m, `Missing kit block for puzzle ${spec.id}`).toBeTruthy()
+      const ids = [...m![1].matchAll(/data-kit-el="(\d+)"/g)].map((x) => Number(x[1]))
+      expect(ids, `Puzzle ${spec.id} kit mismatch`).toEqual([...spec.allowed])
+      for (const elId of spec.allowed) {
+        expect(m![1], `Puzzle ${spec.id} missing label ${ELEMENTS[elId]?.name}`).toContain(`>${ELEMENTS[elId]?.name}</span>`)
+      }
+    }
   })
 
   it('produces clean Emoji Trophy without competitor or pitch copy', () => {

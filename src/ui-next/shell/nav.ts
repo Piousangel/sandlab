@@ -10,20 +10,21 @@
 export type ShellLink = { href: string; label: string; doc?: boolean }
 
 export const NAV: readonly ShellLink[] = [
-  { href: '/', label: 'Pour' },
-  { href: '/play', label: 'Solve' },
-  { href: '/gallery', label: 'Browse' },
+  { href: '/', label: 'Terrarium' },
+  { href: '/daily', label: 'Daily' },
+  { href: '/guide', label: 'Guide', doc: true },
+  { href: '/recipes', label: 'Recipes', doc: true },
+  { href: '/puzzles', label: 'Puzzles', doc: true },
   { href: '/learn', label: 'Learn', doc: true },
 ]
 
 export const DAILY_HREF = '/daily'
 
-/** 메뉴 시트의 보조 링크(내비 4개 아래). 소리 토글은 시트 컴포넌트가 따로 그린다. */
+/** 메뉴 시트의 보조 링크(내비 아래). 소리 토글은 시트 컴포넌트가 따로 그린다. */
 export const MENU_LINKS: readonly ShellLink[] = [
-  { href: '/guide', label: 'Field Guide', doc: true },
-  { href: '/recipes', label: 'Recipes', doc: true },
-  { href: '/puzzles', label: 'Daily Puzzles', doc: true },
+  { href: '/gallery', label: 'Gallery', doc: true },
   { href: '/materials', label: 'Materials', doc: true },
+  { href: '/play', label: 'Classic Puzzles' },
   { href: '/changelog', label: 'Changelog', doc: true },
   { href: '/about', label: 'About', doc: true },
   { href: '/privacy', label: 'Privacy', doc: true },
@@ -31,13 +32,14 @@ export const MENU_LINKS: readonly ShellLink[] = [
   { href: '/contact', label: 'Contact', doc: true },
 ]
 
-/** 푸터(S10: Terms·Contact 포함). 지금 ContentShell 푸터 링크를 하나도 잃지 않는다('/'는 헤더 wordmark·Pour). */
+/** 푸터(S10: Terms·Contact 포함). 지금 ContentShell 푸터 링크를 하나도 잃지 않는다('/'는 헤더 wordmark·Terrarium). */
 export const FOOTER_LINKS: readonly ShellLink[] = [
   { href: '/guide', label: 'Guide', doc: true },
   { href: '/recipes', label: 'Recipes', doc: true },
   { href: '/puzzles', label: 'Puzzles', doc: true },
   { href: '/learn', label: 'Learn', doc: true },
   { href: '/materials', label: 'Materials', doc: true },
+  { href: '/gallery', label: 'Gallery', doc: true },
   { href: '/changelog', label: 'Changelog', doc: true },
   { href: '/about', label: 'About', doc: true },
   { href: '/privacy', label: 'Privacy', doc: true },

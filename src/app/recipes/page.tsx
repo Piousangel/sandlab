@@ -149,6 +149,13 @@ const ECOSYSTEM_MECHANISMS: ReadonlyArray<{
       },
       {
         a: EL.FLOWER,
+        b: EL.STEAM,
+        result: EL.POLLEN,
+        mechanism:
+          'Warm rising Steam brushing blooming Flowers shakes loose golden airborne Pollen grains. Drifting drafts carry Pollen across stone gaps so distant Vines burst into fresh Flowers even without rain.',
+      },
+      {
+        a: EL.FLOWER,
         b: EL.MOSS,
         result: EL.FIREFLY,
         mechanism:
@@ -162,11 +169,18 @@ const ECOSYSTEM_MECHANISMS: ReadonlyArray<{
           'Decaying timber buried in Soil attracts autonomous Ants. Ants crawl along solid surfaces and excavate winding tunnels through Soil and Sand while respecting dense Stone walls.',
       },
       {
+        a: EL.MOSS,
+        b: EL.ASH,
+        result: EL.SPORE,
+        mechanism:
+          'Dusting damp Moss with mineral Ash cultivates luminous teal fungal Spores. Spores drift upward in gentle clouds above damp Wood and Moss and condense into emerald Slime when hydrated.',
+      },
+      {
         a: EL.SPORE,
         b: EL.WATER,
         result: EL.SLIME,
         mechanism:
-          'Dampening luminous fungal Spores (grown from Moss and Ash) condenses viscous emerald Slime. Slime is a shock-absorbing non-Newtonian gel: falling Nitroglycerin landing on Slime survives impact without detonating, while Slime resting on Soil slowly ferments volatile Methane.',
+          'Dampening luminous fungal Spores condenses viscous emerald Slime. Slime is a shock-absorbing non-Newtonian gel: falling Nitroglycerin landing on Slime survives impact without detonating, while Slime resting on Soil slowly ferments volatile Methane.',
       },
     ],
   },
@@ -241,11 +255,32 @@ const ECOSYSTEM_MECHANISMS: ReadonlyArray<{
           'Superheating silica Sand fuses solid transparent Glass. Glass is your primary acid-proof skylight and optical window—impervious to chemical corrosion while letting Laser beams pass straight through.',
       },
       {
+        a: EL.STONE,
+        b: EL.FIRE,
+        result: EL.LAVA,
+        mechanism:
+          'Sustained high-temperature flame melts dense Stone into incandescent molten Lava. Lava flows heavily across terrain, ignites organics, heats conductive Metal kettles, and solidifies into Obsidian on contact with Water or Cryo.',
+      },
+      {
         a: EL.LAVA,
         b: EL.WATER,
         result: EL.OBSIDIAN,
         mechanism:
           'Rapidly quenching molten Lava with Water (or Cryo coolant) locks the magma into blast-proof dark Obsidian while flashing the quenching Water into buoyant Steam. Obsidian blocks thermal convection and withstands Gunpowder blasts.',
+      },
+      {
+        a: EL.VINE,
+        b: EL.FIRE,
+        result: EL.ASH,
+        mechanism:
+          'Burning Vines or Wood reduces organic matter into fine mineral Ash powder. Ash sinks lightly like dust and serves as a key reagent for smelting Metal (with Lava) and compounding Gunpowder (with Oil).',
+      },
+      {
+        a: EL.OIL,
+        b: EL.FIRE,
+        result: EL.SMOKE,
+        mechanism:
+          'Igniting hydrocarbon Oil sends thick dark Smoke billowing upward through the terrarium. Rising Smoke acts as condensation nuclei for Steam (forming Clouds) and dissolves into Water to synthesize corrosive Acid.',
       },
       {
         a: EL.SMOKE,

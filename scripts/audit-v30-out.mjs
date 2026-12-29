@@ -74,6 +74,7 @@ function companionWordCount(html) {
 const MIN_WORDS = {
   '/': 450,
   '/daily': 350,
+  '/gallery': 400,
   '/guide': 1800,
   '/recipes': 1100,
   '/puzzles': 900,
@@ -196,11 +197,43 @@ for (const u of sitemapUrls) {
   })
 }
 
-// 4. Verify dark walnut .v30-emblem-chip class present in /guide and /recipes
-for (const r of ['guide.html', 'recipes.html']) {
+// 4. Verify dark walnut .v30-emblem-chip class present in /guide, /recipes, /puzzles, /gallery
+for (const r of ['guide.html', 'recipes.html', 'puzzles.html', 'gallery.html']) {
   const html = readFileSync(path.join(OUT, r), 'utf8')
   if (!html.includes('class="v30-emblem-chip"')) {
     failures.push(`${r}: missing .v30-emblem-chip class for high-contrast emblem badges`)
+  }
+}
+
+// 4b. Verify /gallery has 0 broken legacy /#s= links and >= 6 live #sandlab= links
+const galleryHtml = readFileSync(path.join(OUT, 'gallery.html'), 'utf8')
+if (/href="\/#s=/i.test(galleryHtml)) {
+  failures.push('gallery.html: contains broken legacy /#s= link')
+}
+const gallerySeedLinks = [...galleryHtml.matchAll(/href="\/#sandlab=[^"]+"/gi)]
+if (gallerySeedLinks.length < 6) {
+  failures.push(`gallery.html: expected >= 6 #sandlab= links, got ${gallerySeedLinks.length}`)
+}
+
+// 4c. Verify updated sitemap lastmod dates for 2026-12-29 updated routes
+const lastmodByUrl = new Map(
+  [...sitemapXml.matchAll(/<url>\s*<loc>\s*([^<\s]+)\s*<\/loc>(?:\s*<lastmod>\s*([^<\s]+)\s*<\/lastmod>)?/gi)].map((m) => [
+    m[1],
+    m[2] || '',
+  ]),
+)
+for (const p of ['', '/daily', '/gallery', '/guide', '/recipes', '/puzzles', '/changelog', '/about', '/privacy', '/terms', '/contact']) {
+  const u = `${SITE}${p}`
+  if (lastmodByUrl.get(u) !== '2026-12-29') {
+    failures.push(`sitemap.xml: expected ${u} lastmod=2026-12-29, got "${lastmodByUrl.get(u) || ''}"`)
+  }
+}
+
+// 4d. Verify no legacy dark-theme inline #eef1f6 link colors on policy/about pages
+for (const r of ['about.html', 'privacy.html', 'terms.html', 'contact.html']) {
+  const html = readFileSync(path.join(OUT, r), 'utf8')
+  if (html.includes('#eef1f6')) {
+    failures.push(`${r}: leftover dark-theme #eef1f6 inline style detected`)
   }
 }
 

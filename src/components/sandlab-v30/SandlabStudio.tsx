@@ -274,6 +274,19 @@ export default function SandlabStudio({
           2200,
         )
       },
+      onLegacySeedFallback(_sceneId, dioramaIdx) {
+        const names = ['Volcano Weather Terrarium', 'Optics & Prism Vault', 'Firefly Glass Sanctuary']
+        const icons = [EL.LAVA, EL.PRISM, EL.FIREFLY]
+        showToast(
+          {
+            elId: icons[dioramaIdx] ?? EL.SAND,
+            kicker: 'Legacy Scene Link',
+            title: names[dioramaIdx] ?? 'Living Diorama',
+            subText: 'Opened in Sandlab 3.0 visitor preview',
+          },
+          3000,
+        )
+      },
       onStateChange() {
         bump()
       },

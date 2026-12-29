@@ -15,7 +15,14 @@ import {
   type EcosystemId,
 } from './elements'
 import { SoundEngine } from './sound'
-import { decodeGridRle, decodeSeedHash, encodeSeedPayload, type StudioMode } from './seed'
+import {
+  decodeGridRle,
+  decodeSeedHash,
+  encodeSeedPayload,
+  legacySceneDioramaIndex,
+  parseLegacySceneId,
+  type StudioMode,
+} from './seed'
 
 export interface Emitter {
   x: number
@@ -162,6 +169,7 @@ export interface EngineCallbacks {
   onDailyHud?: (ev: PuzzleEval) => void
   onPuzzleResult?: (won: boolean, failMsg?: string) => void
   onSealedVaultCue?: () => void
+  onLegacySeedFallback?: (sceneId: string, dioramaIdx: number) => void
   onStateChange?: () => void
 }
 
@@ -2552,7 +2560,17 @@ export class SandlabEngine {
 
   applySeedHash(hashStr: string): boolean {
     const p = decodeSeedHash(hashStr)
-    if (!p) return false
+    if (!p) {
+      const legacyId = parseLegacySceneId(hashStr)
+      if (!legacyId) return false
+      const dIdx = legacySceneDioramaIndex(legacyId)
+      this.viewingSharedSeed = true
+      this.loadDiorama(dIdx, true)
+      this.ensureValidActiveEco()
+      this.callbacks.onLegacySeedFallback?.(legacyId, dIdx)
+      this.callbacks.onStateChange?.()
+      return true
+    }
     this.viewingSharedSeed = true
     if (p.m === 'd') this.loadDiorama(Number(p.i) || 0, true)
     else if (p.m === 'p') this.loadDailyPuzzle(Number(p.i) || 0, true)

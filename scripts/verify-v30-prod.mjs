@@ -354,6 +354,19 @@ async function main() {
         const wmDelta = letters.length > 1 ? Number((Math.max(...letters) - Math.min(...letters)).toFixed(2)) : 0
         const chip = document.querySelector('.v30-emblem-chip')
         const chipStyle = chip ? getComputedStyle(chip) : null
+        const navLinks = [...document.querySelectorAll('.sl-nav .sl-nav-link')]
+        const navLabels = navLinks.map((a) => a.textContent?.trim() || '')
+        const navTops = navLinks.map((a) => a.getBoundingClientRect().top)
+        const navWrapDelta = navTops.length > 1 ? Number((Math.max(...navTops) - Math.min(...navTops)).toFixed(2)) : 0
+        const wmRect = document.querySelector('.sl-wm')?.getBoundingClientRect()
+        const navRect = document.querySelector('.sl-nav')?.getBoundingClientRect()
+        const endRect = document.querySelector('.sl-hdr-end')?.getBoundingClientRect()
+        const navOverlaps = Boolean(
+          wmRect && navRect && endRect && (navRect.left < wmRect.right + 4 || navRect.right > endRect.left - 4),
+        )
+        const quickLinks = [...document.querySelectorAll('.v30-quick-links a')]
+        const quickTops = quickLinks.map((a) => a.getBoundingClientRect().top)
+        const quickWrapDelta = quickTops.length > 1 ? Number((Math.max(...quickTops) - Math.min(...quickTops)).toFixed(2)) : 0
         return {
           ov: document.documentElement.scrollWidth - window.innerWidth,
           bg: getComputedStyle(document.body).backgroundColor,
@@ -362,6 +375,10 @@ async function main() {
           wmDelta,
           chipBg: chipStyle?.backgroundColor ?? null,
           chipBorder: chipStyle?.borderTopColor ?? null,
+          navLabels,
+          navWrapDelta,
+          navOverlaps,
+          quickWrapDelta,
         }
       })
       wmDeltas[route] = check.wmDelta
@@ -370,6 +387,14 @@ async function main() {
       assert(check.hasHomeLink, `${route} missing 1-click link back to /`)
       assert(check.adUnits === 0, `${route} rendered ${check.adUnits} ad placeholders while ADS_ENABLED=false`)
       assert(check.wmDelta <= 1, `${route} SANDLAB. header wordmark vertical delta ${check.wmDelta}px > 1px`)
+      assert(
+        JSON.stringify(check.navLabels) === JSON.stringify(['Terrarium', 'Daily', 'Guide', 'Recipes', 'Puzzles', 'Learn']),
+        `${route} top-nav labels mismatch: ${JSON.stringify(check.navLabels)}`,
+      )
+      assert(check.navWrapDelta <= 1 && !check.navOverlaps, `${route} top-nav wrapped (${check.navWrapDelta}px) or overlapped (${check.navOverlaps})`)
+      if (route === '/guide') {
+        assert(check.quickWrapDelta <= 1, `/guide .v30-quick-links wrapped onto multiple rows (delta ${check.quickWrapDelta}px)`)
+      }
       if (route === '/guide' || route === '/recipes') {
         assert(check.chipBg === 'rgb(43, 31, 22)', `${route} .v30-emblem-chip bg ${check.chipBg} !== rgb(43, 31, 22)`)
         assert(check.chipBorder === 'rgb(184, 146, 74)', `${route} .v30-emblem-chip border ${check.chipBorder} !== rgb(184, 146, 74)`)
@@ -396,6 +421,52 @@ async function main() {
         await page.screenshot({ path: path.join(SHOT_DIR, '07b-desktop-recipes-table.png') })
       }
     }
+
+    // 6b. /gallery curated Sandlab 3.0 showcase live navigation (2 distinct scenes) + legacy /#s=<id> graceful fallback
+    const galResp = await page.goto(`${baseUrl}/gallery`, { waitUntil: 'networkidle' })
+    assert(galResp && galResp.status() === 200, `/gallery returned ${galResp?.status()}`)
+    const galAudit = await page.evaluate(() => ({
+      ov: document.documentElement.scrollWidth - window.innerWidth,
+      legacyLinks: document.querySelectorAll('a[href^="/#s="]').length,
+      seedLinks: document.querySelectorAll('a[data-showcase-link]').length,
+      adUnits: document.querySelectorAll('ins.adsbygoogle, [data-sl-ad]').length,
+    }))
+    assert(galAudit.ov <= 0 && galAudit.legacyLinks === 0 && galAudit.seedLinks >= 6 && galAudit.adUnits === 0, `/gallery audit failed: ${JSON.stringify(galAudit)}`)
+
+    // Click Card 2 (Optics & Prism Vault -> dioramaIdx 1)
+    await page.click('a[data-showcase-link="optics-prism-vault"]')
+    await page.waitForFunction(() => Boolean(window.__SANDLAB__))
+    await page.waitForTimeout(350)
+    const galOptics = await page.evaluate(() => window.__SANDLAB__.getMetrics())
+    assert(galOptics.mode === 'diorama' && galOptics.dioramaIdx === 1, `Gallery Card 2 failed to load Optics diorama: ${JSON.stringify(galOptics)}`)
+
+    // Return to /gallery and click Card 4 (Chromatic Prism Foundry -> sandbox RLE contraption)
+    await page.goto(`${baseUrl}/gallery`, { waitUntil: 'networkidle' })
+    await page.click('a[data-showcase-link="chromatic-prism-foundry"]')
+    await page.waitForFunction(() => Boolean(window.__SANDLAB__))
+    await page.waitForTimeout(350)
+    const galFoundry = await page.evaluate(() => ({
+      m: window.__SANDLAB__.getMetrics(),
+      prisms: window.__SANDLAB__.countElement(window.__SANDLAB__.EL.PRISM),
+      gold: window.__SANDLAB__.countElement(window.__SANDLAB__.EL.GOLD),
+      lamps: window.__SANDLAB__.countElement(window.__SANDLAB__.EL.LAMP),
+    }))
+    assert(
+      galFoundry.m.mode === 'sandbox' && galFoundry.prisms > 0 && galFoundry.gold > 0 && galFoundry.lamps > 0,
+      `Gallery Card 4 failed to load Chromatic Prism Foundry RLE seed: ${JSON.stringify(galFoundry)}`,
+    )
+
+    // Verify legacy /#s=<id> fallback loads gracefully with 0 errors and 0 localStorage mutation
+    const lsBeforeLegacy = await page.evaluate(() => localStorage.getItem('sandlab_v30_state_v1'))
+    await page.goto(`${baseUrl}/#s=LmIK_BTArCk`, { waitUntil: 'networkidle' })
+    await page.waitForFunction(() => Boolean(window.__SANDLAB__))
+    await page.waitForTimeout(250)
+    const legacyFallback = await page.evaluate(() => ({
+      m: window.__SANDLAB__.getMetrics(),
+      lsAfter: localStorage.getItem('sandlab_v30_state_v1'),
+    }))
+    assert(legacyFallback.m.mode === 'diorama' && legacyFallback.lsAfter === lsBeforeLegacy, `Legacy #s= fallback failed: ${JSON.stringify(legacyFallback)}`)
+    console.log('[PASS] /gallery live showcase (2 distinct scenes: Optics Diorama + Prism Foundry RLE) + legacy /#s= fallback')
 
     const legacyResp = await page.goto(`${baseUrl}/play/1-1`, { waitUntil: 'networkidle' })
     assert(legacyResp && legacyResp.status() === 200, 'Legacy /play/1-1 did not return 200')
