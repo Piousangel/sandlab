@@ -31,6 +31,9 @@ const ORDER: Section[] = ['Start here', 'Spill puzzle levels', 'Level guides', '
 const HUBS: Record<string, [Section, string, string]> = {
   '': ['Start here', 'Sandlab 3.0 Terrarium', '44-element emergent physics glass terrarium in the browser with 3 living dioramas and shareable seed links'],
   '/guide': ['Start here', 'Sandlab 3.0 Field Guide', 'complete player reference for all 5 ecosystems, 44 element recipes, and 5 daily alchemy stories'],
+  '/recipes': ['Start here', '44-Element Reaction Compendium', 'physical mechanisms, multi-step emergence chains, and complete discovery matrix for all 44 Sandlab 3.0 elements'],
+  '/puzzles': ['Start here', '5 Daily Alchemy Story Puzzles', 'designer engineering commentary, failure-mode breakdowns, and progressive spoiler-free hints for Daily Stories I-V'],
+  '/changelog': ['About', 'Studio Changelog', 'dated release history and ongoing engineering stewardship notes from July 2026 through Sandlab 3.0'],
   '/play': ['Start here', 'Spill puzzles', 'world map of hand-made levels: guide the falling material into the goal in as few moves as possible'],
   '/daily': ['Start here', 'Daily Alchemy Stories', 'five sculpted visual story physics challenges playable directly in the browser'],
   '/gallery': ['Start here', 'Gallery', 'scenes shared by players, playable in the browser'],

@@ -56,9 +56,13 @@ export default function GuidePage() {
       <JsonLd data={FAQ_LD} />
       <JsonLd data={CRUMBS_LD} />
 
-      <p>
-        <a href="/">Open the live Terrarium</a> · <a href="/daily">Play Today&apos;s 5 Daily Stories</a>
-      </p>
+      <div className="v30-quick-links">
+        <a href="/">Open the live Terrarium</a>
+        <a href="/daily">Play Today&apos;s 5 Daily Stories</a>
+        <Link href="/recipes">44-Element Recipes</Link>
+        <Link href="/puzzles">Daily Puzzle Hints</Link>
+        <Link href="/changelog">Changelog</Link>
+      </div>
 
       <h1>Sandlab 3.0 Field Guide &amp; 44-Element Alchemy Ledger</h1>
       <p>
@@ -158,13 +162,13 @@ export default function GuidePage() {
               {eco.label} Chapter ({list.length} Specimens)
             </h3>
             <p>{eco.description}</p>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+            <div className="v30-table-wrap">
+              <table className="v30-ledger-table">
                 <thead>
                   <tr>
-                    <th style={{ textAlign: 'left', padding: '8px 8px 8px 0' }}>Specimen</th>
-                    <th style={{ textAlign: 'left', padding: '8px' }}>Recipe</th>
-                    <th style={{ textAlign: 'left', padding: '8px 0 8px 8px' }}>Physical Behavior</th>
+                    <th>Specimen</th>
+                    <th>Recipe</th>
+                    <th>Physical Behavior</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -173,28 +177,23 @@ export default function GuidePage() {
                       ? `${ELEMENTS[el.recipe[0]]?.name ?? ''} + ${ELEMENTS[el.recipe[1]]?.name ?? ''}`
                       : 'Primal Starter'
                     return (
-                      <tr key={el.id} style={{ borderTop: '1px solid rgba(42,33,24,0.16)' }}>
-                        <td style={{ padding: '8px 8px 8px 0', whiteSpace: 'nowrap', fontWeight: 700 }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                            <svg
-                              width={20}
-                              height={20}
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              aria-hidden="true"
-                              style={{
-                                background: '#2b1d14',
-                                borderRadius: 5,
-                                padding: 2,
-                                flexShrink: 0,
-                              }}
-                              dangerouslySetInnerHTML={{ __html: EMBLEM_PATHS[el.id] ?? '' }}
-                            />
+                      <tr key={el.id}>
+                        <td>
+                          <span className="v30-specimen-cell">
+                            <span className="v30-emblem-chip" aria-hidden="true">
+                              <svg
+                                width={18}
+                                height={18}
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                dangerouslySetInnerHTML={{ __html: EMBLEM_PATHS[el.id] ?? '' }}
+                              />
+                            </span>
                             <span>{el.name}</span>
                           </span>
                         </td>
-                        <td style={{ padding: '8px', whiteSpace: 'nowrap' }}>{recipeLabel}</td>
-                        <td style={{ padding: '8px 0 8px 8px' }}>{el.role}</td>
+                        <td className="v30-recipe-cell">{recipeLabel}</td>
+                        <td>{el.role}</td>
                       </tr>
                     )
                   })}
@@ -268,6 +267,14 @@ export default function GuidePage() {
           <a href="/daily">Open the 5 Daily Alchemy Stories</a> — test your contraption engineering and earn 3 stars.
         </li>
         <li>
+          <Link href="/recipes">44-Element Alchemy Reaction Compendium</Link> — detailed physical mechanisms and
+          multi-step emergence chains.
+        </li>
+        <li>
+          <Link href="/puzzles">5 Daily Story Puzzles Commentary &amp; Hints</Link> — engineering notes and progressive
+          spoiler-free hints.
+        </li>
+        <li>
           <Link href="/materials">Materials Reference</Link> — detailed density and contact-reaction tables.
         </li>
         <li>
@@ -275,8 +282,9 @@ export default function GuidePage() {
           fluid dynamics.
         </li>
         <li>
-          <Link href="/about">About Sandlab</Link> · <Link href="/privacy">Privacy Policy</Link> ·{' '}
-          <Link href="/terms">Terms of Use</Link> · <Link href="/contact">Contact &amp; Support</Link>
+          <Link href="/changelog">Studio Changelog</Link> · <Link href="/about">About Sandlab</Link> ·{' '}
+          <Link href="/privacy">Privacy Policy</Link> · <Link href="/terms">Terms of Use</Link> ·{' '}
+          <Link href="/contact">Contact &amp; Support</Link>
         </li>
       </ul>
     </ContentShell>

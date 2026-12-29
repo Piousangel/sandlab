@@ -27,9 +27,12 @@ export default function Page() {
       <footer className="v30-sr-only" aria-label="Site navigation">
         <nav aria-label="Footer links">
           <Link href="/guide">Field Guide</Link>
+          <Link href="/recipes">Recipes</Link>
+          <Link href="/puzzles">Daily Puzzles</Link>
           <Link href="/daily">Daily Challenges</Link>
           <Link href="/materials">Materials</Link>
           <Link href="/learn">Learn</Link>
+          <Link href="/changelog">Changelog</Link>
           <Link href="/about">About</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>

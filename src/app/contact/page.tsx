@@ -88,12 +88,25 @@ export default function Page() {
         </li>
       </ul>
 
-      <h2 style={h2}>Contraption Ideas &amp; Element Feedback</h2>
+      <h2 style={h2}>Contraption Ideas, Puzzle Feedback &amp; Documentation Corrections</h2>
       <p>
-        Enjoyed a particular chain reaction or have an idea for a future Daily Alchemy Story? Send your Contraption Seed
-        URL or 1200×675 Trophy PNG to <a href={`mailto:${CONTACT_EMAIL}`} style={a}>{CONTACT_EMAIL}</a>. Before
-        writing, you can also check the <Link href="/guide" style={a}>Sandlab 3.0 Field Guide</Link> to verify all 44
-        existing recipes and optical or electrical rules.
+        Enjoyed a particular chain reaction, discovered a clever solution to one of the five Daily Alchemy Stories, or
+        spotted an unclear note in our technical essays? Send your Contraption Seed URL or 1200×675 Trophy PNG to{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`} style={a}>{CONTACT_EMAIL}</a>. Before writing, you can check all 44
+        verified interactions in the <Link href="/recipes" style={a}>Alchemy Reaction Compendium</Link>, review
+        spoiler-free hints on the <Link href="/puzzles" style={a}>Daily Story Puzzles</Link> page, browse controls in
+        the <Link href="/guide" style={a}>Sandlab 3.0 Field Guide</Link>, or inspect recent studio updates in our{' '}
+        <Link href="/changelog" style={a}>Changelog</Link>.
+      </p>
+
+      <h2 style={h2}>Accessibility &amp; Mobile Ergonomics Feedback</h2>
+      <p>
+        Sandlab aims to keep every interactive control usable across desktop pointers, keyboard navigation, and mobile
+        touchscreens with at least 44×44px tap targets and clear contrast across both the brass terrarium workbench and
+        warm parchment reading pages. If a drawer icon, contrast pairing, keyboard shortcut, or screen-reader label
+        behaves awkwardly on your device, please email{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`} style={a}>{CONTACT_EMAIL}</a> with your viewport width and browser version
+        so we can reproduce and fix it in the next release.
       </p>
 
       <h2 style={h2}>Removing a Published Scene or Privacy Requests</h2>
@@ -116,6 +129,10 @@ export default function Page() {
         <li>
           <strong>Did opening a shared link erase my unlocked elements?</strong> No. Shared links open in visitor
           preview mode and never write over your saved localStorage Codex.
+        </li>
+        <li>
+          <strong>Why is the All 44 skeleton key locked in Daily mode?</strong> Daily Stories test specific physical
+          engineering setups with curated vial kits so every 3-star trophy reflects the real contraption challenge.
         </li>
       </ul>
 

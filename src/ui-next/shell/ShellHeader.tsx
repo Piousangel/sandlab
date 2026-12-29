@@ -57,8 +57,8 @@ function Wordmark() {
     } catch {
       /* 쓰기만 막힌 경우 매 방문 낙하(무해). 읽기부터 막히면 인라인 스크립트가 catch로 빠져 낙하 자체가 없다 */
     }
-    // 애니메이션(최대 ~700ms)이 끝나면 표시를 뗀다 — 클라이언트 이동으로 헤더가 다시 그려져도 반복하지 않게
-    const t = window.setTimeout(() => html.removeAttribute('data-sl-wm'), 1200)
+    // 애니메이션이 끝나면 표시를 뗀다 — 클라이언트 이동으로 헤더가 다시 그려져도 반복하지 않게
+    const t = window.setTimeout(() => html.removeAttribute('data-sl-wm'), 400)
     return () => window.clearTimeout(t)
   }, [])
   return (
@@ -67,7 +67,7 @@ function Wordmark() {
       <a href="/" className="sl-wm" aria-label="Sandlab home">
         <span className="sl-wm-word" aria-hidden="true">
           {LETTERS.map((ch, i) => (
-            <span key={i} className="sl-wm-l" style={{ animationDelay: `${i * 45}ms` }}>
+            <span key={i} className="sl-wm-l">
               {ch}
             </span>
           ))}

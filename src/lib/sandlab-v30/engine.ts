@@ -660,12 +660,15 @@ export class SandlabEngine {
     }
   }
 
-  private ensureValidActiveEco(): void {
+  ensureValidActiveEco(): void {
     if (this.mode === 'daily' || this.godMode) return
     const hasAny = ELEMENTS.some((e) => e && e.eco === this.activeEco && this.discovered.has(e.id))
     if (!hasAny) {
       this.activeEco = 'primal'
-      if (!this.discovered.has(this.brushEl)) this.brushEl = EL.FIRE
+    }
+    if (!this.discovered.has(this.brushEl)) {
+      const fallback = ELEMENTS.find((e) => e && e.eco === this.activeEco && this.discovered.has(e.id))
+      this.brushEl = fallback ? fallback.id : this.mode === 'diorama' ? EL.FIRE : EL.SAND
     }
   }
 
@@ -2561,10 +2564,19 @@ export class SandlabEngine {
         })
       }
     }
-    if (p.b >= 1 && p.b <= TOTAL_ELEMENTS && (this.discovered.has(p.b) || this.mode === 'diorama')) {
-      this.brushEl = p.b
-      this.activeEco = ELEMENTS[p.b]?.eco ?? 'primal'
+    if (p.b >= 1 && p.b <= TOTAL_ELEMENTS) {
+      if (this.mode === 'daily') {
+        const allowed = PUZZLES[this.puzzleIdx]?.allowed ?? []
+        if (allowed.includes(p.b)) {
+          this.brushEl = p.b
+          this.activeEco = ELEMENTS[p.b]?.eco ?? 'primal'
+        }
+      } else if (this.godMode || this.discovered.has(p.b)) {
+        this.brushEl = p.b
+        this.activeEco = ELEMENTS[p.b]?.eco ?? 'primal'
+      }
     }
+    this.ensureValidActiveEco()
     this.callbacks.onStateChange?.()
     return true
   }

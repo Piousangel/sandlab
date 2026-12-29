@@ -8,7 +8,7 @@ import { PLAY_TEMPLATE_UPDATED, PLAY_LEVEL_UPDATED } from '@/lib/play-lastmod'
 describe('sitemap', () => {
   const urls = sitemap().map((e) => e.url)
   it('콘텐츠 페이지를 모두 담는다', () => {
-    for (const p of ['', '/guide', '/gallery', '/learn', '/learn/margolus-falling-sand', '/learn/materials-as-data', '/learn/history-of-falling-sand-games', '/materials', '/materials/lava', '/materials/water', '/about', '/privacy', '/terms', '/contact', '/play', '/daily']) {
+    for (const p of ['', '/guide', '/recipes', '/puzzles', '/changelog', '/gallery', '/learn', '/learn/margolus-falling-sand', '/learn/materials-as-data', '/learn/history-of-falling-sand-games', '/materials', '/materials/lava', '/materials/water', '/about', '/privacy', '/terms', '/contact', '/play', '/daily']) {
       expect(urls).toContain(`${SITE}${p}`)
     }
   })

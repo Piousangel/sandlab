@@ -31,8 +31,11 @@ export default function Page() {
         <nav aria-label="Policy and guide links">
           <Link href="/">Sandlab Terrarium</Link>
           <Link href="/guide">Field Guide</Link>
+          <Link href="/recipes">Recipes</Link>
+          <Link href="/puzzles">Daily Puzzles</Link>
           <Link href="/materials">Materials</Link>
           <Link href="/learn">Learn</Link>
+          <Link href="/changelog">Changelog</Link>
           <Link href="/about">About</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>

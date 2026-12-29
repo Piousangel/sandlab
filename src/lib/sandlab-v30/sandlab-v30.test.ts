@@ -187,6 +187,43 @@ describe('Sandlab 3.0 — RLE Contraption Seed & Share Integrity', () => {
     expect(eng2.countElement(EL.PRISM)).toBeGreaterThan(30)
   })
 
+  it('keeps activeEco on a valid unlocked chapter when opening a godMode shared Diorama seed with an undiscovered brush', () => {
+    // Author in godMode shares a Diorama seed while holding undiscovered EL.LASER (volt) or EL.CRYO (weather)
+    for (const lockedBrush of [EL.LASER, EL.CRYO, EL.STARFIRE]) {
+      const author = new SandlabEngine()
+      author.resizeGrid(false, 800, 500)
+      author.loadDiorama(1)
+      author.godMode = true
+      author.brushEl = lockedBrush
+      const seed = author.encodeSeed()
+
+      const visitor = new SandlabEngine()
+      visitor.resizeGrid(false, 800, 500)
+      expect(visitor.godMode).toBe(false)
+      expect(visitor.discovered.has(lockedBrush)).toBe(false)
+      expect(visitor.applySeedHash(`#sandlab=${seed}`)).toBe(true)
+      expect(visitor.viewingSharedSeed).toBe(true)
+      expect(visitor.activeEco).toBe('primal')
+      expect(visitor.discovered.has(visitor.brushEl)).toBe(true)
+      expect(visitor.discovered.size).toBe(6)
+    }
+
+    // If the visitor HAS discovered EL.LASER, opening the same seed preserves activeEco='volt' and brushEl=EL.LASER
+    const author = new SandlabEngine()
+    author.resizeGrid(false, 800, 500)
+    author.loadDiorama(1)
+    author.godMode = true
+    author.brushEl = EL.LASER
+    const seed = author.encodeSeed()
+
+    const unlockedVisitor = new SandlabEngine()
+    unlockedVisitor.resizeGrid(false, 800, 500)
+    unlockedVisitor.discovered.add(EL.LASER)
+    expect(unlockedVisitor.applySeedHash(`#sandlab=${seed}`)).toBe(true)
+    expect(unlockedVisitor.activeEco).toBe('volt')
+    expect(unlockedVisitor.brushEl).toBe(EL.LASER)
+  })
+
   it('produces clean Emoji Trophy without competitor or pitch copy', () => {
     const txt = formatEmojiTrophy({
       mode: 'diorama',
@@ -208,6 +245,9 @@ describe('Sandlab 3.0 — Sitemap & AdSense Hygiene', () => {
     const urls = sitemap().map((e) => e.url)
     expect(urls).toContain(`${SITE}`)
     expect(urls).toContain(`${SITE}/guide`)
+    expect(urls).toContain(`${SITE}/recipes`)
+    expect(urls).toContain(`${SITE}/puzzles`)
+    expect(urls).toContain(`${SITE}/changelog`)
     expect(urls).toContain(`${SITE}/daily`)
     expect(urls).toContain(`${SITE}/about`)
     expect(urls).toContain(`${SITE}/privacy`)

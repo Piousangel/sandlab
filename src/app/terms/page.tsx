@@ -54,34 +54,55 @@ export default function Page() {
         has no public comment threads.
       </p>
 
-      <h2 style={h2}>Field Guide, Articles &amp; Source Materials</h2>
+      <h2 style={h2}>Field Guide, Compendium Articles &amp; Intellectual Property</h2>
       <p>
         The <Link href="/guide" style={a}>Sandlab 3.0 Field Guide</Link>,{' '}
+        <Link href="/recipes" style={a}>44-Element Alchemy Reaction Compendium</Link>,{' '}
+        <Link href="/puzzles" style={a}>Daily Story Puzzles Commentary</Link>,{' '}
+        <Link href="/changelog" style={a}>Studio Changelog</Link>,{' '}
         <Link href="/materials" style={a}>Materials Reference</Link>, and{' '}
-        <Link href="/learn" style={a}>Learn</Link> articles are original editorial works created for Sandlab. You are
-        welcome to link to them and quote brief excerpts with clear attribution back to sandlab.app, but please do not
-        republish full guides or automated scrapes elsewhere.
+        <Link href="/learn" style={a}>Learn</Link> articles—together with our bespoke SVG specimen emblems, simulation
+        engine code, and original SVG physics diagrams—are original works created for Sandlab. You are welcome to link
+        to them and quote brief excerpts with clear attribution back to sandlab.app, or use Sandlab in classrooms and
+        educational workshops, but please do not mirror full guides, bulk-scrape site content, or redistribute the
+        studio bundle under another brand without written permission.
+      </p>
+
+      <h2 style={h2}>Acceptable Use &amp; Fair Play</h2>
+      <p>
+        We keep Sandlab open and sign-up free by relying on lightweight automated rate limits and community goodwill.
+        You agree not to send automated traffic that degrades availability for other players, reverse-proxy the site to
+        strip attribution or inject third-party ads, forge gallery submissions or votes, or attempt to probe
+        non-public infrastructure. We reserve the right to throttle abusive IP hashes or remove gallery entries that
+        violate these rules.
       </p>
 
       <h2 style={h2}>Advertising &amp; Third-Party Links</h2>
       <p>
-        Certain editorial text pages may display advertisements provided by Google AdSense. The interactive Glass
-        Terrarium canvas, Daily Challenge screens, gallery, and legal/support pages never show ads. External links
-        (such as GitHub or Ko-fi) lead to third-party services governed by their own terms and privacy policies. See our{' '}
-        <Link href="/privacy" style={a}>Privacy Policy</Link> for full details on cookies and data handling.
+        Certain long-form editorial text pages may display advertisements provided by Google AdSense once active. The
+        interactive Glass Terrarium canvas, Daily Challenge screens, gallery, and legal/support pages (/privacy,
+        /terms, /contact) never show advertisements. External links (such as GitHub or Ko-fi) lead to third-party
+        services governed by their own terms and privacy policies. See our{' '}
+        <Link href="/privacy" style={a}>Privacy Policy</Link> for full details on local browser storage, cookies, and
+        data handling.
       </p>
 
-      <h2 style={h2}>Service Availability &amp; Disclaimer of Warranty</h2>
+      <h2 style={h2}>Service Availability, Updates &amp; Disclaimer of Warranty</h2>
       <p>
         Sandlab is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo; without warranties of any kind, express
-        or implied. Features, element behaviors, daily challenges, and archived gallery entries may be updated or
-        retired over time, and local browser progress depends on your device storage. To the fullest extent permitted by
-        law, the operator is not liable for indirect or incidental damages arising from use of the site.
+        or implied. Features, element behaviors, daily challenges, and archived gallery entries may be updated,
+        refined, or retired over time—major changes are recorded transparently in our{' '}
+        <Link href="/changelog" style={a}>Studio Changelog</Link>—and local browser progress depends on your device
+        storage. We may update these Terms of Use occasionally when studio features change; the &ldquo;Last
+        updated&rdquo; date at the top of this page reflects the most recent revision, and continuing to use Sandlab
+        after an update means you accept the revised terms. To the fullest extent permitted by law, the operator is not
+        liable for indirect or incidental damages arising from use of the site.
       </p>
 
-      <h2 style={h2}>Questions &amp; Notices</h2>
+      <h2 style={h2}>Questions, Copyright &amp; Removal Notices</h2>
       <p>
-        Questions about these terms, copyright notices, or content removal requests can be sent to{' '}
+        Questions about these terms, educational use permissions, copyright notices, or gallery content removal
+        requests can be sent directly to{' '}
         <a href={`mailto:${CONTACT_EMAIL}`} style={a}>{CONTACT_EMAIL}</a> or via our{' '}
         <Link href="/contact" style={a}>Contact page</Link>.
       </p>

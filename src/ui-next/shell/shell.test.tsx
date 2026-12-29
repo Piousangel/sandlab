@@ -27,8 +27,19 @@ describe('셸 링크 표(S10)', () => {
   })
 
   it('푸터에 Terms·Contact, 지금 ContentShell 헤더·푸터 링크를 하나도 잃지 않는다', () => {
-    expect(FOOTER_LINKS.map((l) => l.label)).toEqual(['Learn', 'Materials', 'About', 'Privacy', 'Terms', 'Contact'])
-    const classic = ['/', '/play', '/learn', '/materials', '/gallery', '/about', '/privacy', '/terms', '/contact']
+    expect(FOOTER_LINKS.map((l) => l.label)).toEqual([
+      'Guide',
+      'Recipes',
+      'Puzzles',
+      'Learn',
+      'Materials',
+      'Changelog',
+      'About',
+      'Privacy',
+      'Terms',
+      'Contact',
+    ])
+    const classic = ['/', '/play', '/learn', '/materials', '/gallery', '/guide', '/recipes', '/puzzles', '/changelog', '/about', '/privacy', '/terms', '/contact']
     const html = renderToStaticMarkup(<ShellHeader />) + renderToStaticMarkup(<ShellFooter />)
     for (const h of classic) expect(hrefs(html), h).toContain(h)
   })

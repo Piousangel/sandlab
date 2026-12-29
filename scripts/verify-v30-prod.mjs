@@ -1,25 +1,27 @@
 #!/usr/bin/env node
 /**
  * Stage 2 Live E2E & Screenshot Verification Script for Sandlab 3.0 Production Port.
+ * (DO NOT RUN IN STAGE 1 — run in Stage 2 after coordinator grants playwright-chrome lock.)
  *
  * Verifies against the built static production export (`out/`) served on an ephemeral loopback port:
  *  1. Desktop (1440×900) & Mobile (390×844) live rendering on `/` and `/daily`:
- *     - >= 90% unobstructed desktop canvas & >= 86% unobstructed mobile canvas
+ *     - >= 90% unobstructed desktop canvas & >= 86% unobstructed mobile canvas at scroll y=0
+ *     - Below-the-fold `#studioCompanion` warm parchment (#F4ECDD) editorial companion >= 450 words on `/`
  *     - Strict 1:1 square pixels, 0 mobile buttons < 44×44px, 0px overflow, 0 console/page/external CDN errors
  *  2. All 3 Living Dioramas (Volcano, Optics, Terrarium) + 0 Diorama Codex leaks
  *  3. Discovery Lab (6 -> 44) synthesis (Sand + Fire -> Glass), Parchment Codex Book, cycling Whisper Hint, non-mutating All 44 key
- *  4. All 5 Daily Story Challenges (I..V) + anti-cheat:
- *     - Ch1 chargeTarget >= 180 & unquenched bridge crack fail
- *     - Ch2 zero EL.STEAM bypass
- *     - Ch3 bare Wire/Metal acid corrosion
- *     - Ch4 vaultBox anti-cheat block
- *     - Ch5 deterministic AFK fail + >= 16 mobile flowers
- *  5. Share Studio: 1200×675 Parchment Trophy PNG (verified dimensions + 0 forbidden copy), 3s WebM clip (with external #recBadge), reload-safe RLE Seed URL preserving visitor localStorage
- *  6. Editorial & Policy routes (`/guide`, `/about`, `/privacy`, `/terms`, `/contact`) on BOTH 1440×900 and 390×844:
- *     - HTTP 200, warm parchment background (#F4ECDD), 0px horizontal overflow, 1-click link back to `/`
+ *  4. godMode shared Diorama seed `activeEco` edge fix: visitor opening a godMode EL.LASER seed stays on unlocked Primal vials
+ *  5. All 5 Daily Story Challenges (I..V) + anti-cheat (Ch1..Ch5)
+ *  6. Share Studio: 1200×675 Parchment Trophy PNG, 3s WebM clip (+ external #recBadge), reload-safe RLE Seed URL preserving visitor localStorage
+ *  7. Editorial & Policy routes (`/guide`, `/recipes`, `/puzzles`, `/changelog`, `/about`, `/privacy`, `/terms`, `/contact`) on 1440×900 and 390×844:
+ *     - HTTP 200, warm parchment bg (#F4ECDD), 0px horizontal overflow, 1-click link back to `/`, 0 empty ad units
+ *     - `/guide` & `/recipes`: `.v30-emblem-chip` computed dark walnut background `rgb(43, 31, 22)` + antique brass border `rgb(184, 146, 74)`
+ *     - Unified `SANDLAB.` header wordmark baseline alignment (max bottom delta <= 1px across `.sl-wm-l` letters)
+ *     - `/puzzles`: expandable `<details class="sl-cs-hint">` spoiler-free hints
  *     - Legacy `/play/1-1` returns HTTP 200 with `noindex, follow`
- *  7. Captures 8 crisp PNG screenshots to `/Users/hyunseok/projects/sandlab-game/reports/v30-sandlab-prod-port-1229/screenshots/`
- *  8. Strictly isolates `--user-data-dir=/tmp/pw-v30-prod-${process.pid}` and cleans with `pkill -9 -f` + `rm -rf` in `finally`.
+ *  8. Distinct mobile left (`#btnMobileChapters`, `chapters-grid`) vs right (`#btnMobileTools`, `tools-sliders`) drawer icons (>= 44×44px)
+ *  9. Captures refreshed PNG screenshots to `/Users/hyunseok/projects/sandlab-game/reports/v30-sandlab-prod-port-1229/screenshots/`
+ * 10. Strictly isolates `--user-data-dir=/tmp/pw-v30-prod-${process.pid}` and cleans with `pkill -9 -f` + `rm -rf` in `finally`.
  */
 
 import http from 'node:http'
@@ -137,7 +139,7 @@ async function main() {
       return route.continue()
     })
 
-    // 1. Desktop Home (1440x900) — Volcano Diorama
+    // 1. Desktop Home (1440x900) — Volcano Diorama at scroll y=0 + Below-the-Fold Companion
     await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' })
     await page.waitForFunction(() => Boolean(window.__SANDLAB__))
     await page.waitForTimeout(700)
@@ -156,6 +158,26 @@ async function main() {
     await page.screenshot({ path: path.join(SHOT_DIR, '01-desktop-diorama-volcano.png') })
     console.log(`[PASS] Desktop Volcano Diorama: canvas=${deskMetrics.m.areaPct}%, aspect=${deskMetrics.m.pixelAspect}, reach=44/44`)
 
+    // Verify below-the-fold warm parchment Studio Companion section on `/`
+    await page.evaluate(() => document.getElementById('studioCompanion')?.scrollIntoView({ behavior: 'instant' }))
+    await page.waitForTimeout(250)
+    const compCheck = await page.evaluate(() => {
+      const sec = document.getElementById('studioCompanion')
+      const bg = sec ? getComputedStyle(sec).backgroundColor : ''
+      const words = (sec?.innerText || '').trim().split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length
+      const links = ['/guide', '/recipes', '/puzzles', '/changelog', '/materials', '/learn', '/about', '/privacy', '/terms', '/contact']
+      const missing = links.filter((h) => !sec?.querySelector(`a[href="${h}"]`))
+      return { bg, words, missing, overflow: document.documentElement.scrollWidth - window.innerWidth }
+    })
+    assert(compCheck.bg === 'rgb(244, 236, 221)', `Companion bg expected rgb(244, 236, 221), got ${compCheck.bg}`)
+    assert(compCheck.words >= 450, `Companion words ${compCheck.words} < 450`)
+    assert(compCheck.missing.length === 0, `Companion missing links: ${compCheck.missing.join(', ')}`)
+    assert(compCheck.overflow <= 0, `Companion overflow ${compCheck.overflow}px`)
+    await page.screenshot({ path: path.join(SHOT_DIR, '09-desktop-home-companion.png') })
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.waitForTimeout(200)
+    console.log(`[PASS] Desktop Below-the-Fold Companion: ${compCheck.words} words, warm parchment, all core links present`)
+
     // Optics & Terrarium Dioramas + 0 Codex leaks
     await page.click('.scene-chip[data-diorama="1"]')
     await page.waitForTimeout(600)
@@ -163,6 +185,26 @@ async function main() {
     const opticsState = await page.evaluate(() => window.__SANDLAB__.getMetrics())
     assert(opticsState.discoveredCount === 6, `Diorama Codex leak: ${opticsState.discoveredCount}`)
     assert(opticsState.laserBeamCount >= 4, `Optics laser beams expected >=4, got ${opticsState.laserBeamCount}`)
+
+    // Test godMode shared Diorama seed activeEco edge fix on a clean visitor (6/44 discovered)
+    const godSeedUrl = await page.evaluate(() => {
+      const s = window.__SANDLAB__
+      s.setGodMode(true)
+      s.setBrush(s.EL.LASER)
+      const url = s.getShareUrl()
+      s.setGodMode(false)
+      return url
+    })
+    await page.goto(godSeedUrl, { waitUntil: 'networkidle' })
+    await page.waitForFunction(() => Boolean(window.__SANDLAB__))
+    await page.waitForTimeout(250)
+    const godSeedCheck = await page.evaluate(() => ({
+      vialCount: document.querySelectorAll('#dockElements .vial-btn[data-el]').length,
+      discovered: window.__SANDLAB__.getMetrics().discoveredCount,
+      godMode: window.__SANDLAB__.getMetrics().godMode,
+    }))
+    assert(godSeedCheck.vialCount === 6 && !godSeedCheck.godMode && godSeedCheck.discovered === 6, `godMode seed left locked chapter: ${JSON.stringify(godSeedCheck)}`)
+    console.log('[PASS] godMode Shared Diorama Seed activeEco Edge Fix: visitor opens onto 6 Primal vials cleanly')
 
     await page.click('.scene-chip[data-diorama="2"]')
     await page.waitForTimeout(500)
@@ -210,11 +252,7 @@ async function main() {
       const img = document.getElementById('shareCardImg')
       const emoji = window.__SANDLAB__.getEmojiTrophy()
       const seedUrl = window.__SANDLAB__.getShareUrl()
-      return {
-        src: img?.getAttribute('src') || '',
-        emoji,
-        seedUrl,
-      }
+      return { src: img?.getAttribute('src') || '', emoji, seedUrl }
     })
     assert(shareCheck.src.startsWith('data:image/png;base64,'), 'Trophy PNG not generated')
     const pngBuf = Buffer.from(shareCheck.src.replace(/^data:image\/png;base64,/, ''), 'base64')
@@ -224,7 +262,6 @@ async function main() {
     assert(!/Noita-grade|Classroom & Pro Edition|Trust Nothing/i.test(shareCheck.emoji), 'Forbidden copy in Trophy')
     await page.screenshot({ path: path.join(SHOT_DIR, '04-desktop-share-trophy.png') })
 
-    // Record 3s WebM clip and verify external DOM #recBadge appears
     const recPromise = page.evaluate(() => window.__SANDLAB__.startWebmRecording(1500))
     await page.waitForSelector('#recBadge', { timeout: 2000 })
     const recText = await page.textContent('#recBadge')
@@ -233,7 +270,6 @@ async function main() {
     assert(webmBlob !== null, 'WebM recording returned null')
     await page.click('#btnCloseShare')
 
-    // Verify visitor localStorage is preserved across RLE Seed URL reload
     const savedBeforeSeed = await page.evaluate(() => localStorage.getItem('sandlab_v30_state_v1'))
     await page.goto(shareCheck.seedUrl, { waitUntil: 'networkidle' })
     await page.waitForFunction(() => Boolean(window.__SANDLAB__))
@@ -248,29 +284,23 @@ async function main() {
     await page.waitForTimeout(400)
     const dailyAudit = await page.evaluate(() => {
       const s = window.__SANDLAB__
-      // Ch1: chargeTarget >= 180 + unquenched bridge fails
       s.loadDailyPuzzle(0)
       const ch1Target = s.getMetrics().puzzleState.chargeTarget
       s.stepTicks(240)
       const ch1UnquenchedFailed = s.getMetrics().puzzleState.failed
-      // Ch2: no EL.STEAM bypass
       const ch2HasSteam = s.PUZZLES[1].allowed.includes(s.EL.STEAM)
-      // Ch3: bare Wire corroded by acid
       s.loadDailyPuzzle(2)
       const y3 = Math.floor(0.55 * s.getMetrics().gridH)
       s.drawLineGrid(Math.floor(0.22 * s.getMetrics().gridW), y3, Math.floor(0.75 * s.getMetrics().gridW), y3, 1, s.EL.WIRE)
       const ch3WireBefore = s.countElement(s.EL.WIRE)
       s.stepTicks(160)
       const ch3WireAfter = s.countElement(s.EL.WIRE)
-      // Ch4: vaultBox anti-cheat
       s.loadDailyPuzzle(3)
       const vb = s.getMetrics().puzzleState.vaultBox
       const ch4Blocked = s.paintAt(Math.floor((vb.x0 + vb.x1) / 2), Math.floor((vb.y0 + vb.y1) / 2))
-      // Ch5: deterministic AFK fail
       s.loadDailyPuzzle(4)
       s.stepTicks(220)
       const ch5Failed = s.getMetrics().puzzleState.failed
-      // Reset to Ch1 for crisp screenshot
       s.loadDailyPuzzle(0)
       s.stepTicks(15)
       return { ch1Target, ch1UnquenchedFailed, ch2HasSteam, ch3WireBefore, ch3WireAfter, ch4Blocked, ch5Failed, areaPct: s.getMetrics().areaPct }
@@ -284,9 +314,12 @@ async function main() {
     await page.screenshot({ path: path.join(SHOT_DIR, '05-desktop-daily-story.png') })
     console.log(`[PASS] All 5 Daily Challenges (I-V) + Anti-Cheat, /daily canvas=${dailyAudit.areaPct}%`)
 
-    // 5. Editorial & Policy routes (1440x900) + legacy /play/1-1 (HTTP 200 + noindex)
+    // 5. Editorial & Policy routes (1440x900) — warm parchment, emblem chip contrast, SANDLAB. logo alignment, 0 ad slots
     const editorialRoutes = [
       ['/guide', '06-desktop-field-guide.png'],
+      ['/recipes', '10-desktop-recipes.png'],
+      ['/puzzles', '11-desktop-puzzles.png'],
+      ['/changelog', '12-desktop-changelog.png'],
       ['/about', '07-desktop-about-parchment.png'],
       ['/privacy', null],
       ['/terms', null],
@@ -295,14 +328,42 @@ async function main() {
     for (const [route, shot] of editorialRoutes) {
       const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle' })
       assert(resp && resp.status() === 200, `${route} returned ${resp?.status()}`)
-      const check = await page.evaluate(() => ({
-        ov: document.documentElement.scrollWidth - window.innerWidth,
-        bg: getComputedStyle(document.body).backgroundColor,
-        hasHomeLink: Boolean(document.querySelector('a[href="/"]')),
-      }))
+      await page.evaluate(() => document.fonts?.ready)
+      await page.waitForTimeout(250)
+      const check = await page.evaluate(() => {
+        const letters = [...document.querySelectorAll('.sl-wm-l')].map((el) => el.getBoundingClientRect().bottom)
+        const wmDelta = letters.length > 1 ? Math.max(...letters) - Math.min(...letters) : 0
+        const chip = document.querySelector('.v30-emblem-chip')
+        const chipStyle = chip ? getComputedStyle(chip) : null
+        return {
+          ov: document.documentElement.scrollWidth - window.innerWidth,
+          bg: getComputedStyle(document.body).backgroundColor,
+          hasHomeLink: Boolean(document.querySelector('a[href="/"]')),
+          adUnits: document.querySelectorAll('ins.adsbygoogle, [data-sl-ad]').length,
+          wmDelta,
+          chipBg: chipStyle?.backgroundColor ?? null,
+          chipBorder: chipStyle?.borderTopColor ?? null,
+        }
+      })
       assert(check.ov <= 0, `${route} desktop horizontal overflow ${check.ov}px`)
       assert(check.bg === 'rgb(244, 236, 221)', `${route} expected warm parchment bg rgb(244, 236, 221), got ${check.bg}`)
       assert(check.hasHomeLink, `${route} missing 1-click link back to /`)
+      assert(check.adUnits === 0, `${route} rendered ${check.adUnits} ad placeholders while ADS_ENABLED=false`)
+      assert(check.wmDelta <= 1, `${route} SANDLAB. header wordmark vertical delta ${check.wmDelta}px > 1px`)
+      if (route === '/guide' || route === '/recipes') {
+        assert(check.chipBg === 'rgb(43, 31, 22)', `${route} .v30-emblem-chip bg ${check.chipBg} !== rgb(43, 31, 22)`)
+        assert(check.chipBorder === 'rgb(184, 146, 74)', `${route} .v30-emblem-chip border ${check.chipBorder} !== rgb(184, 146, 74)`)
+      }
+      if (route === '/puzzles') {
+        const hintOpened = await page.evaluate(() => {
+          const det = document.querySelector('details.sl-cs-hint')
+          const sum = det?.querySelector('summary')
+          if (!det || !sum) return false
+          sum.click()
+          return det.open
+        })
+        assert(hintOpened, '/puzzles <details class="sl-cs-hint"> failed to open on click')
+      }
       if (shot) await page.screenshot({ path: path.join(SHOT_DIR, shot) })
     }
 
@@ -311,9 +372,9 @@ async function main() {
     const legacyHtml = await legacyResp.text()
     const legacyRobots = await page.evaluate(() => document.querySelector('meta[name="robots"]')?.getAttribute('content') || '')
     assert(/name="robots"[^>]*noindex/i.test(legacyHtml) && /noindex/i.test(legacyRobots), `Legacy /play/1-1 missing noindex: ${legacyRobots}`)
-    console.log('[PASS] Desktop Editorial & Policy routes (warm parchment, 0px overflow) + Legacy /play/1-1 (200 noindex)')
+    console.log('[PASS] Desktop Editorial & Policy routes (warm parchment, dark walnut emblem chips, aligned SANDLAB. logo, 0px overflow) + Legacy /play/1-1 (200 noindex)')
 
-    // 6. Mobile Viewport (390×844) — / & Editorial routes
+    // 6. Mobile Viewport (390×844) — / & Editorial routes + Distinct Left/Right Drawer Icons
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' })
     await page.waitForFunction(() => Boolean(window.__SANDLAB__))
@@ -332,10 +393,20 @@ async function main() {
           smallBtns.push({ id: b.id || b.className, w: Math.round(r.width), h: Math.round(r.height) })
         }
       }
+      const chBtn = document.getElementById('btnMobileChapters')
+      const tlBtn = document.getElementById('btnMobileTools')
+      const drawerIcons = {
+        chaptersIcon: chBtn?.getAttribute('data-icon'),
+        toolsIcon: tlBtn?.getAttribute('data-icon'),
+        chaptersLabel: chBtn?.getAttribute('aria-label'),
+        toolsLabel: tlBtn?.getAttribute('aria-label'),
+        chaptersSvg: chBtn?.querySelector('svg')?.innerHTML || '',
+        toolsSvg: tlBtn?.querySelector('svg')?.innerHTML || '',
+      }
       window.__SANDLAB__.loadDailyPuzzle(4)
       const ch5MobFlowers = window.__SANDLAB__.getMetrics().puzzleState.flowers
       window.__SANDLAB__.loadDiorama(0)
-      return { m, overflow, smallBtns, ch5MobFlowers }
+      return { m, overflow, smallBtns, ch5MobFlowers, drawerIcons }
     })
     await page.waitForTimeout(200)
     const mobVialCount = await page.evaluate(() => document.querySelectorAll('#dockElements .vial-btn[data-el]').length)
@@ -344,8 +415,15 @@ async function main() {
     assert(mobAudit.overflow <= 0, `Mobile horizontal overflow ${mobAudit.overflow}px`)
     assert(mobAudit.smallBtns.length === 0, `Mobile buttons < 44px: ${JSON.stringify(mobAudit.smallBtns)}`)
     assert(mobAudit.ch5MobFlowers >= 16, `Mobile Ch5 flowers ${mobAudit.ch5MobFlowers} < 16`)
+    assert(
+      mobAudit.drawerIcons.chaptersIcon === 'chapters-grid' &&
+        mobAudit.drawerIcons.toolsIcon === 'tools-sliders' &&
+        mobAudit.drawerIcons.chaptersLabel !== mobAudit.drawerIcons.toolsLabel &&
+        mobAudit.drawerIcons.chaptersSvg !== mobAudit.drawerIcons.toolsSvg,
+      `Mobile left/right drawer icons not distinct: ${JSON.stringify(mobAudit.drawerIcons)}`,
+    )
     await page.screenshot({ path: path.join(SHOT_DIR, '08-mobile-390x844-terrarium.png') })
-    console.log(`[PASS] Mobile 390x844 Terrarium: canvas=${mobAudit.m.areaPct}%, 0 buttons < 44px, Ch5 flowers=${mobAudit.ch5MobFlowers}`)
+    console.log(`[PASS] Mobile 390x844 Terrarium: canvas=${mobAudit.m.areaPct}%, 0 buttons < 44px, distinct drawer icons, Ch5 flowers=${mobAudit.ch5MobFlowers}`)
 
     // Mobile Editorial & Policy routes 0px overflow check
     for (const [route] of editorialRoutes) {
@@ -358,7 +436,7 @@ async function main() {
 
     assert(externalCdnRequests.length === 0, `External CDN requests detected: ${externalCdnRequests.join(', ')}`)
     assert(errors.length === 0, `Browser errors detected:\n${errors.join('\n')}`)
-    console.log('ALL STAGE 2 PLAYWRIGHT E2E CHECKS PASSED & 8 SCREENSHOTS CAPTURED!')
+    console.log('ALL STAGE 2 PLAYWRIGHT E2E CHECKS PASSED & SCREENSHOTS CAPTURED!')
   } finally {
     if (context) await context.close().catch(() => {})
     server.close()

@@ -26,6 +26,21 @@ export const SEO: Readonly<Record<string, Seo>> = {
     title: 'Sandlab 3.0 Field Guide: All 44 Elements & Recipes' + T,
     description: 'Complete player guide to Sandlab 3.0: 5 emergent ecosystems, 44-element reaction ledger, 5 daily alchemy story strategies, and workbench controls.',
   },
+  '/recipes': {
+    q: 'sandlab 3.0 recipes · 44 element reactions',
+    title: 'Sandlab 3.0 Recipes: 44-Element Reaction Matrix' + T,
+    description: 'Complete 44-element alchemy reaction compendium for Sandlab 3.0: weather cycles, living ecology, BFS circuits, optical prisms, and transmutation.',
+  },
+  '/puzzles': {
+    q: 'sandlab daily puzzles · daily alchemy hints',
+    title: 'Daily Story Puzzles: Engineering Notes & Hints' + T,
+    description: 'Designer commentary, physical failure modes, and progressive spoiler-free hints for all five Sandlab 3.0 Daily Alchemy Story physics challenges.',
+  },
+  '/changelog': {
+    q: 'sandlab changelog · sandlab 3.0 release notes',
+    title: 'Sandlab Studio Changelog & Engineering Log' + T,
+    description: 'Dated release history and stewardship notes for Sandlab from July 2026 through Sandlab 3.0: physics solvers, accessibility, and editorial guides.',
+  },
   '/gallery': {
     q: 'sand art online · falling sand creations',
     title: 'Falling sand art: scenes to watch and remix' + T,

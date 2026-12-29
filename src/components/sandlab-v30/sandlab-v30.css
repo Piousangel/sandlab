@@ -3,6 +3,15 @@
    Scoped cleanly under .v30-root (zero global leakage, zero backdrop-filter!)
    ===================================================================== */
 
+.v30-page {
+  position: relative;
+  width: 100%;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: #f4ecdd;
+  color: #2a2118;
+}
+
 .v30-root {
   --brass-hi: #eed08a;
   --brass-mid: #b8924a;
@@ -26,15 +35,14 @@
   --font-mono: ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
   --bezel: 6px;
 
-  position: fixed;
-  inset: 0;
+  position: relative;
   width: 100%;
-  height: 100%;
+  height: 100dvh;
+  min-height: 100vh;
   overflow: hidden;
   background: #1a120c;
   color: var(--parchment);
   font-family: var(--font-sans);
-  touch-action: none;
   z-index: 1;
 }
 
@@ -62,7 +70,7 @@
    1. FULL-BLEED ANTIQUE BRASS GLASS TERRARIUM FRAME (>= 90% CANVAS!)
    ===================================================================== */
 .v30-root .terrarium-shell {
-  position: fixed;
+  position: absolute;
   inset: 0;
   padding: var(--bezel);
   background: linear-gradient(135deg, #d4b26a 0%, #7d5d28 24%, #473215 50%, #9b7738 78%, #e6c67e 100%);
@@ -123,7 +131,7 @@
    2. FLOATING TACTILE BRASS CORNER MEDALLIONS
    ===================================================================== */
 .v30-root .hud-float {
-  position: fixed;
+  position: absolute;
   z-index: 20;
   display: flex;
   align-items: center;
@@ -261,7 +269,7 @@
 
 /* External DOM REC Badge for 3s WebM clip recording */
 .v30-root .rec-badge {
-  position: fixed;
+  position: absolute;
   top: 58px;
   left: 50%;
   transform: translateX(-50%);
@@ -342,7 +350,7 @@
   border: 1.5px solid var(--brass-mid);
   color: var(--ink);
   box-shadow: 0 5px 16px rgba(10, 6, 3, 0.55), inset 0 1px 0 rgba(255, 252, 240, 0.9);
-  max-width: min(560px, calc(100vw - 380px));
+  max-width: min(560px, calc(100% - 380px));
 }
 .v30-root .daily-strip.hidden { display: none; }
 
@@ -440,7 +448,7 @@
    3. BOTTOM COMPACT FLOATING WALNUT SPECIMEN SHELF
    ===================================================================== */
 .v30-root #workbenchDock {
-  position: fixed;
+  position: absolute;
   bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
@@ -448,7 +456,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: calc(100vw - 36px);
+  max-width: calc(100% - 36px);
   padding: 6px 10px;
   border-radius: 13px;
   background-color: #271a11;
@@ -641,7 +649,7 @@
 
 .v30-root .mobile-only { display: none; }
 .v30-root .mobile-popover {
-  position: fixed;
+  position: absolute;
   bottom: 72px;
   left: 50%;
   transform: translateX(-50%);
@@ -656,7 +664,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  max-width: calc(100vw - 24px);
+  max-width: calc(100% - 24px);
 }
 .v30-root .mobile-popover.open { display: flex; }
 
@@ -664,7 +672,7 @@
    4. ZERO-TEXT DISCOVERY VISUAL SPARK CUE
    ===================================================================== */
 .v30-root #onboardingCue {
-  position: fixed;
+  position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
@@ -718,7 +726,7 @@
    5. PARCHMENT & BRASS "NEW DISCOVERY!" TOAST
    ===================================================================== */
 .v30-root #discoveryToast {
-  position: fixed;
+  position: absolute;
   top: 66px;
   right: 18px;
   z-index: 60;
@@ -1121,7 +1129,7 @@
 
 .v30-root #devReadout {
   display: none;
-  position: fixed;
+  position: absolute;
   top: 56px;
   left: 16px;
   z-index: 40;
@@ -1145,7 +1153,7 @@
 
   .v30-root #hudTopLeft { top: 6px; left: 6px; }
   .v30-root #hudTopRight { top: 6px; right: 6px; }
-  .v30-root #hudTopCenter { top: 55px; width: auto; max-width: calc(100vw - 12px); align-items: center; }
+  .v30-root #hudTopCenter { top: 55px; width: auto; max-width: calc(100% - 12px); align-items: center; }
 
   .v30-root .brass-plate { padding: 1px; gap: 2px; border-radius: 9px; }
   .v30-root .brand-seal { display: none; }
@@ -1173,7 +1181,7 @@
   .v30-root #workbenchDock {
     bottom: 6px;
     width: fit-content;
-    max-width: calc(100vw - 8px);
+    max-width: calc(100% - 8px);
     padding: 2px 3px;
     gap: 2px;
     border-radius: 10px;
@@ -1183,7 +1191,7 @@
   .v30-root .tools-cluster { display: none !important; }
   .v30-root .vials-scroll {
     flex: 0 1 auto;
-    max-width: calc(100vw - 64px);
+    max-width: calc(100% - 64px);
     gap: 2px;
     padding: 0;
     justify-content: flex-start;
@@ -1204,7 +1212,7 @@
   .v30-root .scene-chip { height: 44px; padding: 0 6px; font-size: 10.5px; }
 
   .v30-root .daily-strip {
-    max-width: calc(100vw - 12px);
+    max-width: calc(100% - 12px);
     padding: 3px 6px;
     gap: 5px;
     flex-wrap: wrap;
@@ -1233,4 +1241,167 @@
   .v30-root .book-chapters { flex-wrap: wrap; overflow-x: visible; padding: 8px 14px; gap: 5px; }
   .v30-root .book-chap-btn { padding: 0 10px; font-size: 11.5px; }
   .v30-root .book-footer { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 14px; }
+}
+
+/* =====================================================================
+   9. BELOW-THE-FOLD WARM-PARCHMENT STUDIO FIELD NOTES & DIRECTORY
+   ===================================================================== */
+.v30-companion {
+  position: relative;
+  width: 100%;
+  background: #f4ecdd;
+  color: #2a2118;
+  border-top: 3px solid #b8924a;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.65;
+  touch-action: pan-y;
+  user-select: text;
+}
+.v30-companion *,
+.v30-companion *::before,
+.v30-companion *::after {
+  box-sizing: border-box;
+}
+.v30-companion-inner {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 40px 20px 56px;
+}
+.v30-companion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #d9cbb2;
+  margin-bottom: 24px;
+}
+.v30-companion-kicker {
+  margin: 0 0 6px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5e5040;
+}
+.v30-companion-title {
+  margin: 0;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: clamp(24px, 3.2vw, 34px);
+  line-height: 1.18;
+  color: #2a2118;
+}
+.v30-companion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.v30-comp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1.5px solid #b8924a;
+  background: #eadfcb;
+  color: #2a2118;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.v30-comp-btn:hover {
+  background: #e2d3b8;
+}
+.v30-comp-btn--primary {
+  background: #c4520f;
+  border-color: #8e3a08;
+  color: #ffffff;
+}
+.v30-comp-btn--primary:hover {
+  background: #a9470a;
+}
+.v30-companion-prose {
+  max-width: 72ch;
+  font-size: 16px;
+}
+.v30-companion-prose p {
+  margin: 0 0 16px;
+}
+.v30-companion-prose a {
+  color: #a9470a;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.v30-companion-sub {
+  margin: 32px 0 14px;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: 22px;
+  color: #2a2118;
+}
+.v30-companion-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 32px;
+}
+.v30-comp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #eadfcb;
+  border: 1px solid #d9cbb2;
+  color: #2a2118;
+  text-decoration: none;
+  min-height: 44px;
+}
+.v30-comp-card:hover {
+  border-color: #b8924a;
+  background: #e5d6bd;
+}
+.v30-comp-card-kicker {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5e5040;
+}
+.v30-comp-card strong {
+  font-size: 16px;
+  line-height: 1.3;
+  color: #2a2118;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.v30-comp-card span:last-child {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #5e5040;
+}
+.v30-companion-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-top: 20px;
+  border-top: 1px solid #d9cbb2;
+}
+.v30-companion-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #2a2118;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.v30-companion-links a:hover {
+  color: #a9470a;
 }

@@ -115,11 +115,12 @@ export default function Page() {
 
       <h2 style={h2}>Advertising, Cookies &amp; Regional Privacy Rights (GDPR / CCPA)</h2>
       <p>
-        Some editorial text pages on this site—such as the <Link href="/guide">Field Guide</Link>, articles under{' '}
-        <Link href="/learn">Learn</Link>, the <Link href="/materials">Materials Reference</Link>, and the{' '}
-        <Link href="/about">About</Link> page—may display advertising served by Google AdSense. Google and its partners
-        may use cookies or local signals to serve ads based on your prior visits to this and other websites. You can
-        opt out of personalised advertising at{' '}
+        Some editorial text pages on this site—such as the <Link href="/guide">Field Guide</Link>, the{' '}
+        <Link href="/recipes">Reaction Compendium</Link>, <Link href="/puzzles">Daily Puzzle Notes</Link>, the{' '}
+        <Link href="/changelog">Studio Changelog</Link>, articles under <Link href="/learn">Learn</Link>, the{' '}
+        <Link href="/materials">Materials Reference</Link>, and the <Link href="/about">About</Link> page—may display
+        advertising served by Google AdSense. Google and its partners may use cookies or local signals to serve ads
+        based on your prior visits to this and other websites. You can opt out of personalised advertising at{' '}
         <a href="https://adssettings.google.com" style={{ color: '#eef1f6' }}>Google Ads Settings</a>, visit{' '}
         <a href="https://www.aboutads.info/choices/" style={{ color: '#eef1f6' }}>aboutads.info</a> for industry
         opt-out tools, and review how Google uses partner-site data at{' '}

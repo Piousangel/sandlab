@@ -397,6 +397,7 @@ export default function SandlabStudio({
       setGodMode: (f: boolean) => {
         if (eng.mode === 'daily') return
         eng.godMode = Boolean(f)
+        if (!eng.godMode) eng.ensureValidActiveEco()
         bump()
       },
       paintAt: (gx: number, gy: number) => eng.paintAt(gx, gy),
@@ -581,9 +582,8 @@ export default function SandlabStudio({
   const toggleGod = () => {
     if (!eng || eng.mode === 'daily') return
     eng.godMode = !eng.godMode
-    if (!eng.godMode && !eng.discovered.has(eng.brushEl)) {
-      eng.brushEl = EL.SAND
-      eng.activeEco = 'primal'
+    if (!eng.godMode) {
+      eng.ensureValidActiveEco()
     }
     bump()
   }
@@ -614,7 +614,8 @@ export default function SandlabStudio({
   const utcDateStr = getUtcDateStr()
 
   return (
-    <main className="v30-root">
+    <main className="v30-page">
+      <div className="v30-root" id="studioTop">
       <h1 className="v30-sr-only">{pageTitle}</h1>
 
       {/* FULL-BLEED ANTIQUE BRASS GLASS TERRARIUM */}
@@ -938,16 +939,17 @@ export default function SandlabStudio({
         <button
           className={`tool-btn mobile-only ${activeChapters.length <= 1 ? 'hidden' : ''}`}
           id="btnMobileChapters"
+          data-icon="chapters-grid"
           type="button"
           title="Element Chapters"
           aria-label="Element Chapters"
           onClick={() => setMobPopover((prev) => (prev === 'chapters' ? 'none' : 'chapters'))}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-            <path d="M4 6h16M4 12h16M4 18h16" stroke="#eed08a" strokeWidth="1.8" strokeLinecap="round" />
-            <rect x="6" y="3.5" width="4" height="5" rx="1" fill="#c89e4c" />
-            <rect x="14" y="9.5" width="4" height="5" rx="1" fill="#c89e4c" />
-            <rect x="8" y="15.5" width="4" height="5" rx="1" fill="#c89e4c" />
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" fill="#c89e4c" stroke="#eed08a" strokeWidth="1.4" />
+            <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" fill="#5e422b" stroke="#eed08a" strokeWidth="1.4" />
+            <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" fill="#5e422b" stroke="#eed08a" strokeWidth="1.4" />
+            <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" fill="#c89e4c" stroke="#eed08a" strokeWidth="1.4" />
           </svg>
         </button>
 
@@ -1007,16 +1009,17 @@ export default function SandlabStudio({
         <button
           className="tool-btn mobile-only"
           id="btnMobileTools"
+          data-icon="tools-sliders"
           type="button"
           title="Workbench Tools"
           aria-label="Workbench Tools"
           onClick={() => setMobPopover((prev) => (prev === 'tools' ? 'none' : 'tools'))}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            <circle cx="9" cy="7" r="2" fill="#eed08a" />
-            <circle cx="15" cy="12" r="2" fill="#eed08a" />
-            <circle cx="10" cy="17" r="2" fill="#eed08a" />
+            <circle cx="9" cy="7" r="2.2" fill="#eed08a" />
+            <circle cx="15" cy="12" r="2.2" fill="#eed08a" />
+            <circle cx="10" cy="17" r="2.2" fill="#eed08a" />
           </svg>
         </button>
 
@@ -1421,8 +1424,11 @@ export default function SandlabStudio({
             <span>Click any discovered specimen to equip its vial.</span>
             <nav className="book-nav-links" aria-label="Field Guide and Studio Pages">
               <Link href="/guide">Field Guide</Link>
+              <Link href="/recipes">Recipes</Link>
+              <Link href="/puzzles">Daily Puzzles</Link>
               <Link href="/materials">Materials</Link>
               <Link href="/learn">Learn</Link>
+              <Link href="/changelog">Changelog</Link>
               <Link href="/about">About</Link>
               <Link href="/privacy">Privacy</Link>
               <Link href="/terms">Terms</Link>
@@ -1614,6 +1620,196 @@ export default function SandlabStudio({
           </div>
         </div>
       </div>
+      </div>
+
+      {/* BELOW-THE-FOLD WARM-PARCHMENT STUDIO FIELD NOTES & DIRECTORY COMPANION (ZERO-JS STATIC HTML!) */}
+      <section
+        className="v30-companion"
+        id="studioCompanion"
+        aria-label={includeDailyTelemetryNotes ? 'Daily Alchemy Stories Companion' : 'Sandlab 3.0 Studio Field Notes and Directory'}
+      >
+        <div className="v30-companion-inner">
+          <div className="v30-companion-head">
+            <div>
+              <p className="v30-companion-kicker">
+                {includeDailyTelemetryNotes ? 'Sandlab 3.0 · Daily Alchemy Stories' : 'Sandlab 3.0 · Studio Field Notes & Library'}
+              </p>
+              <h2 className="v30-companion-title">
+                {includeDailyTelemetryNotes
+                  ? 'Five Handcrafted Physics Contraption Stories'
+                  : "Inside the Alchemist's Glass Terrarium"}
+              </h2>
+            </div>
+            <div className="v30-companion-actions">
+              <a href="#studioTop" className="v30-comp-btn v30-comp-btn--primary">
+                Back to Canvas
+              </a>
+              {includeDailyTelemetryNotes ? (
+                <Link href="/puzzles" className="v30-comp-btn">
+                  Hints &amp; Engineering Notes
+                </Link>
+              ) : (
+                <Link href="/daily" className="v30-comp-btn">
+                  Play 5 Daily Stories
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {!includeDailyTelemetryNotes ? (
+            <>
+              <div className="v30-companion-prose">
+                <p>
+                  <strong>Sandlab 3.0</strong> is an independent browser-based falling-sand and emergent alchemy studio
+                  framed inside an antique brass glass terrarium. Every square pixel on the grid follows local
+                  cellular-automata physics across <strong>44 interactive specimens</strong> and five interconnected
+                  ecosystems: Primal minerals and fluids, Sky atmospheric and cryogenic weather, Living botanical
+                  sanctuaries, Volt source-rooted electrical and optical circuits, and high-energy Alchemy reactions.
+                  Everything runs locally on a standard HTML5 2D canvas with zero downloads, zero user accounts, and no
+                  WebGPU driver requirement on desktop or mobile browsers.
+                </p>
+                <p>
+                  Above the fold, the full-bleed workbench lets you explore <strong>three self-sustaining living dioramas</strong>{' '}
+                  — the <em>Volcano Weather Terrarium</em> (where molten magma boils lake water into steam, clouds, and
+                  nourishing rain), the <em>Optics &amp; Fuse Lab</em> (combining chromatic prism splitting and
+                  forty-five-degree gold mirrors), and the <em>Firefly Glass Sanctuary</em> (inhabited by tunneling ants,
+                  climbing vines, blooming flowers, and glowing fireflies). Switch to the <strong>Discovery Lab</strong>{' '}
+                  to begin with just six Primal starter vials — Sand, Water, Fire, Stone, Soil, and Oil — and chain real
+                  physical reactions until all 44 specimens are logged in your illustrated Alchemist&apos;s Codex.
+                </p>
+                <p>
+                  Under the hood, Sandlab 3.0 pairs cellular rules with a coarse bounce-light grid, restrained emissive
+                  bloom, and physical micro-particles. Electrical current is solved through a{' '}
+                  <strong>source-rooted breadth-first search</strong> anchored strictly at active Batteries and Sparks so
+                  circuits never suffer from phantom feedback loops when a copper wire is severed by Acid or explosions.
+                  Optical Laser rays trace cleanly through transparent Glass, split into three chromatic beams inside a
+                  Prism, and bounce cleanly off angled Metal and Gold mirrors. Every creation can be exported as a
+                  1200×675 parchment Trophy PNG, captured as a 3-second WebM clip, or shared via a reload-safe RLE
+                  Contraption Seed URL that protects every visitor&apos;s local Codex discoveries.
+                </p>
+              </div>
+
+              <h3 className="v30-companion-sub">Explore the Sandlab Editorial Compendium</h3>
+              <div className="v30-companion-grid">
+                <Link href="/guide" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Player Handbook</span>
+                  <strong>Field Guide &amp; 44-Specimen Ledger</strong>
+                  <span>Complete chapter-by-chapter reference, controls, hotkeys, and starter discovery paths.</span>
+                </Link>
+                <Link href="/recipes" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Alchemy Matrix</span>
+                  <strong>44-Element Reaction Compendium</strong>
+                  <span>Every physical mechanism, multi-step emergence chain, and reaction formula across all 5 chapters.</span>
+                </Link>
+                <Link href="/puzzles" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Daily Engineering</span>
+                  <strong>5 Daily Story Puzzles &amp; Hints</strong>
+                  <span>Designer commentary, failure-mode physics, and progressive spoiler-free hints for Stories I–V.</span>
+                </Link>
+                <Link href="/daily" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Live Challenge</span>
+                  <strong>Play Today&apos;s 5 Daily Stories</strong>
+                  <span>Build heat shields, cloud kettles, acid canopies, laser mirrors, and magma dams for 3 stars.</span>
+                </Link>
+                <Link href="/materials" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Physics Data</span>
+                  <strong>Materials Reference &amp; Tables</strong>
+                  <span>Density tiers, contact-reaction odds, and hands-on laboratory experiments for classic elements.</span>
+                </Link>
+                <Link href="/learn" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Deep Dives</span>
+                  <strong>Physics Simulation Articles</strong>
+                  <span>Long-form essays on Margolus block rules, angle of repose, fluid pressure, and solver verification.</span>
+                </Link>
+                <Link href="/changelog" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Studio Log</span>
+                  <strong>Changelog &amp; Stewardship Notes</strong>
+                  <span>Dated engineering release history from July 2026 through Sandlab 3.0 and ongoing curation.</span>
+                </Link>
+                <Link href="/about" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Studio &amp; Policies</span>
+                  <strong>About Sandlab &amp; Craftsmanship</strong>
+                  <span>Meet independent creator Piousangel, editorial verification standards, and browser support notes.</span>
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="v30-companion-prose">
+                <p>
+                  <strong>Sandlab 3.0 Daily Alchemy Stories</strong> challenge you to engineer reliable physical
+                  contraptions using a curated set of specimen vials. Each of the five handcrafted scenarios isolates a
+                  real emergent mechanism in the cellular-automata engine and enforces strict anti-cheat integrity: the
+                  All 44 sandbox key is locked, restricted vaults reject direct painting, and live diegetic gauges verify
+                  sustained survival rather than momentary lucky frames.
+                </p>
+                <p>
+                  Tackle all five chapters directly in the terrarium above: quench volcanic convection beneath a fragile
+                  span in <strong>I · The Glass Crossing</strong>; boil water inside a conductive metal kettle to grow a
+                  terrace meadow in <strong>II · The Dry Sanctuary</strong>; shield bare copper circuits from corrosive
+                  acid drops in <strong>III · The Acid Vault</strong>; refract and reflect a coherent laser through a
+                  sealed skylight in <strong>IV · The Sun Mirror</strong>; and flash-cool an active magma chute before it
+                  reaches eighteen meadow blossoms in <strong>V · The Magma Dam</strong>.
+                </p>
+                <p>
+                  Need a subtle nudge without spoiling the full build? Open our{' '}
+                  <Link href="/puzzles">Daily Story Puzzles Engineering Commentary &amp; Spoiler-Free Hints</Link> or
+                  review the underlying material interactions in the{' '}
+                  <Link href="/recipes">44-Element Reaction Compendium</Link> and{' '}
+                  <Link href="/guide">Sandlab 3.0 Field Guide</Link>.
+                </p>
+                <p>
+                  <strong>Daily Progress &amp; Privacy Disclosure:</strong> Sandlab 3.0 stores your Alchemy Codex
+                  discoveries and daily story stars directly in your browser&apos;s localStorage so your progress stays
+                  private on your device. On legacy Spill puzzle routes, clearing a level sends the level and its
+                  version, your moves, how long the run took, and a random player id alongside a shortened hash of your
+                  IP address for rate limiting, while usage counters carry a random device id and every page sends one
+                  empty request a day for the visitor count.
+                </p>
+              </div>
+
+              <h3 className="v30-companion-sub">Continue Exploring Sandlab</h3>
+              <div className="v30-companion-grid">
+                <Link href="/" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Live Terrarium</span>
+                  <strong>Open Sandlab 3.0 Workbench</strong>
+                  <span>Return to the 3 living dioramas and the 6-to-44 Discovery Lab sandbox.</span>
+                </Link>
+                <Link href="/puzzles" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Spoiler-Free Guide</span>
+                  <strong>Daily Puzzle Commentary &amp; Hints</strong>
+                  <span>Expandable hints and failure-mode breakdowns for all 5 Daily Alchemy Stories.</span>
+                </Link>
+                <Link href="/recipes" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Alchemy Matrix</span>
+                  <strong>44-Element Reaction Compendium</strong>
+                  <span>Inspect exact physical rules for heat, acid, electrical circuits, prisms, and cryo cooling.</span>
+                </Link>
+                <Link href="/guide" className="v30-comp-card">
+                  <span className="v30-comp-card-kicker">Player Handbook</span>
+                  <strong>Field Guide &amp; Controls</strong>
+                  <span>Full specimen ledger, keyboard shortcuts, and trophy sharing reference.</span>
+                </Link>
+              </div>
+            </>
+          )}
+
+          <nav className="v30-companion-links" aria-label="Full Studio Directory">
+            <Link href="/">Terrarium</Link>
+            <Link href="/daily">Daily Stories</Link>
+            <Link href="/guide">Field Guide</Link>
+            <Link href="/recipes">Recipes</Link>
+            <Link href="/puzzles">Puzzles</Link>
+            <Link href="/materials">Materials</Link>
+            <Link href="/learn">Learn</Link>
+            <Link href="/changelog">Changelog</Link>
+            <Link href="/about">About</Link>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/contact">Contact</Link>
+          </nav>
+        </div>
+      </section>
     </main>
   )
 }

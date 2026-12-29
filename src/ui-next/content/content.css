@@ -655,3 +655,121 @@
 .sl-cs .sl-cs-pn-card:focus-visible {
   box-shadow: var(--sl-focus);
 }
+
+/* ---------- Sandlab 3.0 Editorial Ledger, Dark Walnut Emblem Chips & Compendium Tables ---------- */
+.sl-cs .v30-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 0 0 16px;
+  font-size: 15px;
+}
+.sl-cs .v30-quick-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.sl-cs .v30-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 12px 0 24px;
+  border-top: 2px solid var(--sl-ink);
+}
+.sl-cs .v30-ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sl-cs .v30-ledger-table th {
+  padding: 10px 10px 8px 0;
+  text-align: left;
+  font-family: var(--sl-font-mono);
+  font-weight: 500;
+  font-size: var(--sl-fs-label);
+  letter-spacing: var(--sl-ls-label);
+  text-transform: uppercase;
+  color: var(--sl-ink-2);
+  white-space: nowrap;
+}
+.sl-cs .v30-ledger-table td {
+  padding: 10px 10px 10px 0;
+  border-top: 1px solid var(--sl-bone-line);
+  vertical-align: top;
+}
+.sl-cs .v30-specimen-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--sl-ink);
+}
+.sl-cs .v30-recipe-cell {
+  white-space: nowrap;
+  font-family: var(--sl-font-mono);
+  font-size: 12.5px;
+  color: var(--sl-ink);
+}
+.sl-cs .v30-emblem-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 6px;
+  background-color: #2b1f16;
+  border: 1px solid #b8924a;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.sl-cs .v30-emblem-chip svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.sl-cs .v30-kit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.sl-cs .v30-kit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 8px;
+  border: 1px solid var(--sl-bone-line);
+  background: var(--sl-bone);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--sl-ink);
+}
+
+.sl-cs .v30-release-meta {
+  font-family: var(--sl-font-mono);
+  font-size: var(--sl-fs-label);
+  letter-spacing: var(--sl-ls-label);
+  text-transform: uppercase;
+  color: var(--sl-ink-2);
+  margin: 0 0 8px;
+}
+.sl-cs .v30-eq-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+.sl-cs .v30-eq-op {
+  font-family: var(--sl-font-mono);
+  font-weight: 700;
+  color: var(--sl-ink-2);
+}
