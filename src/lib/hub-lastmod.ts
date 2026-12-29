@@ -41,18 +41,17 @@ export interface HubEvidence {
  * /play 허브는 /play/<id>(src/lib/play-lastmod.ts)와 다른 쪽이다 — #256(12-09)은 레벨 화면만 바꿨다.
  */
 export const HUB_MAIN_UPDATED: Readonly<Record<HubPath, HubEvidence | null>> = {
-  '/': { date: '2026-12-14', commit: '2eeec03', pr: '#315' },
-  '/gallery': { date: '2026-12-03', commit: '3684557', pr: '#237' },
-  '/daily': { date: '2026-12-17', commit: '5c96dba', pr: '#479' }, // 규칙 절 클리어·방문자 수 문장(#477). 같은 날 #475(b3d77f4) 개인정보 문장 정정 뒤
+  '/': { date: '2026-12-29', commit: 'a9f9654', pr: '#664' }, // Sandlab 3.0 Glass Terrarium + below-the-fold Studio Companion
+  '/gallery': { date: '2026-12-29', commit: 'a9f9654', pr: '#664' }, // Sandlab 3.0 Living Dioramas & Contraptions Showcase (#sandlab= seeds)
+  '/daily': { date: '2026-12-29', commit: 'a9f9654', pr: '#664' }, // Sandlab 3.0 5 Daily Alchemy Stories + companion notes
   '/play': { date: '2026-12-25', commit: 'ae22b35', pr: '#503' }, // 2-11 공개(#440, D-1217-01 · D-1218-01)
   '/learn': { date: '2026-12-17', commit: 'b3d77f4', pr: '#475' }, // 같은 날 #245(9225894) 새 글 칸 뒤, 소개 문장·장문 5편 updated 정정(copy-audit-1217)
 }
 
 /**
- * /privacy 본문(`<main>`)이 실제로 바뀐 날(#477). 정책 쪽은 T 창(12-09~) 안 변경 증거가 없어 lastmod를 비워 왔다(#371) — 이 쪽만 증거가 생겨 적는다.
- * 화면의 'Last updated'도 이 날짜를 쓴다(src/app/privacy/page.tsx). /privacy 문장을 바꾸는 PR이 머지일(KST)·그 PR 마지막 내용 커밋·PR 번호로 올린다.
+ * /privacy 본문(`<main>`)이 실제로 바뀐 날(#477 → #664). 화면의 'Last updated'도 이 날짜를 쓴다(src/app/privacy/page.tsx).
  */
-export const PRIVACY_MAIN_UPDATED: HubEvidence = { date: '2026-12-17', commit: '5c96dba', pr: '#479' }
+export const PRIVACY_MAIN_UPDATED: HubEvidence = { date: '2026-12-29', commit: 'a9f9654', pr: '#664' }
 
 /** 허브의 lastmod(YYYY-MM-DD) — 증명 못 했으면 undefined(sitemap에 lastmod를 쓰지 않는다) */
 export function hubLastmod(p: HubPath, table: Readonly<Record<HubPath, HubEvidence | null>> = HUB_MAIN_UPDATED): string | undefined {

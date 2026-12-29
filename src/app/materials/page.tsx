@@ -45,14 +45,22 @@ export default function Page() {
     return (
       <MaterialsIndex
         intro={
-          <p>
-            Sandlab simulates 720,000 cells at once, and every cell holds one of the {COUNT} materials below or
-            nothing at all. Each material has a weight, a way of moving and a short list of reactions. Heavier
-            materials sink through lighter ones, powders pile up, liquids find their level and gases rise. When two
-            materials touch, the reaction table decides what happens next. The materials with the most going on have
-            their own page with experiments to try; the rest are described here. How the table itself works is
-            explained in <a href="/learn/materials-as-data">Materials as data</a>.
-          </p>
+          <>
+            <p>
+              <strong>Engine note:</strong> This reference documents the classic {COUNT}-material Margolus/Spill
+              cellular engine used in our technical essays and classic puzzle archive. Looking for the live 44-specimen
+              HTML5 2D Glass Terrarium? Open the <Link href="/guide">Sandlab 3.0 Field Guide</Link> or the{' '}
+              <Link href="/recipes">44-Element Alchemy Reaction Compendium</Link>.
+            </p>
+            <p>
+              The classic Margolus engine simulates 720,000 cells at once, and every cell holds one of the {COUNT}{' '}
+              materials below or nothing at all. Each material has a weight, a way of moving and a short list of
+              reactions. Heavier materials sink through lighter ones, powders pile up, liquids find their level and
+              gases rise. When two materials touch, the reaction table decides what happens next. The materials with
+              the most going on have their own page with experiments to try; the rest are described here. How the table
+              itself works is explained in <a href="/learn/materials-as-data">Materials as data</a>.
+            </p>
+          </>
         }
         groups={GROUPS.map((g) => ({
           label: g.label,
@@ -70,13 +78,19 @@ export default function Page() {
   return (
     <ContentShell>
       <h1 style={{ fontSize: 30, lineHeight: 1.2, margin: '0 0 12px' }}>Materials guide</h1>
-      <p style={{ opacity: 0.85 }}>
-        Sandlab simulates 720,000 cells at once, and every cell holds one of the {COUNT} materials below or
-        nothing at all. Each material has a weight, a way of moving and a short list of reactions. Heavier
+      <p>
+        <strong>Engine note:</strong> This reference documents the classic {COUNT}-material Margolus/Spill cellular
+        engine used in our technical essays and classic puzzle archive. Looking for the live 44-specimen HTML5 2D Glass
+        Terrarium? Open the <Link href="/guide">Sandlab 3.0 Field Guide</Link> or the{' '}
+        <Link href="/recipes">44-Element Alchemy Reaction Compendium</Link>.
+      </p>
+      <p>
+        The classic Margolus engine simulates 720,000 cells at once, and every cell holds one of the {COUNT} materials
+        below or nothing at all. Each material has a weight, a way of moving and a short list of reactions. Heavier
         materials sink through lighter ones, powders pile up, liquids find their level and gases rise. When two
-        materials touch, the reaction table decides what happens next. The materials with the most going on have
-        their own page with experiments to try; the rest are described here. How the table itself works is
-        explained in <Link href="/learn/materials-as-data" style={{ color: '#eef1f6' }}>Materials as data</Link>.
+        materials touch, the reaction table decides what happens next. The materials with the most going on have their
+        own page with experiments to try; the rest are described here. How the table itself works is explained in{' '}
+        <Link href="/learn/materials-as-data">Materials as data</Link>.
       </p>
       {GROUPS.map((g) => (
         <section key={g.label}>

@@ -23,12 +23,15 @@ export async function generateMetadata({ params }: Props) {
   const { id } = await params
   const g = guideFor(id)
   if (!g) return {}
-  // 검색 제목·설명은 src/lib/seo-meta.ts 표(#409, 'walkthrough' 질의). h1·Article JSON-LD는 g.title 그대로(<main> 해시 0)
-  return seoMetadata(
-    `/play/${g.id}/guide`,
-    { title: `${g.title} — Sandlab`, description: g.description },
-    { type: 'article', publishedTime: g.published, modifiedTime: g.updated, authors: ['Piousangel'] },
-  )
+  // Legacy level guides stay HTTP 200 (never 404) with noindex, follow while pruned from sitemap.xml.
+  return {
+    ...seoMetadata(
+      `/play/${g.id}/guide`,
+      { title: `${g.title} — Sandlab`, description: g.description },
+      { type: 'article', publishedTime: g.published, modifiedTime: g.updated, authors: ['Piousangel'] },
+    ),
+    robots: { index: false, follow: true },
+  }
 }
 
 const fmt = (d: string) =>
