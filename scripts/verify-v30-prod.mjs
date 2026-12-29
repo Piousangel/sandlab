@@ -400,14 +400,24 @@ async function main() {
         assert(check.chipBorder === 'rgb(184, 146, 74)', `${route} .v30-emblem-chip border ${check.chipBorder} !== rgb(184, 146, 74)`)
       }
       if (route === '/puzzles') {
-        const hintOpened = await page.evaluate(() => {
+        const puzzleCheck = await page.evaluate(() => {
           const det = document.querySelector('details.sl-cs-hint')
           const sum = det?.querySelector('summary')
-          if (!det || !sum) return false
-          sum.click()
-          return det.open
+          let opened = false
+          if (det && sum) {
+            sum.click()
+            opened = det.open
+          }
+          const story1Kit = [...document.querySelectorAll('[data-puzzle-kit="0"] .v30-kit-pill')].map(
+            (el) => el.textContent?.trim() || '',
+          )
+          return { opened, story1Kit }
         })
-        assert(hintOpened, '/puzzles <details class="sl-cs-hint"> failed to open on click')
+        assert(puzzleCheck.opened, '/puzzles <details class="sl-cs-hint"> failed to open on click')
+        assert(
+          JSON.stringify(puzzleCheck.story1Kit) === JSON.stringify(['Wire', 'Metal', 'Water', 'Obsidian', 'Stone', 'Powder']),
+          `/puzzles Story I kit mismatch: ${JSON.stringify(puzzleCheck.story1Kit)}`,
+        )
       }
       if (shot) await page.screenshot({ path: path.join(SHOT_DIR, shot) })
       if (route === '/guide') {
@@ -425,6 +435,8 @@ async function main() {
     // 6b. /gallery curated Sandlab 3.0 showcase live navigation (2 distinct scenes) + legacy /#s=<id> graceful fallback
     const galResp = await page.goto(`${baseUrl}/gallery`, { waitUntil: 'networkidle' })
     assert(galResp && galResp.status() === 200, `/gallery returned ${galResp?.status()}`)
+    await page.evaluate(() => document.fonts?.ready)
+    await page.waitForTimeout(250)
     const galAudit = await page.evaluate(() => ({
       ov: document.documentElement.scrollWidth - window.innerWidth,
       legacyLinks: document.querySelectorAll('a[href^="/#s="]').length,
@@ -432,6 +444,7 @@ async function main() {
       adUnits: document.querySelectorAll('ins.adsbygoogle, [data-sl-ad]').length,
     }))
     assert(galAudit.ov <= 0 && galAudit.legacyLinks === 0 && galAudit.seedLinks >= 6 && galAudit.adUnits === 0, `/gallery audit failed: ${JSON.stringify(galAudit)}`)
+    await page.screenshot({ path: path.join(SHOT_DIR, '14-desktop-gallery.png') })
 
     // Click Card 2 (Optics & Prism Vault -> dioramaIdx 1)
     await page.click('a[data-showcase-link="optics-prism-vault"]')
@@ -563,14 +576,14 @@ async function main() {
     await page.screenshot({ path: path.join(SHOT_DIR, '13-mobile-daily-390.png') })
     console.log(`[PASS] Mobile 390x844 /daily: canvas=${mobDaily.m.areaPct}%, overflow=${mobDaily.overflow}px`)
 
-    // Mobile Editorial & Policy routes 0px overflow check
-    for (const [route] of editorialRoutes) {
+    // Mobile Editorial & Policy routes 0px overflow check (including /gallery)
+    for (const [route] of [...editorialRoutes, ['/gallery', null]]) {
       const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle' })
       assert(resp && resp.status() === 200, `Mobile ${route} returned ${resp?.status()}`)
       const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       assert(ov <= 0, `Mobile ${route} horizontal overflow ${ov}px`)
     }
-    console.log('[PASS] Mobile 390x844 Editorial & Policy routes: 0px overflow across all 8 routes')
+    console.log('[PASS] Mobile 390x844 Editorial, Gallery & Policy routes: 0px overflow across all 9 routes')
 
     assert(externalCdnRequests.length === 0, `External CDN requests detected: ${externalCdnRequests.join(', ')}`)
     assert(externalOtherRequests.length === 0, `Unexpected external requests detected: ${externalOtherRequests.join(', ')}`)
